@@ -14,7 +14,7 @@ all four layers programmable in hardware:
 | Timing | when does a bit move? | `waitt`: wait for an absolute timebase value, so edges land on an exact clock grid whatever path the code takes |
 | Line coding | what does a bit look like on the wire? | a line coder **and decoder** driven by one 16-bit table + bit stuffing; NRZ, NRZI, Manchester, differential Manchester, biphase-mark, Miller are just table values |
 | Integrity | is the frame intact? | CRC unit with any width 1-32, polynomial, init, reflection, xor-out; fed by firmware or tapped from the coder/decoder (data bits only, stuff bits excluded) |
-| Framing | what do the bits mean? | firmware on small engines (one 32-bit instruction per clock) |
+| Framing | what do the bits mean? | firmware on small engines (one 32-bit instruction per clock; jumps 2) |
 
 A protocol the chip was never designed for is a new program plus new table values, not new silicon.
 
@@ -71,8 +71,12 @@ Hardened locally with the same LibreLane version CI uses. What we learned (measu
 5. Final run (16 Dec): detailed routing 0 violations, 0 antenna nets, **LVS clean**, **Tiny
    Tapeout precheck clean** (KLayout SG13CMOS5L DRC, pins, boundary, layers). Hold positive in all
    corners.
-6. Timing: **73 MHz typical, 45 MHz worst case** (1.08 V, 125 °C). Signed off at 40 MHz so every
-   corner passes. The limit is the fetch loop: SRAM read → decode → next PC → SRAM address.
+6. First timing result: 73 MHz typical but only 45 MHz at the slow corner (1.08 V, 125 °C): the
+   SRAM's 5.5 ns clock-to-output sat on every path. Fixes, each measured: an instruction register
+   (jumps now cost 2 clocks, still data-independent), per-engine pin synchronisers, opcode and WAIT
+   index pre-decoded into IR, a 1.2 ns max-transition limit (1x gates were driving 0.27 pF nets), and
+   resizer/global-route settings. Result: **60 MHz at every corner** — 63 MHz worst case, 98 MHz
+   typical, hold positive, 0 routing violations, LVS clean.
 
 Full numbers: `docs/reports/librelane-local-2026-12-15.md`.
 
@@ -91,8 +95,6 @@ the golden model, gate-level simulation and the real layout flow.
 ## 8. Limitations (honest)
 
 - 3 engines, not 4 (routing). Pin groups do not wrap past pin 23.
-- Signed off at 40 MHz worst case (73 MHz typical). USB full speed needs 60 MHz (integer clocks per bit):
-  it works in simulation and should run on a room-temperature board, but is not guaranteed across corners.
 - Receiver: edge-resynchronized clock recovery (USB-style), not a filtered DPLL; K = 1 codings decode
   idle bits until end-of-frame (firmware frames by length/CRC); no hardware USB EOP detection.
 - Host SPI link ~1.4 Mbit/s today: demos use frames that fit the FIFOs, not continuous streams.

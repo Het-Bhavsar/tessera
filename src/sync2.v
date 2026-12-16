@@ -14,7 +14,8 @@ module sync2 #(
     input  wire             clk,
     input  wire             rst_n,
     input  wire [WIDTH-1:0] d_async,
-    output wire [WIDTH-1:0] q
+    output wire [WIDTH-1:0] q,
+    output wire [WIDTH-1:0] q1      // first stage: engines re-register it locally (same value as q)
 );
 
   reg [WIDTH-1:0] s1;
@@ -30,6 +31,7 @@ module sync2 #(
     end
   end
 
-  assign q = s2;
+  assign q  = s2;
+  assign q1 = s1;
 
 endmodule

@@ -109,7 +109,7 @@ async def test_tx_to_rx_same_table(dut):
     assert got == to_words(data), f"got {[hex(w) for w in got]}"
 
 
-@cocotb.test()
+@cocotb.test(skip=os.environ.get("FLOP") == "yes")   # program > 16 words: needs the SRAM build
 async def test_i2c_write_with_target(dut):
     """I2C host write on open-drain SDA/SCL, checked by a modelled I2C target that ACKs."""
     host = await reset(dut)
@@ -158,7 +158,7 @@ async def test_i2c_write_with_target(dut):
     assert acks & 3 == 0, f"ACK bits {acks & 3:02b} (expected both acknowledged)"
 
 
-@cocotb.test()
+@cocotb.test(skip=os.environ.get("FLOP") == "yes")   # program > 16 words: needs the SRAM build
 async def test_can_arbitration(dut):
     """Two engines arbitrate on a wired-AND bus; the lower identifier wins, bit-exact."""
     host = await reset(dut)

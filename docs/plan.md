@@ -85,7 +85,8 @@ getting one macro through the flow is now the week-1 critical path.** Fallback s
 | + Metal4 keep-out over SRAM bodies | 74.2% | ~1,400 | 35,558 → … → 15 → re-route after diodes → **20**, all on the same net |
 | + Metal2-4 keep-outs over SRAM bodies | 74.2% | ~1,400 | (stopped: same global route) |
 | + OR-chained read-back and pin buses | **73.7%** | **33** (Metal2/4: 0) | 30,461 → … → **0**; antenna re-route 0 |
-| + post-route repair (final, `wokwi_r2`) | same | same | 307 → 52 → 42 → **0**; LVS clean; precheck clean; 73 MHz typ / 45 MHz slow |
+| + post-route repair (`wokwi_r2`, single-cycle fetch) | same | same | 307 → 52 → 42 → **0**; LVS clean; precheck clean; 73 MHz typ / 45 MHz slow |
+| IR pipeline + timing fixes (`w60f`, 17 Dec) | 70.1% | 63 | **0**; LVS clean; **60 MHz at every corner: 62.9 MHz slow / 98 MHz typ** |
 
 The 93 residual violations (16 Dec) were all one net crossing the centre SRAM on Metal3/Metal4
 (shorts with the macro and its power stripes): the global router planned a path over the macro that

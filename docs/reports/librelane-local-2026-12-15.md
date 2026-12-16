@@ -99,3 +99,24 @@ where full-height VPWR stripes cross the gap between the SRAM's VDD! (lower) and
 segments of the same column. The LEF draws that gap as a Metal4 obstruction; the SRAM GDS has no Metal4
 there (checked with KLayout), both pins are VPWR, VGND checks clean, and LVS and KLayout DRC pass.
 Raw report: `docs/reports/vpwr_check_2026-12-16.rpt`.
+
+
+## 16-17 Dec 2026: 60 MHz at every corner (run `w60f`)
+
+| Run | Change | Slow-corner setup at 60 MHz | Max clock slow / typ | Routing |
+|---|---|---|---|---|
+| wokwi_r2 | baseline (single-cycle fetch from SRAM) | −5.56 ns | 45 / 73 MHz | clean |
+| w60 | instruction register (IR) pipeline, timing-driven placement | −3.11 ns | 51 / 81 MHz | clean |
+| w60b | + per-engine pin sync, WAIT index pre-decode, resizer margins 4.0/3.5 | −2.22 ns | 53 / 84 MHz | clean |
+| w60d | + opcode one-hot in IR, `MAX_TRANSITION_CONSTRAINT` 1.2 ns, margins 5.0/4.0 | −0.05 ns | 59.8 / 93 MHz | 151 shorts over centre SRAM |
+| **w60f** | + fetch mux with stall on last select, margins 5.5/4.5, `GRT_ADJUSTMENT` 0.2 | **+0.77 ns** | **62.9 / 98 MHz** | **0 violations** |
+
+w60f: hold +0.07 (fast) / +0.30 (typ) / +0.63 ns (slow); LVS clean; utilisation 59 %; global route
+Metal3 70 % with overflow 63 (w60d: 79 % / 1720). Two nets were 14-21 % over the Metal3 antenna ratio;
+re-run from antenna repair with `GRT_ANTENNA_REPAIR_MARGIN` 30 (result below).
+Max-slew "violations" (1877 at slow) are against our own 1.2 ns limit, stricter than the library's;
+they are reported, not fatal, in the Tiny Tapeout IHP config.
+
+Dead ends, recorded so nobody repeats them: `PNR_CORNERS` with all three corners crashes STAMidPNR
+(OpenROAD STA-0103, multi-scene); resizer margins 7.0/6.5 ran for hours for +0.4 ns; cell padding 2
+lengthened wires and raised Metal3 overflow to 2338.

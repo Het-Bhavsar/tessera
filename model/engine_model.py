@@ -303,14 +303,17 @@ class EngineInputs:
 
 
 class EngineModel:
-    STATE = ("pc", "valid", "dcnt", "x", "y", "isr", "osr", "t", "stamp", "isr_cnt",
+    STATE = ("fpc", "fv", "ir_pc", "ir_v", "ir", "ir_widx", "ir_wzero", "dcnt", "x", "y", "isr", "osr", "t", "stamp", "isr_cnt",
              "osr_cnt", "pout", "poe", "lc_en", "rx_en", "stalled")
 
     def __init__(self, aw=8):
         self.aw = aw
         self.mem = [0] * (1 << aw)
-        self.instr = 0
-        self.pc = self.valid = self.dcnt = 0
+        self.written = set()                 # addresses the host has written (others read as X on silicon)
+        self.instr = 0                       # memory output (synchronous read of fpc)
+        self.fpc = self.fv = self.dcnt = 0
+        self.ir, self.ir_pc, self.ir_v = 0, 0, 0   # instruction register (pipeline, 16 Dec 2026)
+        self.ir_widx = self.ir_wzero = 0     # WAIT gpio/pin index, computed when IR loads
         self.x = self.y = self.isr = self.osr = self.t = self.stamp = 0
         self.isr_cnt, self.osr_cnt = 0, 32
         self.pout = self.poe = self.lc_en = self.rx_en = self.edge_prev = self.stalled = 0
@@ -344,7 +347,7 @@ class EngineModel:
         push_th, pull_th = thresh((cshift >> 4) & 63), thresh((cshift >> 10) & 63)
         lc_crctap = bit(c["lc"], 26)
 
-        ins = self.instr
+        ins = self.ir
         op, ds, f3, imm16 = ins >> 27, (ins >> 22) & 31, (ins >> 19) & 7, ins & 0xFFFF
         n = 32 if ins & 31 == 0 else ins & 31
         nmask = M32 >> (32 - n)
@@ -352,7 +355,7 @@ class EngineModel:
         side_val, delay_val = ds >> dbits, ds & ((1 << dbits) - 1)
         side_mask = shl24(mask24(sbits), side_base)
         side_pins = shl24(side_val, side_base)
-        exec_ = i.enable and self.valid and self.dcnt == 0
+        exec_ = i.enable and self.ir_v and self.dcnt == 0
         pins_view = shr24(i.pins_in, in_base)
         pull_due = autopull and self.osr_cnt >= pull_th
         crc_busy = self.crc.busy()
@@ -384,25 +387,27 @@ class EngineModel:
 
         if op == OP_JMP:
             if f3 == 0:
-                jump = 1
+                cond = 1
             elif f3 == 1:
-                jump = self.x == 0
+                cond = self.x == 0
             elif f3 == 2:
-                jump, x = self.x != 0, (self.x - 1) & M32
+                cond, x = self.x != 0, (self.x - 1) & M32
             elif f3 == 3:
-                jump = self.y == 0
+                cond = self.y == 0
             elif f3 == 4:
-                jump, y = self.y != 0, (self.y - 1) & M32
+                cond, y = self.y != 0, (self.y - 1) & M32
             elif f3 == 5:
-                jump = self.x != self.y
+                cond = self.x != self.y
             elif f3 == 6:
-                jump = bit(vpins, jmp_pin)
+                cond = bit(vpins, jmp_pin)
             else:
-                jump = self.osr_cnt < pull_th
+                cond = self.osr_cnt < pull_th
+            jump = 1                         # every jmp refetches: 2 cycles, taken or not
+            target = (ins & amask) if cond else (self.ir_pc + 1) & amask
         elif op == OP_WAIT:
             src, idx = (ins >> 18) & 7, ins & 31
-            wv = {0: bit(vpins, idx),
-                  1: bit(pins_view, idx) if idx <= 23 else 0,
+            wsel = 0 if self.ir_wzero else bit(vpins, self.ir_widx)   # index fixed when IR loaded
+            wv = {0: wsel, 1: wsel,
                   2: bit(i.evt_in, idx & 7), 3: self.lc.idle(), 4: int(not crc_busy),
                   5: int(not self.txf.empty)}.get(src, 0)
             stall = int(wv != bit(ins, 21))
@@ -548,14 +553,16 @@ class EngineModel:
             else:
                 pout = (self.pout & ~m24 & M24) | val
 
-        if not (i.enable and self.valid and self.dcnt == 0) or stall:
-            fetch = self.pc
-        elif jump:
-            fetch = target
-        else:
-            fetch = (self.pc + 1) & amask
-
         commit = bool(exec_) and not stall
+        redirect = commit and bool(jump)
+        ir_free = (not self.ir_v) or (commit and not jump)
+        take = bool(i.enable) and ir_free and bool(self.fv)
+        if redirect:
+            fetch = target
+        elif take:
+            fetch = (self.fpc + 1) & amask
+        else:
+            fetch = self.fpc
         pout_base = pout if commit else self.pout
         pout_next = ((pout_base & ~side_mask & M24) | (side_pins & side_mask)) if sbits else pout_base
 
@@ -575,9 +582,11 @@ class EngineModel:
         self.txf.clock(i.tx_push, i.tx_wdata, tx_pop and commit)
         self.rxf.clock(rx_push and commit, rx_din, i.rx_pop)
 
-        # ---- program memory (synchronous read) ----
+        # ---- program memory (synchronous read) and IR ----
+        dout = self.instr                    # memory output this cycle (before the clock edge)
         if i.imem_wr:
             self.mem[i.imem_waddr & amask] = i.imem_wdata & M32
+            self.written.add(i.imem_waddr & amask)
         else:
             self.instr = self.mem[fetch]
 
@@ -588,13 +597,26 @@ class EngineModel:
             self.stamp = i.now
         self.edge_prev = ev
         if i.restart:
-            self.pc = self.valid = self.dcnt = 0
+            self.fpc = self.fv = self.ir_v = self.dcnt = 0
             self.x = self.y = self.isr = self.osr = self.t = 0
             self.isr_cnt, self.osr_cnt, self.lc_en, self.stalled = 0, 32, 0, 0
             self.rx_en = 0
             return
-        self.pc = fetch
-        self.valid = int(bool(i.enable) and not i.imem_wr)
+        ir_v0 = self.ir_v                    # registers update together: use pre-edge values below
+        if redirect:
+            self.ir_v = 0
+        elif take:
+            self.ir, self.ir_pc, self.ir_v = dout, self.fpc, 1
+            idx = dout & 31
+            if (dout >> 18) & 7 == 1:                 # WAIT pin: IN_BASE-relative
+                s_ = in_base + idx
+                self.ir_widx, self.ir_wzero = s_ & 31, int(idx > 23 or s_ > 23)
+            else:
+                self.ir_widx, self.ir_wzero = idx, 0
+        elif ir_free:
+            self.ir_v = 0
+        self.fpc = fetch
+        self.fv = int(bool(i.enable) and not i.imem_wr)
         self.stalled = int(bool(exec_) and bool(stall))
         if exec_:
             self.pout = pout_next
@@ -605,5 +627,5 @@ class EngineModel:
                 self.rx_en = rx_en_c
                 self.dcnt = delay_val
                 self.evt_set, self.evt_clr = evs, evc
-        elif i.enable and self.valid and self.dcnt != 0:
+        elif i.enable and ir_v0 and self.dcnt != 0:
             self.dcnt -= 1

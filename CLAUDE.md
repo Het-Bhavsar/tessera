@@ -32,7 +32,7 @@ indexed FIFO access, 4th engine, byte-compare instruction.
 | Core supply | 1.2 V only |
 | Pins | 8 in (`ui_in`), 8 out (`uo_out`), 8 bidir (`uio_in/uio_out/uio_oe`), plus `clk`, `rst_n`, `ena`. No analog pads |
 | I/O | 3.3 V on the demo board; ~10 ns pad round trip and ~66 MHz max toggle are **estimates** (no silicon yet) |
-| Clock | Signed off at 40 MHz (`CLOCK_PERIOD` 25 ns): slow corner max 45 MHz, typical 73 MHz (16 Dec run). 60 MHz is the board target at room temperature. Board clock from RP2350, not guaranteed ±100 ppm |
+| Clock | 60 MHz (`CLOCK_PERIOD` 16.667 ns), signed off at every corner including slow (1.08 V, 125 °C). Needs the IR pipeline stage and resizer setup margins in `src/config.json` (16 Dec 2026). Board clock from RP2350, not guaranteed ±100 ppm |
 | Reset | `rst_n` active low, synchronous. ASIC flops power up random and the design powers down when deselected |
 | Top module | `tt_um_tessera_het` in `src/tt_um_tessera_het.v` |
 | SRAM | IHP `RM_IHPSG13_1P_256x32_c2_bm_bist` (256×32, 416.64 × 118.78 µm), one per engine, default build. Fallback: `TESSERA_FLOP_IMEM` (16 words). Recipe: `docs/sram-integration.md` |
@@ -51,7 +51,8 @@ indexed FIFO access, 4th engine, byte-compare instruction.
 - **Every external input goes through `sync2`** before any logic reads it.
 - Registered outputs to pins where possible. Keep the pin crossbar registered (timing).
 - Budget about 14 ns of logic per stage at 60 MHz. Retime CRC and line-coder outputs.
-- SRAM: tie `A_DLY` high; tie off BIST ports. Exception (decisions.md): the read address comes from the fetch logic so the engine runs 1 instruction/clock — STA must confirm SRAM setup time.
+- SRAM: tie `A_DLY` high; tie off BIST ports. Its output goes into the instruction register (IR) only: never put SRAM data straight into execute logic (5.5 ns clock-to-out at the slow corner).
+- Cycle rules are part of the ISA (docs/isa.md): jmp / out pc / mov pc take 2 clocks taken or not. Keep timing data-independent.
 - No vendor primitives in `src/` (FPGA-only wrappers go in `fpga/`).
 - Parameters for sizes (engines, FIFO depth, program words) so the cut list is a parameter change.
 - Must pass: `verilator --lint-only -Wall` with no warnings (add targeted lint_off only with a comment why).

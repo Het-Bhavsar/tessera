@@ -7,7 +7,19 @@ Changes after the freeze go in `docs/decisions.md` with a reason.
 
 Each engine has X, Y (32-bit scratch), ISR and OSR (32-bit shift registers with bit counters),
 T (32-bit time target), PC, a 2-entry TX FIFO (host → engine) and a 2-entry RX FIFO (engine → host),
-a CRC unit and a line coder. One instruction executes per clock; a stalled instruction retries every clock.
+a CRC unit and a line coder. A stalled instruction retries every clock.
+
+**Cycle rules (v0.1, 16 Dec 2026; deterministic, never data-dependent):**
+
+| Instruction | Clocks |
+|---|---|
+| any instruction except the three below | 1 + delay (+ stall cycles) |
+| `jmp` (taken **or** not taken), `out pc`, `mov pc` | 2 + delay |
+| first instruction after reset / restart | executes on the 3rd clock |
+
+The extra clock comes from the instruction register between program memory and execution, which
+is what lets the chip close 60 MHz at the slow corner (1.08 V, 125 °C). A `jmp` costs the same
+whether or not it is taken, so branchy bit-banging code keeps exact timing.
 
 Pins are a 24-bit vector: 0-7 `ui_in`, 8-15 `uo_out`, 16-23 `uio`. Pin groups are a base and a count,
 not wrapping (base + count must stay within 0-23). An engine drives only pins set in its PINMASK.

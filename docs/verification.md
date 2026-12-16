@@ -36,7 +36,9 @@ definitions, not from our RTL or tables.
 | `lockstep_random_programs` | golden model vs RTL, every clock, 23 state items: 30 programs (1 directed + 29 random), 120,933 instructions, all 44 sub-operations | RTL | pass |
 | Planted bug (ADD off by one in the model) | the lockstep test catches it | RTL | caught |
 | All functional tests on the synthesized netlist (IHP cells, Icarus 13) | gate level | GL (post-synthesis) | 17/17 pass |
-| All functional tests on the final post-layout netlist, 3 engines + 3 SRAMs (16 Dec, `wokwi_r2`) | gate level | GL (post-layout) | **17/17 pass** |
+| All functional tests on the final post-layout netlist, 3 engines + 3 SRAMs (16 Dec, `wokwi_r2`, single-cycle fetch) | gate level | GL (post-layout) | **17/17 pass** |
+| All functional tests on the 60 MHz post-layout netlist: IR pipeline, one-hot decode, per-engine pin sync (17 Dec, `w60f`) | gate level | GL (post-layout) | **17/17 pass** |
+| Lockstep after the IR pipeline: model updated to the new cycle rules; IR, pre-decoded WAIT index and opcode one-hot compared every clock | RTL vs model | RTL | 30 programs, 44/44 sub-ops, 0 mismatches |
 | `formal/*.sby` (4 proofs) | FIFO occupancy/flags; CRC bound; coder and decoder buffers never overfill and keep unused bits zero; USB stuffing run counter < N — for all inputs | formal (SymbiYosys) | PASS |
 | Verilator `-Wall` | lint | RTL | clean |
 

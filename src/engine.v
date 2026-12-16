@@ -8,10 +8,15 @@
  * Pins are a 24-bit vector: 0-7 ui_in, 8-15 uo_out, 16-23 uio.
  * Pin groups (out, in, set, side-set) are a base pin plus a count; they do not wrap past pin 23.
  *
- * Fetch: program memory has a synchronous read. `pc` is the address of the
- * instruction currently on `instr` (when `valid`). `fetch_addr` is the next
- * address and is computed combinationally from the executing instruction,
- * so the engine runs one instruction per clock with no bubbles.
+ * Pipeline (16 Dec 2026, for 60 MHz at the slow corner): program memory has a
+ * synchronous read whose clock-to-output is a third of the cycle, so its output
+ * goes into an instruction register (IR) and the engine executes from IR.
+ *   fetch: fetch_addr -> memory; `fpc` is the address now on `instr` (`fv` = valid)
+ *   IR:    instr -> ir (+ pre-decoded n, 32-n, bit mask); `ir_pc`, `ir_v`
+ * Cycle rules (deterministic, independent of data):
+ *   - every instruction takes 1 cycle + its delay, plus any stall cycles;
+ *   - every jmp (taken or not), `out pc` and `mov pc` takes 2 cycles + its delay;
+ *   - after reset/restart the first instruction executes on the 3rd clock.
  */
 
 `default_nettype none
@@ -26,7 +31,7 @@ module engine #(
     input  wire          imem_wr,     // host wrote program memory this cycle
     output reg  [AW-1:0] fetch_addr,
     input  wire [31:0]   instr,
-    input  wire [23:0]   pins_in,
+    input  wire [23:0]   pins_s1,     // ui/uio: first sync stage; uo (15:8): output register
     input  wire [7:0]    evt_in,
     output reg  [7:0]    evt_set,
     output reg  [7:0]    evt_clr,
@@ -52,20 +57,21 @@ module engine #(
 );
 
   // ---------------- opcodes ----------------
-  localparam OP_JMP   = 5'd0;
-  localparam OP_WAIT  = 5'd1;
-  localparam OP_WAITT = 5'd2;
-  localparam OP_IN    = 5'd3;
-  localparam OP_OUT   = 5'd4;
-  localparam OP_PUSH  = 5'd5;
-  localparam OP_PULL  = 5'd6;
-  localparam OP_MOV   = 5'd7;
-  localparam OP_SET   = 5'd8;
-  localparam OP_ALU   = 5'd9;
-  localparam OP_STAMP = 5'd10;
-  localparam OP_CRC   = 5'd11;
-  localparam OP_LC    = 5'd12;
-  localparam OP_EVT   = 5'd13;
+  // Opcode k (docs/isa.md) is bit k of the one-hot register ir_oh; 14-31 are reserved (no-op).
+  localparam integer OH_JMP   = 0;
+  localparam integer OH_WAIT  = 1;
+  localparam integer OH_WAITT = 2;
+  localparam integer OH_IN    = 3;
+  localparam integer OH_OUT   = 4;
+  localparam integer OH_PUSH  = 5;
+  localparam integer OH_PULL  = 6;
+  localparam integer OH_MOV   = 7;
+  localparam integer OH_SET   = 8;
+  localparam integer OH_ALU   = 9;
+  localparam integer OH_STAMP = 10;
+  localparam integer OH_CRC   = 11;
+  localparam integer OH_LC    = 12;
+  localparam integer OH_EVT   = 13;
 
   // ---------------- helpers ----------------
   // Pin groups do not wrap: base + count must stay within pins 0-23 (bits past 23 are dropped).
@@ -128,8 +134,6 @@ module engine #(
   wire       lc_crctap = cfg_lc[26];
 
   // ---------------- state ----------------
-  reg [AW-1:0] pc;
-  reg          valid;
   reg [4:0]    dcnt;
   reg [31:0]   x, y, isr, osr, t, stamp;
   reg [5:0]    isr_cnt, osr_cnt;
@@ -138,6 +142,19 @@ module engine #(
   reg          rx_en;
   reg          edge_prev;
   reg          stalled;
+
+  // ---------------- local pin synchronizer stage 2 ----------------
+  reg  [7:0]  ui_s2, uio_s2;
+  always @(posedge clk) begin
+    if (!rst_n) begin
+      ui_s2  <= 8'd0;
+      uio_s2 <= 8'd0;
+    end else begin
+      ui_s2  <= pins_s1[7:0];
+      uio_s2 <= pins_s1[23:16];
+    end
+  end
+  wire [23:0] pins_in = {uio_s2, pins_s1[15:8], ui_s2};
 
   // ---------------- local timebase ----------------
   // Each engine keeps its own copy of the 32-bit timebase. All copies reset on the same edge and
@@ -164,7 +181,16 @@ module engine #(
 
   // ---------------- CRC and line coder ----------------
   // bit count of the current instruction (OUT/IN n field, 0 means 32)
-  wire [5:0]  n     = (instr[4:0] == 5'd0) ? 6'd32 : {1'b0, instr[4:0]};
+  // instruction register and its pre-decoded fields (loaded from memory, see "pipeline" below)
+  reg  [31:0] ir;
+  reg  [5:0]  ir_n, ir_nc;          // n (1-32) and 32 - n
+  reg  [31:0] ir_nmask;             // low n bits set
+  reg  [4:0]  ir_widx;              // WAIT gpio/pin: absolute index into vpins (pin = IN_BASE + idx)
+  reg         ir_wzero;             // WAIT pin past pin 23: reads 0
+  reg  [13:0] ir_oh;                // opcode one-hot (bit k = opcode k; reserved 14-31 = none)
+  reg  [AW-1:0] ir_pc, fpc;
+  reg         ir_v, fv;
+  wire [5:0]  n     = ir_n;
   reg         crc_init_c, crc_load_c, lc_push_c, lc_flush_c, lc_en_c;
   reg         rx_en_c, rx_clr_c, rx_take_c;
   wire [31:0] rx_buf;
@@ -200,11 +226,14 @@ module engine #(
                        rx_eof, pins_in};
 
   // ---------------- decode ----------------
-  wire [4:0]  op    = instr[31:27];
-  wire [4:0]  ds    = instr[26:22];
-  wire [2:0]  f3    = instr[21:19];
-  wire [15:0] imm16 = instr[15:0];
-  wire [31:0] nmask = 32'hFFFF_FFFF >> (6'd32 - n);
+  // one-hot opcode flags, decoded when IR loads (keeps opcode decode off the execute paths)
+  wire        is_in  = ir_oh[OH_IN];
+  wire        is_out = ir_oh[OH_OUT];
+  wire        is_alu = ir_oh[OH_ALU];
+  wire [4:0]  ds    = ir[26:22];
+  wire [2:0]  f3    = ir[21:19];
+  wire [15:0] imm16 = ir[15:0];
+  wire [31:0] nmask = ir_nmask;
 
   wire [2:0]  dbits = 3'd5 - sbits;
   wire [4:0]  side_val  = ds >> dbits;
@@ -212,12 +241,12 @@ module engine #(
   wire [23:0] side_mask = shl24(mask24({3'd0, sbits}), side_base);
   wire [23:0] side_pins = shl24({19'd0, side_val}, side_base);
 
-  wire        exec = enable & valid & (dcnt == 5'd0);
+  wire        exec = enable & ir_v & (dcnt == 5'd0);
 
   wire [23:0] pins_view = shr24(pins_in, in_base);
   wire        pull_due  = autopull & (osr_cnt >= pull_th);
 
-  reg         stall, jump;
+  reg         stall, jump, cond;
   reg [AW-1:0] target;
   reg [31:0]  x_n, y_n, isr_n, osr_n, t_n;
   reg [5:0]   isrc_n, osrc_n;
@@ -242,15 +271,15 @@ module engine #(
   //   B: left shift by 32-n (IN's new bits, OUT's left-mode data)
   reg  [31:0] src_w;
   always @(*) begin
-    case ((op == OP_IN) ? f3 : instr[16:14])
+    case (is_in ? f3 : ir[16:14])
       3'd0:    src_w = {8'd0, pins_view};
       3'd1:    src_w = x;
       3'd2:    src_w = y;
       3'd3:    src_w = isr;
       3'd4:    src_w = osr;
       3'd5:    src_w = now;
-      3'd6:    src_w = (op == OP_IN) ? 32'd0 : crc_result;
-      default: src_w = (op == OP_IN) ? rx_buf : stamp;   // IN: decoded line bits
+      3'd6:    src_w = is_in ? 32'd0 : crc_result;
+      default: src_w = is_in ? rx_buf : stamp;   // IN: decoded line bits
     endcase
   end
   wire [31:0] osr_eff_w  = (pull_due && !tx_empty) ? tx_dout : osr;
@@ -259,18 +288,19 @@ module engine #(
   wire [31:0] ordered_w  = osr_s_w & nmask;            // OUT data in wire order
   wire [31:0] idata_w    = src_w & nmask;               // IN data
   wire [31:0] isr_s_w    = in_right ? isr : rev32(isr);
-  wire [31:0] alu_in     = instr[18] ? y : x;
+  wire [31:0] alu_in     = ir[18] ? y : x;
   wire [31:0] alu_src    = (f3 == 3'd5) ? rev32(alu_in) : alu_in;
-  wire [31:0] sha_in     = (op == OP_OUT) ? osr_s_w : (op == OP_IN) ? isr_s_w : alu_src;
-  wire [5:0]  sha_amt    = (op == OP_ALU) ? {1'b0, imm16[4:0]} : n;
+  wire [31:0] sha_in     = is_out ? osr_s_w : is_in ? isr_s_w : alu_src;
+  wire [5:0]  sha_amt    = is_alu ? {1'b0, imm16[4:0]} : n;
   wire [31:0] sha_out    = sha_in >> sha_amt;
-  wire [31:0] shb_out    = ((op == OP_IN) ? idata_w : ordered_w) << (6'd32 - n);
+  wire [31:0] shb_out    = (is_in ? idata_w : ordered_w) << ir_nc;
   wire [31:0] alu_sh     = (f3 == 3'd5) ? rev32(sha_out) : sha_out;
 
   always @(*) begin
     stall      = 1'b0;
     jump       = 1'b0;
-    target     = instr[AW-1:0];
+    cond       = 1'b0;
+    target     = ir[AW-1:0];
     x_n        = x;
     y_n        = y;
     isr_n      = isr;
@@ -312,39 +342,42 @@ module engine #(
 
     src_v = src_w;                                       // shared source mux (IN and MOV)
 
-    case (op)
-      OP_JMP: begin
+    (* parallel_case *)
+    case (1'b1)                                        // one-hot: at most one flag is set
+      ir_oh[OH_JMP]: begin                                      // always refetches: 2 cycles taken or not
         case (f3)
-          3'd0: jump = 1'b1;
-          3'd1: jump = (x == 32'd0);
-          3'd2: begin jump = (x != 32'd0); x_n = x - 1'b1; end
-          3'd3: jump = (y == 32'd0);
-          3'd4: begin jump = (y != 32'd0); y_n = y - 1'b1; end
-          3'd5: jump = (x != y);
-          3'd6: jump = vpins[jmp_pin];
-          default: jump = (osr_cnt < pull_th);
+          3'd0: cond = 1'b1;
+          3'd1: cond = (x == 32'd0);
+          3'd2: begin cond = (x != 32'd0); x_n = x - 1'b1; end
+          3'd3: cond = (y == 32'd0);
+          3'd4: begin cond = (y != 32'd0); y_n = y - 1'b1; end
+          3'd5: cond = (x != y);
+          3'd6: cond = vpins[jmp_pin];
+          default: cond = (osr_cnt < pull_th);
         endcase
+        jump   = 1'b1;
+        target = cond ? ir[AW-1:0] : ir_pc + 1'b1;
       end
 
-      OP_WAIT: begin
-        case (instr[20:18])
-          3'd0:    wv = vpins[instr[4:0]];
-          3'd1:    wv = (instr[4:0] <= 5'd23) ? pins_view[instr[4:0]] : 1'b0;
-          3'd2:    wv = evt_in[instr[2:0]];
+      ir_oh[OH_WAIT]: begin
+        case (ir[20:18])
+          3'd0,
+          3'd1:    wv = ir_wzero ? 1'b0 : vpins[ir_widx];   // index pre-computed when IR loaded
+          3'd2:    wv = evt_in[ir[2:0]];
           3'd3:    wv = lc_idle;
           3'd4:    wv = ~crc_busy;
           3'd5:    wv = ~tx_empty;
           default: wv = 1'b0;
         endcase
-        stall = (wv != instr[21]);
+        stall = (wv != ir[21]);
       end
 
-      OP_WAITT: begin
+      ir_oh[OH_WAITT]: begin
         if ((now - t) >= 32'h8000_0000) stall = 1'b1;
         else t_n = t + {16'd0, imm16};
       end
 
-      OP_IN: begin
+      ir_oh[OH_IN]: begin
         if (f3 == 3'd7) begin                          // IN line: wait for n bits, or a partial
           if (rx_cnt >= n || (rx_eof && rx_cnt != 6'd0)) rx_take_c = 1'b1;   // frame at its end
           else stall = 1'b1;
@@ -365,7 +398,7 @@ module engine #(
         end
       end
 
-      OP_OUT: begin
+      ir_oh[OH_OUT]: begin
         if (pull_due) begin
           if (tx_empty) stall = 1'b1;
           else tx_pop_c = 1'b1;
@@ -393,9 +426,9 @@ module engine #(
         endcase
       end
 
-      OP_PUSH: begin
-        if (!(instr[21] && isr_cnt < push_th)) begin
-          if (rx_full && instr[20]) stall = 1'b1;
+      ir_oh[OH_PUSH]: begin
+        if (!(ir[21] && isr_cnt < push_th)) begin
+          if (rx_full && ir[20]) stall = 1'b1;
           else begin
             rx_push_c = ~rx_full;
             rx_din_c  = isr;
@@ -405,10 +438,10 @@ module engine #(
         end
       end
 
-      OP_PULL: begin
-        if (!(instr[21] && osr_cnt < pull_th)) begin
+      ir_oh[OH_PULL]: begin
+        if (!(ir[21] && osr_cnt < pull_th)) begin
           if (tx_empty) begin
-            if (instr[20]) stall = 1'b1;
+            if (ir[20]) stall = 1'b1;
             else begin
               osr_n  = x;
               osrc_n = 6'd0;
@@ -421,9 +454,9 @@ module engine #(
         end
       end
 
-      OP_MOV: begin
-        if (instr[16:14] == 3'd6 && crc_busy) stall = 1'b1;
-        case (instr[18:17])
+      ir_oh[OH_MOV]: begin
+        if (ir[16:14] == 3'd6 && crc_busy) stall = 1'b1;
+        case (ir[18:17])
           2'd1:    src_v = ~src_v;
           2'd2:    src_v = rev32(src_v);
           default: ;
@@ -440,7 +473,7 @@ module engine #(
         endcase
       end
 
-      OP_SET: begin
+      ir_oh[OH_SET]: begin
         pw_base  = set_base;
         pw_count = {3'd0, set_count};
         pw_data  = {8'd0, imm16};
@@ -456,8 +489,8 @@ module engine #(
         endcase
       end
 
-      OP_ALU: begin
-        alu_a = instr[18] ? y : x;
+      ir_oh[OH_ALU]: begin
+        alu_a = ir[18] ? y : x;
         case (f3)
           3'd0:    alu_r = alu_a + alu_b;
           3'd1:    alu_r = alu_a - alu_b;
@@ -468,32 +501,32 @@ module engine #(
           3'd6:    alu_r = alu_sh;                               // one shared shifter
           default: alu_r = alu_a;
         endcase
-        if (instr[18]) y_n = alu_r;
+        if (ir[18]) y_n = alu_r;
         else           x_n = alu_r;
       end
 
-      OP_STAMP: begin
+      ir_oh[OH_STAMP]: begin
         isr_n  = stamp;
         isrc_n = 6'd32;
       end
 
-      OP_CRC: begin
+      ir_oh[OH_CRC]: begin
         crc_init_c = 1'b1;
       end
 
-      OP_LC: begin
-        if (instr[4]) begin                              // receiver: bit0 enable, bit1 clear
-          rx_en_c  = instr[0];
-          rx_clr_c = instr[1];
+      ir_oh[OH_LC]: begin
+        if (ir[4]) begin                              // receiver: bit0 enable, bit1 clear
+          rx_en_c  = ir[0];
+          rx_clr_c = ir[1];
         end else begin                                   // transmitter: bit0 enable, bit1 flush
-          lc_en_c    = instr[0];
-          lc_flush_c = instr[1];
+          lc_en_c    = ir[0];
+          lc_flush_c = ir[1];
         end
       end
 
-      OP_EVT: begin
-        if (instr[21]) evs_c[instr[2:0]] = 1'b1;
-        else           evc_c[instr[2:0]] = 1'b1;
+      ir_oh[OH_EVT]: begin
+        if (ir[21]) evs_c[ir[2:0]] = 1'b1;
+        else           evc_c[ir[2:0]] = 1'b1;
       end
 
       default: ;
@@ -510,11 +543,27 @@ module engine #(
     // straight from the instruction (wire n) so lc_can_push never depends on this block.
     ser_data = ordered;
 
-    // next fetch address
-    if (!enable || !valid || dcnt != 5'd0 || stall) fetch_addr = pc;
-    else if (jump)                                fetch_addr = target;
-    else                                          fetch_addr = pc + 1'b1;
   end
+
+  // ---------------- pipeline: fetch and IR ----------------
+  // IR frees when empty, or when its instruction commits without a redirect (the next
+  // instruction then waits in IR through the delay cycles, as before the pipeline).
+  wire redirect = commit & jump;
+  wire ir_free  = ~ir_v | (commit & ~jump);
+  wire take     = enable & ir_free & fv;
+  // Fetch address (timing-critical: ends at the SRAM address pins). Same function as
+  //   redirect ? target : take ? fpc + 1 : fpc
+  // but written so `stall` (the deepest signal) only drives the last 2:1 select.
+  wire [AW-1:0] a_next = fpc + 1'b1;
+  wire [AW-1:0] a_go   = jump ? target : (fv ? a_next : fpc);    // the IR instruction commits
+  wire [AW-1:0] a_idle = (enable & ~ir_v & fv) ? a_next : fpc;  // nothing executes this cycle
+  always @(*) begin
+    if (exec) fetch_addr = stall ? fpc : a_go;          // stalled: memory re-reads the same word
+    else      fetch_addr = a_idle;
+  end
+  wire [5:0] fill_n = (instr[4:0] == 5'd0) ? 6'd32 : {1'b0, instr[4:0]};
+  wire       fill_pin = (instr[20:18] == 3'd1);                       // WAIT src = pin (IN_BASE-relative)
+  wire [5:0] fill_sum = {1'b0, in_base} + {1'b0, instr[4:0]};
 
   // side-set applies whenever the instruction is presented, even while stalled
   wire [23:0] pout_base = commit ? pout_n : pout;
@@ -523,8 +572,17 @@ module engine #(
   // ---------------- state update ----------------
   always @(posedge clk) begin
     if (!rst_n) begin
-      pc        <= {AW{1'b0}};
-      valid     <= 1'b0;
+      fpc       <= {AW{1'b0}};
+      fv        <= 1'b0;
+      ir        <= 32'd0;
+      ir_n      <= 6'd32;
+      ir_nc     <= 6'd0;
+      ir_nmask  <= 32'hFFFF_FFFF;
+      ir_pc     <= {AW{1'b0}};
+      ir_v      <= 1'b0;
+      ir_widx   <= 5'd0;
+      ir_wzero  <= 1'b0;
+      ir_oh     <= 14'd1;                                 // ir = 0 decodes as jmp
       dcnt      <= 5'd0;
       x         <= 32'd0;
       y         <= 32'd0;
@@ -549,8 +607,9 @@ module engine #(
       if (((edge_pin <= 5'd23) ? pins_in[edge_pin] : 1'b0) != edge_prev) stamp <= now;
 
       if (restart) begin
-        pc      <= {AW{1'b0}};
-        valid   <= 1'b0;
+        fpc     <= {AW{1'b0}};
+        fv      <= 1'b0;
+        ir_v    <= 1'b0;
         dcnt    <= 5'd0;
         x       <= 32'd0;
         y       <= 32'd0;
@@ -563,8 +622,23 @@ module engine #(
         rx_en   <= 1'b0;
         stalled <= 1'b0;
       end else begin
-        pc      <= fetch_addr;
-        valid   <= enable & ~imem_wr;
+        fpc     <= fetch_addr;
+        fv      <= enable & ~imem_wr;                  // a host write steals the memory port
+        if (redirect) begin
+          ir_v <= 1'b0;
+        end else if (take) begin
+          ir       <= instr;
+          ir_n     <= fill_n;
+          ir_nc    <= 6'd32 - fill_n;
+          ir_nmask <= 32'hFFFF_FFFF >> (6'd32 - fill_n);
+          ir_pc    <= fpc;
+          ir_v     <= 1'b1;
+          ir_widx  <= fill_pin ? fill_sum[4:0] : instr[4:0];
+          ir_oh    <= (instr[31:27] < 5'd14) ? (14'd1 << instr[31:27]) : 14'd0;
+          ir_wzero <= fill_pin & ((instr[4:0] > 5'd23) | (fill_sum > 6'd23));
+        end else if (ir_free) begin
+          ir_v <= 1'b0;
+        end
         stalled <= exec & stall;
         if (exec) begin
           pout <= pout_next;
@@ -583,7 +657,7 @@ module engine #(
             evt_set <= evs_c;
             evt_clr <= evc_c;
           end
-        end else if (enable && valid && dcnt != 5'd0) begin
+        end else if (enable && ir_v && dcnt != 5'd0) begin   // the bubble after a redirect does not count
           dcnt <= dcnt - 1'b1;
         end
       end
@@ -603,8 +677,8 @@ module engine #(
   end
 
   assign status = {4'd0, rx_cnt, rx_err, rx_eof, rx_active, lc_en, 1'b0, rx_count, 1'b0, tx_count,
-                   crc_busy, lc_idle, stalled, valid,
-                   {(8 - AW){1'b0}}, pc};
+                   crc_busy, lc_idle, stalled, ir_v,
+                   {(8 - AW){1'b0}}, ir_pc};
   always @(*) begin
     case (rd_reg)
       4'h1:    rd_data = rx_rdata;
@@ -616,6 +690,6 @@ module engine #(
   end
 
   wire _unused = &{cfg_lcdiv[31:27], cfg_lcdiv[25:21], cfg_shift[31:16], cfg_pin[31:28], cfg_side[31:13],
-                   tx_full, rx_empty, instr[17:16], 1'b0};
+                   tx_full, rx_empty, ir[17:16], ir[31:27], 1'b0};   // ir[31:27]: kept for debug/lockstep, decoded into ir_oh
 
 endmodule

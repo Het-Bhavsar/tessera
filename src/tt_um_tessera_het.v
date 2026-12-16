@@ -40,14 +40,18 @@ module tt_um_tessera_het (
   localparam [31:0] CAPS_VALUE    = (IMEM_AW << 8) | NENG;  // [11:8] program address bits, [3:0] engines
 
   // ---------------- inputs ----------------
-  wire [7:0] ui_s, uio_s;
-  sync2 #(.WIDTH(8)) u_sync_ui  (.clk(clk), .rst_n(rst_n), .d_async(ui_in),  .q(ui_s));
-  sync2 #(.WIDTH(8)) u_sync_uio (.clk(clk), .rst_n(rst_n), .d_async(uio_in), .q(uio_s));
+  wire [7:0] ui_s, uio_s, ui_s1, uio_s1;
+  sync2 #(.WIDTH(8)) u_sync_ui  (.clk(clk), .rst_n(rst_n), .d_async(ui_in),  .q(ui_s),  .q1(ui_s1));
+  sync2 #(.WIDTH(8)) u_sync_uio (.clk(clk), .rst_n(rst_n), .d_async(uio_in), .q(uio_s), .q1(uio_s1));
 
   reg  [7:1] uo_q;
   reg  [7:0] uio_out_q, uio_oe_q;
   wire       host_miso;
   wire [23:0] pins_in = {uio_s, uo_q, 1'b0, ui_s};
+  // Engines get the first synchronizer stage and register the second stage locally, so no
+  // logic hangs off one flop driving all three engines across the die (60 MHz, 16 Dec 2026).
+  // Each local copy holds exactly the same value as pins_in.
+  wire [23:0] pins_s1 = {uio_s1, uo_q, 1'b0, ui_s1};
 
   // ---------------- timebase ----------------
   wire [31:0] now;
@@ -200,7 +204,7 @@ module tt_um_tessera_het (
 
       engine #(.AW(IMEM_AW)) u_engine (
           .clk(clk), .rst_n(rst_n), .enable(eng_en[g]), .restart(restart), .imem_wr(imem_we),
-          .fetch_addr(fetch_addr), .instr(instr), .pins_in(pins_in), .evt_in(evt),
+          .fetch_addr(fetch_addr), .instr(instr), .pins_s1(pins_s1), .evt_in(evt),
           .evt_set(evt_set_all[g*8 +: 8]), .evt_clr(evt_clr_all[g*8 +: 8]),
           .cfg_pin(cfg_pin[g]), .cfg_side(cfg_side[g]), .cfg_shift(cfg_shift[g]),
           .cfg_lc(cfg_lc[g]), .cfg_lcdiv(cfg_lcdiv[g]), .cfg_crc_poly(cfg_cpoly[g]),

@@ -3,7 +3,7 @@
 # Tessera — a programmable protocol emulator
 
 Entry to Jane Street's [protocol emulator ASIC competition](https://blog.janestreet.com/protocol-emulator-asic-competition/),
-built through Tiny Tapeout on IHP 130 nm SG13CMOS5L (8x4 tiles; signed off at 40 MHz worst case, 73 MHz typical).
+built through Tiny Tapeout on IHP 130 nm SG13CMOS5L (8x4 tiles; 60 MHz signed off at every corner: 63 MHz worst case, 98 MHz typical).
 
 **One idea:** every layer of a wire protocol is programmable — *when* bits move (absolute-time I/O),
 *how* they look on the wire (a table-driven line coder), *whether* they are intact (a parameterized CRC)

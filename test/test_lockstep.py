@@ -184,11 +184,20 @@ class Lockstep:
         e, md = self.e, self.model
         got = {k: int(getattr(e, k).value) for k in self.STATE}
         want = {k: getattr(md, k) for k in self.STATE}
-        if md.valid:
-            got["instr"], want["instr"] = int(e.instr.value), md.instr
+        if md.fv:
+            # The fetch runs one word ahead, so it can read a word the host never wrote (X in the
+            # SRAM model). That is only allowed for unwritten addresses, and such a word must never
+            # reach IR (IR is compared as part of STATE and would fail to convert).
+            v = e.instr.value
+            if v.is_resolvable:
+                got["instr"], want["instr"] = int(v), md.instr
+            elif md.fpc in md.written:
+                got["instr"], want["instr"] = "X", md.instr
         got["lc_can_push17"], want["lc_can_push17"] = int(e.u_lc.cnt.value) + 17 <= 32, md.lc.can_push(17)
         for k in ("rbuf", "rcnt", "active", "eof", "err"):
             got["rx_" + k], want["rx_" + k] = int(getattr(e.u_rx, k).value), getattr(md.rx, k)
+        op_ = md.ir >> 27                        # IR's one-hot opcode register must match its opcode
+        got["ir_oh"], want["ir_oh"] = int(e.ir_oh.value), (1 << op_) if op_ < 14 else 0
         got["crc"], want["crc"] = int(e.u_crc.crc.value), md.crc.crc
         got["crc_cnt"], want["crc_cnt"] = int(e.u_crc.cnt.value), md.crc.cnt
         got["lc_line"], want["lc_line"] = int(e.u_lc.line.value), md.lc.line
@@ -210,17 +219,17 @@ class Lockstep:
             if bad and self.mismatch is None:
                 self.mismatch = (self.cycles, bad, f"instr={self.model.instr:08x}", self.prev)
             md = self.model
-            self.prev = dict(instr=hex(md.instr), pc=md.pc, osr_cnt=md.osr_cnt, lc_cnt=md.lc.cnt,
+            self.prev = dict(instr=hex(md.instr), pc=md.ir_pc, ir=hex(md.ir), osr_cnt=md.osr_cnt, lc_cnt=md.lc.cnt,
                              lc_en=md.lc_en, tx=md.txf.count, crc_cnt=md.crc.cnt,
                              shift=hex(i.cfg["shift"]), lc=hex(i.cfg["lc"]), tx_push=i.tx_push,
                              enable=i.enable, restart=i.restart, imem_wr=i.imem_wr,
                              rtl_can_push=str(self.e.lc_can_push.value), 
                              rtl_stall=str(self.e.stall.value), rtl_instr=str(self.e.instr.value),
-                             rtl_op=str(self.e.op.value), rtl_f3=str(self.e.f3.value), rtl_n=str(self.e.n.value),
+                             rtl_oh=str(self.e.ir_oh.value), rtl_f3=str(self.e.f3.value), rtl_n=str(self.e.n.value),
                              rtl_lc_pn=str(self.e.u_lc.pn.value), rtl_lc_cnt=str(self.e.u_lc.cnt.value), rtl_commit=str(self.e.commit.value))
-            was_exec = i.enable and self.model.valid and self.model.dcnt == 0
-            op = self.model.instr >> 27
-            self.model_prev_instr = self.model.instr
+            was_exec = i.enable and self.model.ir_v and self.model.dcnt == 0
+            op = self.model.ir >> 27
+            self.model_prev_instr = self.model.ir
             self.model.step(i)
             if was_exec and not self.model.stalled and not i.restart and op < 14:
                 self.exec_cycles += 1
