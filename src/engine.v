@@ -1,0 +1,621 @@
+/*
+ * Copyright (c) 2026 Tessera authors
+ * SPDX-License-Identifier: Apache-2.0
+ *
+ * One Tessera engine: a small state machine processor that runs one 32-bit
+ * instruction per clock (plus delay cycles). ISA: docs/isa.md (v0).
+ *
+ * Pins are a 24-bit vector: 0-7 ui_in, 8-15 uo_out, 16-23 uio.
+ * Pin groups (out, in, set, side-set) are a base pin plus a count; they do not wrap past pin 23.
+ *
+ * Fetch: program memory has a synchronous read. `pc` is the address of the
+ * instruction currently on `instr` (when `valid`). `fetch_addr` is the next
+ * address and is computed combinationally from the executing instruction,
+ * so the engine runs one instruction per clock with no bubbles.
+ */
+
+`default_nettype none
+
+module engine #(
+    parameter AW = 5
+) (
+    input  wire          clk,
+    input  wire          rst_n,
+    input  wire          enable,
+    input  wire          restart,     // pulse: PC = 0, clear registers, refetch
+    input  wire          imem_wr,     // host wrote program memory this cycle
+    output reg  [AW-1:0] fetch_addr,
+    input  wire [31:0]   instr,
+    input  wire [23:0]   pins_in,
+    input  wire [7:0]    evt_in,
+    output reg  [7:0]    evt_set,
+    output reg  [7:0]    evt_clr,
+    // configuration registers (see docs/isa.md, "Engine registers")
+    input  wire [31:0]   cfg_pin,
+    input  wire [31:0]   cfg_side,
+    input  wire [31:0]   cfg_shift,
+    input  wire [31:0]   cfg_lc,
+    input  wire [31:0]   cfg_lcdiv,
+    input  wire [31:0]   cfg_crc_poly,
+    input  wire [31:0]   cfg_crc_init,
+    input  wire [31:0]   cfg_crc_cfg,
+    input  wire [31:0]   cfg_crc_xor,
+    // host FIFOs
+    input  wire          tx_push,
+    input  wire [31:0]   tx_wdata,
+    input  wire          rx_pop,
+    input  wire [3:0]    rd_reg,      // host read: register offset within this engine
+    output reg  [31:0]   rd_data,     // read-back mux is local: 32 wires leave the engine, not 128
+    // pins
+    output reg  [23:0]   pins_out,
+    output reg  [23:0]   pins_oe
+);
+
+  // ---------------- opcodes ----------------
+  localparam OP_JMP   = 5'd0;
+  localparam OP_WAIT  = 5'd1;
+  localparam OP_WAITT = 5'd2;
+  localparam OP_IN    = 5'd3;
+  localparam OP_OUT   = 5'd4;
+  localparam OP_PUSH  = 5'd5;
+  localparam OP_PULL  = 5'd6;
+  localparam OP_MOV   = 5'd7;
+  localparam OP_SET   = 5'd8;
+  localparam OP_ALU   = 5'd9;
+  localparam OP_STAMP = 5'd10;
+  localparam OP_CRC   = 5'd11;
+  localparam OP_LC    = 5'd12;
+  localparam OP_EVT   = 5'd13;
+
+  // ---------------- helpers ----------------
+  // Pin groups do not wrap: base + count must stay within pins 0-23 (bits past 23 are dropped).
+  // Plain shifts instead of 24-bit rotators: much less wiring (routing congestion, 15 Dec 2026).
+  function [23:0] shl24(input [23:0] v, input [4:0] s);
+    begin
+      shl24 = v << s;
+    end
+  endfunction
+
+  function [23:0] shr24(input [23:0] v, input [4:0] s);
+    begin
+      shr24 = v >> s;
+    end
+  endfunction
+
+  function [23:0] mask24(input [5:0] c);
+    begin
+      mask24 = (c >= 6'd24) ? 24'hFF_FFFF : ((24'd1 << c) - 24'd1);
+    end
+  endfunction
+
+  function [31:0] rev32(input [31:0] v);
+    integer k;
+    begin
+      for (k = 0; k < 32; k = k + 1) rev32[k] = v[31-k];
+    end
+  endfunction
+
+  function [5:0] thresh(input [5:0] v);
+    begin
+      thresh = (v == 6'd0 || v > 6'd32) ? 6'd32 : v;
+    end
+  endfunction
+
+  function [5:0] sat32(input [6:0] v);
+    begin
+      sat32 = (v > 7'd32) ? 6'd32 : v[5:0];
+    end
+  endfunction
+
+  // ---------------- configuration fields ----------------
+  wire [4:0] out_base  = cfg_pin[4:0];
+  wire [4:0] out_count = cfg_pin[9:5];
+  wire [4:0] in_base   = cfg_pin[14:10];
+  wire [4:0] set_base  = cfg_pin[19:15];
+  wire [2:0] set_count = cfg_pin[22:20];
+  wire [4:0] jmp_pin   = cfg_pin[27:23];   // 0-23 pins, 24-31 internal status (vpins)
+  wire [4:0] side_base = cfg_side[4:0];
+  wire [2:0] sbits     = (cfg_side[7:5] > 3'd4) ? 3'd4 : cfg_side[7:5];
+  wire [4:0] edge_pin  = cfg_side[12:8];
+  wire       in_right  = cfg_shift[0];
+  wire       out_right = cfg_shift[1];
+  wire       autopush  = cfg_shift[2];
+  wire       autopull  = cfg_shift[3];
+  wire [5:0] push_th   = thresh(cfg_shift[9:4]);
+  wire [5:0] pull_th   = thresh(cfg_shift[15:10]);
+  wire [4:0] lc_pin    = cfg_lc[25:21];
+  wire       lc_diff   = cfg_lc[20];
+  wire       lc_crctap = cfg_lc[26];
+
+  // ---------------- state ----------------
+  reg [AW-1:0] pc;
+  reg          valid;
+  reg [4:0]    dcnt;
+  reg [31:0]   x, y, isr, osr, t, stamp;
+  reg [5:0]    isr_cnt, osr_cnt;
+  reg [23:0]   pout, poe;
+  reg          lc_en;
+  reg          rx_en;
+  reg          edge_prev;
+  reg          stalled;
+
+  // ---------------- local timebase ----------------
+  // Each engine keeps its own copy of the 32-bit timebase. All copies reset on the same edge and
+  // count the same clock, so they are always equal; this removes a 32-bit bus across the die.
+  wire [31:0] now;
+  timebase u_tb (.clk(clk), .rst_n(rst_n), .now(now));
+
+  wire [31:0] rx_rdata, status, crc_result;
+
+  // ---------------- FIFOs ----------------
+  wire        tx_full, tx_empty, rx_full, rx_empty;
+  wire [1:0]  tx_count, rx_count;
+  wire [31:0] tx_dout;
+  reg         tx_pop_c, rx_push_c;
+  reg  [31:0] rx_din_c;
+  wire        commit;
+
+  fifo #(.WIDTH(32), .AW(1)) u_txf (
+      .clk(clk), .rst_n(rst_n), .push(tx_push), .din(tx_wdata), .pop(tx_pop_c & commit),
+      .dout(tx_dout), .full(tx_full), .empty(tx_empty), .count(tx_count));
+  fifo #(.WIDTH(32), .AW(1)) u_rxf (
+      .clk(clk), .rst_n(rst_n), .push(rx_push_c & commit), .din(rx_din_c), .pop(rx_pop),
+      .dout(rx_rdata), .full(rx_full), .empty(rx_empty), .count(rx_count));
+
+  // ---------------- CRC and line coder ----------------
+  // bit count of the current instruction (OUT/IN n field, 0 means 32)
+  wire [5:0]  n     = (instr[4:0] == 5'd0) ? 6'd32 : {1'b0, instr[4:0]};
+  reg         crc_init_c, crc_load_c, lc_push_c, lc_flush_c, lc_en_c;
+  reg         rx_en_c, rx_clr_c, rx_take_c;
+  wire [31:0] rx_buf;
+  wire [5:0]  rx_cnt;
+  wire        rx_active, rx_eof, rx_err, rx_tap_valid, rx_tap_bit;
+  wire [4:0]  rx_pin  = cfg_lcdiv[20:16];
+  wire        rx_crc  = cfg_lcdiv[26];
+  reg  [31:0] ser_data;
+  wire        crc_busy, lc_can_push, lc_line, lc_idle, lc_tap_valid, lc_tap_bit;
+
+  crc_unit u_crc (
+      .clk(clk), .rst_n(rst_n), .poly(cfg_crc_poly), .init_val(cfg_crc_init), .cfg(cfg_crc_cfg),
+      .xorout(cfg_crc_xor), .init_p(crc_init_c & commit), .use_tap(lc_crctap),
+      .tap_valid(rx_crc ? rx_tap_valid : lc_tap_valid), .tap_bit(rx_crc ? rx_tap_bit : lc_tap_bit),
+      .load(crc_load_c & commit),
+      .ldata(ser_data), .ln(n), .busy(crc_busy), .result(crc_result));
+
+  linecoder u_lc (
+      .clk(clk), .rst_n(rst_n), .en(lc_en), .flush(lc_flush_c & commit), .cfg(cfg_lc),
+      .div(cfg_lcdiv[15:0]), .push(lc_push_c & commit), .pdata(ser_data), .pn(n),
+      .can_push(lc_can_push), .line(lc_line), .idle(lc_idle),
+      .tap_valid(lc_tap_valid), .tap_bit(lc_tap_bit));
+
+  linedec u_rx (
+      .clk(clk), .rst_n(rst_n), .en(rx_en), .clr(rx_clr_c & commit), .lccfg(cfg_lc),
+      .div(cfg_lcdiv[15:0]), .rxcfg(cfg_lcdiv[31:16]),
+      .din((rx_pin <= 5'd23) ? pins_in[rx_pin] : 1'b0),
+      .take(rx_take_c & commit), .tn(n), .rbuf(rx_buf), .rcnt(rx_cnt), .active(rx_active),
+      .eof(rx_eof), .err(rx_err), .tap_valid(rx_tap_valid), .tap_bit(rx_tap_bit));
+
+  // virtual pins 24-31 for WAIT gpio and JMP pin: internal status
+  wire [31:0] vpins = {1'b0, tx_empty, crc_busy, lc_idle, (rx_cnt != 6'd0), rx_active, rx_err,
+                       rx_eof, pins_in};
+
+  // ---------------- decode ----------------
+  wire [4:0]  op    = instr[31:27];
+  wire [4:0]  ds    = instr[26:22];
+  wire [2:0]  f3    = instr[21:19];
+  wire [15:0] imm16 = instr[15:0];
+  wire [31:0] nmask = 32'hFFFF_FFFF >> (6'd32 - n);
+
+  wire [2:0]  dbits = 3'd5 - sbits;
+  wire [4:0]  side_val  = ds >> dbits;
+  wire [4:0]  delay_val = ds & ((5'd1 << dbits) - 5'd1);
+  wire [23:0] side_mask = shl24(mask24({3'd0, sbits}), side_base);
+  wire [23:0] side_pins = shl24({19'd0, side_val}, side_base);
+
+  wire        exec = enable & valid & (dcnt == 5'd0);
+
+  wire [23:0] pins_view = shr24(pins_in, in_base);
+  wire        pull_due  = autopull & (osr_cnt >= pull_th);
+
+  reg         stall, jump;
+  reg [AW-1:0] target;
+  reg [31:0]  x_n, y_n, isr_n, osr_n, t_n;
+  reg [5:0]   isrc_n, osrc_n;
+  reg [23:0]  pout_n, poe_n;
+  reg [7:0]   evs_c, evc_c;
+  reg [31:0]  odata, ordered, src_v, alu_b;
+  reg [5:0]   osrc_eff, isrc_tmp;
+  reg [31:0]  isr_sh;
+  reg         wv;
+  reg [23:0]  m24;
+  reg         pw_en, pw_dir;
+  reg [4:0]   pw_base;
+  reg [5:0]   pw_count;
+  reg [23:0]  pw_data;
+  reg [31:0]  alu_a, alu_r;
+
+  assign commit = exec & ~stall;
+
+  // ---------------- shared datapath (area/routing, 15 Dec 2026) ----------------
+  // An instruction is only one of IN / OUT / ALU, so they share two shifters:
+  //   A: right shift (IN, OUT, ALU shl/shr; shift-left = right shift of the bit-reversed value)
+  //   B: left shift by 32-n (IN's new bits, OUT's left-mode data)
+  reg  [31:0] src_w;
+  always @(*) begin
+    case ((op == OP_IN) ? f3 : instr[16:14])
+      3'd0:    src_w = {8'd0, pins_view};
+      3'd1:    src_w = x;
+      3'd2:    src_w = y;
+      3'd3:    src_w = isr;
+      3'd4:    src_w = osr;
+      3'd5:    src_w = now;
+      3'd6:    src_w = (op == OP_IN) ? 32'd0 : crc_result;
+      default: src_w = (op == OP_IN) ? rx_buf : stamp;   // IN: decoded line bits
+    endcase
+  end
+  wire [31:0] osr_eff_w  = (pull_due && !tx_empty) ? tx_dout : osr;
+  wire [5:0]  osrc_eff_w = (pull_due && !tx_empty) ? 6'd0 : osr_cnt;
+  wire [31:0] osr_s_w    = out_right ? osr_eff_w : rev32(osr_eff_w);
+  wire [31:0] ordered_w  = osr_s_w & nmask;            // OUT data in wire order
+  wire [31:0] idata_w    = src_w & nmask;               // IN data
+  wire [31:0] isr_s_w    = in_right ? isr : rev32(isr);
+  wire [31:0] alu_in     = instr[18] ? y : x;
+  wire [31:0] alu_src    = (f3 == 3'd5) ? rev32(alu_in) : alu_in;
+  wire [31:0] sha_in     = (op == OP_OUT) ? osr_s_w : (op == OP_IN) ? isr_s_w : alu_src;
+  wire [5:0]  sha_amt    = (op == OP_ALU) ? {1'b0, imm16[4:0]} : n;
+  wire [31:0] sha_out    = sha_in >> sha_amt;
+  wire [31:0] shb_out    = ((op == OP_IN) ? idata_w : ordered_w) << (6'd32 - n);
+  wire [31:0] alu_sh     = (f3 == 3'd5) ? rev32(sha_out) : sha_out;
+
+  always @(*) begin
+    stall      = 1'b0;
+    jump       = 1'b0;
+    target     = instr[AW-1:0];
+    x_n        = x;
+    y_n        = y;
+    isr_n      = isr;
+    osr_n      = osr;
+    t_n        = t;
+    isrc_n     = isr_cnt;
+    osrc_n     = osr_cnt;
+    pout_n     = pout;
+    poe_n      = poe;
+    evs_c      = 8'd0;
+    evc_c      = 8'd0;
+    tx_pop_c   = 1'b0;
+    rx_push_c  = 1'b0;
+    rx_din_c   = isr;
+    crc_init_c = 1'b0;
+    crc_load_c = 1'b0;
+    lc_push_c  = 1'b0;
+    lc_flush_c = 1'b0;
+    lc_en_c    = lc_en;
+    rx_en_c    = rx_en;
+    rx_clr_c   = 1'b0;
+    rx_take_c  = 1'b0;
+    osrc_eff   = osr_cnt;
+    odata      = 32'd0;
+    ordered    = 32'd0;
+    src_v      = 32'd0;
+    alu_b      = {16'd0, imm16};
+    isr_sh     = isr;
+    isrc_tmp   = isr_cnt;
+    wv         = 1'b0;
+    m24        = 24'd0;
+    pw_en      = 1'b0;
+    pw_dir     = 1'b0;
+    pw_base    = out_base;
+    pw_count   = {1'b0, out_count};
+    pw_data    = 24'd0;
+    alu_a      = 32'd0;
+    alu_r      = 32'd0;
+
+    src_v = src_w;                                       // shared source mux (IN and MOV)
+
+    case (op)
+      OP_JMP: begin
+        case (f3)
+          3'd0: jump = 1'b1;
+          3'd1: jump = (x == 32'd0);
+          3'd2: begin jump = (x != 32'd0); x_n = x - 1'b1; end
+          3'd3: jump = (y == 32'd0);
+          3'd4: begin jump = (y != 32'd0); y_n = y - 1'b1; end
+          3'd5: jump = (x != y);
+          3'd6: jump = vpins[jmp_pin];
+          default: jump = (osr_cnt < pull_th);
+        endcase
+      end
+
+      OP_WAIT: begin
+        case (instr[20:18])
+          3'd0:    wv = vpins[instr[4:0]];
+          3'd1:    wv = (instr[4:0] <= 5'd23) ? pins_view[instr[4:0]] : 1'b0;
+          3'd2:    wv = evt_in[instr[2:0]];
+          3'd3:    wv = lc_idle;
+          3'd4:    wv = ~crc_busy;
+          3'd5:    wv = ~tx_empty;
+          default: wv = 1'b0;
+        endcase
+        stall = (wv != instr[21]);
+      end
+
+      OP_WAITT: begin
+        if ((now - t) >= 32'h8000_0000) stall = 1'b1;
+        else t_n = t + {16'd0, imm16};
+      end
+
+      OP_IN: begin
+        if (f3 == 3'd7) begin                          // IN line: wait for n bits, or a partial
+          if (rx_cnt >= n || (rx_eof && rx_cnt != 6'd0)) rx_take_c = 1'b1;   // frame at its end
+          else stall = 1'b1;
+        end
+        isr_sh   = in_right ? (sha_out | shb_out) : (rev32(sha_out) | idata_w);
+        isrc_tmp = sat32({1'b0, isr_cnt} + {1'b0, n});
+        if (autopush && isrc_tmp >= push_th) begin
+          if (rx_full) stall = 1'b1;
+          else begin
+            rx_push_c = 1'b1;
+            rx_din_c  = isr_sh;
+            isr_n     = 32'd0;
+            isrc_n    = 6'd0;
+          end
+        end else begin
+          isr_n  = isr_sh;
+          isrc_n = isrc_tmp;
+        end
+      end
+
+      OP_OUT: begin
+        if (pull_due) begin
+          if (tx_empty) stall = 1'b1;
+          else tx_pop_c = 1'b1;
+        end
+        osrc_eff = osrc_eff_w;
+        osr_n    = out_right ? sha_out : rev32(sha_out);
+        ordered  = ordered_w;                          // wire order: bit 0 first
+        odata    = out_right ? ordered_w : rev32(shb_out);
+        osrc_n = sat32({1'b0, osrc_eff} + {1'b0, n});
+        case (f3)
+          3'd0: begin pw_en = 1'b1; pw_data = odata[23:0]; end
+          3'd1: x_n = odata;
+          3'd2: y_n = odata;
+          3'd4: begin pw_en = 1'b1; pw_dir = 1'b1; pw_data = odata[23:0]; end
+          3'd5: begin jump = 1'b1; target = odata[AW-1:0]; end
+          3'd6: begin
+            if (crc_busy) stall = 1'b1;
+            else crc_load_c = 1'b1;
+          end
+          3'd7: begin
+            if (!lc_can_push) stall = 1'b1;
+            else lc_push_c = 1'b1;
+          end
+          default: ;
+        endcase
+      end
+
+      OP_PUSH: begin
+        if (!(instr[21] && isr_cnt < push_th)) begin
+          if (rx_full && instr[20]) stall = 1'b1;
+          else begin
+            rx_push_c = ~rx_full;
+            rx_din_c  = isr;
+            isr_n     = 32'd0;
+            isrc_n    = 6'd0;
+          end
+        end
+      end
+
+      OP_PULL: begin
+        if (!(instr[21] && osr_cnt < pull_th)) begin
+          if (tx_empty) begin
+            if (instr[20]) stall = 1'b1;
+            else begin
+              osr_n  = x;
+              osrc_n = 6'd0;
+            end
+          end else begin
+            tx_pop_c = 1'b1;
+            osr_n    = tx_dout;
+            osrc_n   = 6'd0;
+          end
+        end
+      end
+
+      OP_MOV: begin
+        if (instr[16:14] == 3'd6 && crc_busy) stall = 1'b1;
+        case (instr[18:17])
+          2'd1:    src_v = ~src_v;
+          2'd2:    src_v = rev32(src_v);
+          default: ;
+        endcase
+        case (f3)
+          3'd0: begin pw_en = 1'b1; pw_data = src_v[23:0]; end
+          3'd1: x_n = src_v;
+          3'd2: y_n = src_v;
+          3'd3: begin isr_n = src_v; isrc_n = 6'd0; end
+          3'd4: begin osr_n = src_v; osrc_n = 6'd0; end
+          3'd5: t_n = src_v;
+          3'd6: begin pw_en = 1'b1; pw_dir = 1'b1; pw_data = src_v[23:0]; end
+          default: begin jump = 1'b1; target = src_v[AW-1:0]; end
+        endcase
+      end
+
+      OP_SET: begin
+        pw_base  = set_base;
+        pw_count = {3'd0, set_count};
+        pw_data  = {8'd0, imm16};
+        case (f3)
+          3'd0: pw_en = 1'b1;
+          3'd1: x_n = {16'd0, imm16};
+          3'd2: y_n = {16'd0, imm16};
+          3'd3: begin pw_en = 1'b1; pw_dir = 1'b1; end
+          3'd4: t_n = now + {16'd0, imm16};
+          3'd5: x_n = {imm16, x[15:0]};
+          3'd6: y_n = {imm16, y[15:0]};
+          default: t_n = t + {16'd0, imm16};
+        endcase
+      end
+
+      OP_ALU: begin
+        alu_a = instr[18] ? y : x;
+        case (f3)
+          3'd0:    alu_r = alu_a + alu_b;
+          3'd1:    alu_r = alu_a - alu_b;
+          3'd2:    alu_r = alu_a & alu_b;
+          3'd3:    alu_r = alu_a | alu_b;
+          3'd4:    alu_r = alu_a ^ alu_b;
+          3'd5,
+          3'd6:    alu_r = alu_sh;                               // one shared shifter
+          default: alu_r = alu_a;
+        endcase
+        if (instr[18]) y_n = alu_r;
+        else           x_n = alu_r;
+      end
+
+      OP_STAMP: begin
+        isr_n  = stamp;
+        isrc_n = 6'd32;
+      end
+
+      OP_CRC: begin
+        crc_init_c = 1'b1;
+      end
+
+      OP_LC: begin
+        if (instr[4]) begin                              // receiver: bit0 enable, bit1 clear
+          rx_en_c  = instr[0];
+          rx_clr_c = instr[1];
+        end else begin                                   // transmitter: bit0 enable, bit1 flush
+          lc_en_c    = instr[0];
+          lc_flush_c = instr[1];
+        end
+      end
+
+      OP_EVT: begin
+        if (instr[21]) evs_c[instr[2:0]] = 1'b1;
+        else           evc_c[instr[2:0]] = 1'b1;
+      end
+
+      default: ;
+    endcase
+
+    // single pin-write path (OUT/MOV/SET to pins or pindirs)
+    m24 = shl24(mask24(pw_count), pw_base);
+    if (pw_en) begin
+      if (pw_dir) poe_n  = (poe  & ~m24) | (shl24(pw_data, pw_base) & m24);
+      else        pout_n = (pout & ~m24) | (shl24(pw_data, pw_base) & m24);
+    end
+
+    // serial data for CRC / line coder is the OUT data in wire order. The bit count goes
+    // straight from the instruction (wire n) so lc_can_push never depends on this block.
+    ser_data = ordered;
+
+    // next fetch address
+    if (!enable || !valid || dcnt != 5'd0 || stall) fetch_addr = pc;
+    else if (jump)                                fetch_addr = target;
+    else                                          fetch_addr = pc + 1'b1;
+  end
+
+  // side-set applies whenever the instruction is presented, even while stalled
+  wire [23:0] pout_base = commit ? pout_n : pout;
+  wire [23:0] pout_next = (sbits != 3'd0) ? ((pout_base & ~side_mask) | (side_pins & side_mask)) : pout_base;
+
+  // ---------------- state update ----------------
+  always @(posedge clk) begin
+    if (!rst_n) begin
+      pc        <= {AW{1'b0}};
+      valid     <= 1'b0;
+      dcnt      <= 5'd0;
+      x         <= 32'd0;
+      y         <= 32'd0;
+      isr       <= 32'd0;
+      osr       <= 32'd0;
+      t         <= 32'd0;
+      stamp     <= 32'd0;
+      isr_cnt   <= 6'd0;
+      osr_cnt   <= 6'd32;
+      pout      <= 24'd0;
+      poe       <= 24'd0;
+      lc_en     <= 1'b0;
+      rx_en     <= 1'b0;
+      edge_prev <= 1'b0;
+      stalled   <= 1'b0;
+      evt_set   <= 8'd0;
+      evt_clr   <= 8'd0;
+    end else begin
+      evt_set   <= 8'd0;
+      evt_clr   <= 8'd0;
+      edge_prev <= (edge_pin <= 5'd23) ? pins_in[edge_pin] : 1'b0;
+      if (((edge_pin <= 5'd23) ? pins_in[edge_pin] : 1'b0) != edge_prev) stamp <= now;
+
+      if (restart) begin
+        pc      <= {AW{1'b0}};
+        valid   <= 1'b0;
+        dcnt    <= 5'd0;
+        x       <= 32'd0;
+        y       <= 32'd0;
+        isr     <= 32'd0;
+        osr     <= 32'd0;
+        t       <= 32'd0;
+        isr_cnt <= 6'd0;
+        osr_cnt <= 6'd32;
+        lc_en   <= 1'b0;
+        rx_en   <= 1'b0;
+        stalled <= 1'b0;
+      end else begin
+        pc      <= fetch_addr;
+        valid   <= enable & ~imem_wr;
+        stalled <= exec & stall;
+        if (exec) begin
+          pout <= pout_next;
+          if (commit) begin
+            poe     <= poe_n;
+            x       <= x_n;
+            y       <= y_n;
+            isr     <= isr_n;
+            osr     <= osr_n;
+            t       <= t_n;
+            isr_cnt <= isrc_n;
+            osr_cnt <= osrc_n;
+            lc_en   <= lc_en_c;
+            rx_en   <= rx_en_c;
+            dcnt    <= delay_val;
+            evt_set <= evs_c;
+            evt_clr <= evc_c;
+          end
+        end else if (enable && valid && dcnt != 5'd0) begin
+          dcnt <= dcnt - 1'b1;
+        end
+      end
+    end
+  end
+
+  // ---------------- outputs ----------------
+  wire [4:0]  lc_pin2 = (lc_pin >= 5'd23) ? 5'd0 : lc_pin + 1'b1;
+  wire [23:0] lc_m1   = (lc_pin <= 5'd23) ? (24'd1 << lc_pin) : 24'd0;
+  wire [23:0] lc_m2   = lc_diff ? (24'd1 << lc_pin2) : 24'd0;
+  wire [23:0] lc_mask = lc_en ? (lc_m1 | lc_m2) : 24'd0;
+  wire [23:0] lc_val  = (lc_line ? lc_m1 : 24'd0) | (lc_line ? 24'd0 : lc_m2);
+
+  always @(*) begin
+    pins_out = (pout & ~lc_mask) | (lc_val & lc_mask);
+    pins_oe  = poe | lc_mask;
+  end
+
+  assign status = {4'd0, rx_cnt, rx_err, rx_eof, rx_active, lc_en, 1'b0, rx_count, 1'b0, tx_count,
+                   crc_busy, lc_idle, stalled, valid,
+                   {(8 - AW){1'b0}}, pc};
+  always @(*) begin
+    case (rd_reg)
+      4'h1:    rd_data = rx_rdata;
+      4'h2:    rd_data = status;
+      4'hE:    rd_data = crc_result;
+      4'hF:    rd_data = x;
+      default: rd_data = 32'd0;
+    endcase
+  end
+
+  wire _unused = &{cfg_lcdiv[31:27], cfg_lcdiv[25:21], cfg_shift[31:16], cfg_pin[31:28], cfg_side[31:13],
+                   tx_full, rx_empty, instr[17:16], 1'b0};
+
+endmodule

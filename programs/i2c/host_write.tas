@@ -1,0 +1,26 @@
+; I2C host write: START, address+W, data, STOP. Open drain on both lines.
+; Host pushes (addr_w << 24) | (data << 16); the engine pushes the two ACK bits
+; (0 = acknowledged). Needs: Q (quarter-bit delay, 1-15).
+; Config: OUT base = SDA (count 1), SET base = SDA (count 2: SDA, SCL), IN base = SDA,
+; side-set base = SCL (1 bit), OUT shift left, IN shift left, ODMASK = SDA|SCL.
+
+.side_set 1
+        set pins, 3         side 1          ; both released (pulled up) BEFORE enabling outputs,
+        set pindirs, 3      side 1          ; otherwise both lines glitch low (a false START)
+idle:   pull block          side 1
+        set x, 1            side 1          ; two bytes
+        set pins, 2         side 1 [Q]      ; START: SDA low while SCL high
+nextb:  set y, 7            side 0 [Q]
+bitl:   out pins, 1         side 0 [Q]      ; SDA changes while SCL low
+        nop                 side 1 [Q]      ; SCL high: target samples
+        nop                 side 1 [Q]
+        jmp y--, bitl       side 0 [Q]
+        set pins, 1         side 0 [Q]      ; release SDA for ACK
+        nop                 side 1 [Q]
+        in pins, 1          side 1 [Q]      ; sample ACK
+        jmp x--, nextb      side 0 [Q]
+        set pins, 0         side 0 [Q]      ; SDA low
+        nop                 side 1 [Q]      ; SCL high
+        set pins, 1         side 1 [Q]      ; SDA rises while SCL high: STOP
+        push block          side 1
+        jmp idle            side 1

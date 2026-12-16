@@ -1,0 +1,18 @@
+; UART transmitter, 8N1, LSB first.
+; Needs: BIT (clocks per bit). Config: out and set group = TX pin (count 1),
+; OUT shift right. Every pin change happens one clock after a WAITT, so edges
+; sit on an exact BIT grid whatever path the code takes.
+
+        set pins, 1            ; line idles high
+loop:   pull block             ; next byte from the host
+        set x, 7
+        set t, 1               ; T = now + 1
+        waitt BIT              ; passes at once, T += BIT
+        set pins, 0            ; start bit
+bit:    waitt BIT
+        out pins, 1            ; data bit
+        jmp x--, bit
+        waitt BIT
+        set pins, 1            ; stop bit
+        waitt BIT
+        jmp loop

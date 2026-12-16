@@ -1,0 +1,64 @@
+# Verification
+
+## Method
+
+1. **Golden model** (`model/`, Python): instruction-accurate, cycle-accurate for pins. It is the spec.
+2. **Lockstep**: cocotb runs RTL and model side by side and compares pins and FIFOs every cycle.
+3. **Directed tests** per instruction and block; **random tests** (random programs, random data).
+4. **Formal** (SymbiYosys): FIFO never over/underflows, crossbar has no two drivers, line coder
+   encode∘decode = identity, stuffer max run length, CRC equals a reference implementation.
+5. **Protocol checks** with independent decoders (Python libraries, sigrok on FPGA captures).
+6. **Gate-level simulation**: the same cocotb tests on the post-layout netlist (`make GATES=yes`).
+7. **FPGA**: same RTL on Vaaman (Efinix Trion T120), Pico 2 host, logic analyzer captures.
+8. **Blind test**: after the 10 Jan RTL tag, someone outside the team specifies a protocol; we implement it in firmware only and record the result.
+
+## Results so far
+
+All tests drive the chip only through its pins and the host SPI port, so the same tests run at gate level.
+Protocol outputs are checked by decoders/encoders in `test/tessera_host.py` written from the protocol
+definitions, not from our RTL or tables.
+
+| Test | What it proves | Level | Result (15 Dec 2026) |
+|---|---|---|---|
+| ID, VERSION, CAPS, SCRATCH, TIMEBASE, GPIO, MISO idle | host interface | RTL | pass |
+| `uart_tx_exact_timing` | UART 8N1 TX; every edge on an exact BIT-clock grid (absolute-time I/O) | RTL | pass |
+| `uart_rx` | UART RX with mid-bit sampling via WAITT | RTL | pass |
+| `spi_host_loopback` | SPI mode 0 host, side-set SCK, autopull/autopush, full duplex | RTL | pass |
+| `crc_catalogue_parallel_engines` | CRC-32/ISO-HDLC, CRC-16/IBM-3740, CRC-15/CAN, CRC-5/USB catalogue check values, all engines at once (batches of 3), one program | RTL | pass |
+| `line_codes` | NRZ, NRZI, Manchester, differential Manchester, biphase-mark, Miller from one block, 64 random bits each, 3 clocks/chip | RTL | pass |
+| `usb_stuffing_nrzi_crc_tap` | USB chain: stuff 0 after six 1s + NRZI at 5 clocks/bit + CRC16 over data bits only | RTL | pass |
+| `can_style_stuffing` | complement after five equal bits | RTL | pass |
+| `three_protocols_concurrently` | UART TX + SPI host + UART RX on three engines at once | RTL | pass |
+| `rx_clock_recovery` | receive USB-style NRZI + destuffing, 10BASE-T-style Manchester, CAN-style NRZ + destuffing with the transmitter's clock +0.5% and -0.5% off | RTL, GL | pass |
+| `tx_to_rx_same_table` | engine 0 transmits Manchester, engine 1 decodes it with the same table | RTL, GL | pass |
+| `i2c_write_with_target` | I2C write on open-drain SDA/SCL with a modelled target: one START, address, data, two ACKs, one STOP | RTL, GL | pass |
+| `can_arbitration` | two engines on a wired-AND bus; lower ID wins; winner's ID is bit-exact on the bus | RTL, GL | pass |
+| `lockstep_random_programs` | golden model vs RTL, every clock, 23 state items: 30 programs (1 directed + 29 random), 120,933 instructions, all 44 sub-operations | RTL | pass |
+| Planted bug (ADD off by one in the model) | the lockstep test catches it | RTL | caught |
+| All functional tests on the synthesized netlist (IHP cells, Icarus 13) | gate level | GL (post-synthesis) | 17/17 pass |
+| All functional tests on the final post-layout netlist, 3 engines + 3 SRAMs (16 Dec, `wokwi_r2`) | gate level | GL (post-layout) | **17/17 pass** |
+| `formal/*.sby` (4 proofs) | FIFO occupancy/flags; CRC bound; coder and decoder buffers never overfill and keep unused bits zero; USB stuffing run counter < N — for all inputs | formal (SymbiYosys) | PASS |
+| Verilator `-Wall` | lint | RTL | clean |
+
+The default build uses the IHP SRAM (behavioural model in simulation); `make FLOP=yes` runs the flip-flop
+fallback. Gate-level: `make GATES=yes` with `PDK_ROOT` set and Icarus 13 (TinyTapeout's build; Icarus 12
+leaves the cell models' delayed clock/data undriven, so everything reads X).
+
+## Bugs found by verification (15-16 Dec 2026)
+
+| Found by | Bug | Fix |
+|---|---|---|
+| protocol test | assembler treated `//` as a comment, breaking `BIT // 2` | `;` only |
+| protocol test | stream program never ran `crcinit` | added |
+| lockstep | OUT to the line coder could commit while the coder was full: the bit count reached the coder through the same always block that read its `can_push` (simulator ordering) | bit count wired from the instruction field |
+| LibreLane synthesis check | one loop variable shared by a clocked and two combinational blocks made a stray flip-flop | one variable per block |
+| I2C test | firmware enabled open-drain outputs before releasing them: false START | release first, then enable |
+| lockstep coverage | random programs never ran some sub-operations (bug in the test, not the chip) | directed coverage program + sub-op coverage check |
+| formal proof (linedec) | `align` = 1 with a 1-chip code started the chip index out of range: 3 chips skipped | align only applies when K >= 2 |
+
+Simulators: Icarus Verilog 12.0, cocotb 2.1.0, Verilator 5.020.
+
+## Not yet verified
+
+- Clock stretching (I2C), full CAN frame with stuffing during arbitration, USB EOP
+- FPGA (Vaaman) and blind test

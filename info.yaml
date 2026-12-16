@@ -1,0 +1,66 @@
+# Tiny Tapeout project information
+project:
+  title:        "Tessera"      # Project title
+  author:       "Het Bhavsar, Krupal"      # Your name
+  discord:      ""      # Your discord username, for communication and automatically assigning you a Tapeout role (optional)
+  description:  "Programmable protocol emulator: 3 engines with programmable timing, line coding, decoding and CRC"      # One line description of what your project does
+  language:     "Verilog" # other examples include SystemVerilog, Amaranth, VHDL, etc
+  clock_hz:     40000000       # Clock frequency in Hz (or 0 if not applicable)
+
+  # How many tiles your design occupies? A single tile is about 202x155 uM.
+  tiles: "8x4"          # Valid values: 1x1, 1x2, 2x2, 3x2, 4x2, 6x2, 8x2, 3x4, 4x4, 5x4, 6x4 or 8x4
+
+  # Your top module name must start with "tt_um_". Make it unique by including your github username:
+  top_module:  "tt_um_tessera_het"
+
+  # List your project's source files here.
+  # Source files must be in ./src and you must list each source file separately, one per line.
+  # Don't forget to also update `PROJECT_SOURCES` in test/Makefile.
+  source_files:
+    - "tt_um_tessera_het.v"
+    - "engine.v"
+    - "linecoder.v"
+    - "linedec.v"
+    - "crc_unit.v"
+    - "fifo.v"
+    - "imem.v"
+    - "sram_bb.v"
+    - "host_spi.v"
+    - "timebase.v"
+    - "sync2.v"
+
+# The pinout of your project. Leave unused pins blank. DO NOT delete or add any pins.
+# This section is for the datasheet/website. Use descriptive names (e.g., RX, TX, MOSI, SCL, SEG_A, etc.).
+pinout:
+  # Inputs
+  ui[0]: "HOST_SCK"
+  ui[1]: "HOST_CS_N"
+  ui[2]: "HOST_MOSI"
+  ui[3]: "LANE_IN3"
+  ui[4]: "LANE_IN4"
+  ui[5]: "LANE_IN5"
+  ui[6]: "LANE_IN6"
+  ui[7]: "LANE_IN7"
+
+  # Outputs
+  uo[0]: "HOST_MISO"
+  uo[1]: "LANE_OUT1"
+  uo[2]: "LANE_OUT2"
+  uo[3]: "LANE_OUT3"
+  uo[4]: "LANE_OUT4"
+  uo[5]: "LANE_OUT5"
+  uo[6]: "LANE_OUT6"
+  uo[7]: "LANE_OUT7"
+
+  # Bidirectional pins
+  uio[0]: "LANE_IO0"
+  uio[1]: "LANE_IO1"
+  uio[2]: "LANE_IO2"
+  uio[3]: "LANE_IO3"
+  uio[4]: "LANE_IO4"
+  uio[5]: "LANE_IO5"
+  uio[6]: "LANE_IO6"
+  uio[7]: "LANE_IO7"
+
+# Do not change!
+yaml_version: 6

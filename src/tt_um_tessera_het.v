@@ -1,0 +1,266 @@
+/*
+ * Copyright (c) 2026 Tessera authors
+ * SPDX-License-Identifier: Apache-2.0
+ *
+ * Tessera - programmable protocol emulator (Jane Street x Tiny Tapeout, IHP SG13CMOS5L)
+ *
+ * Three engines (NENG) share 24 pins, a global timebase and 8 event lines. A host
+ * loads programs and configuration over SPI. Register map: docs/isa.md.
+ *
+ * Pin vector (24 bits): 0-7 ui_in, 8-15 uo_out, 16-23 uio.
+ * Reserved for the host: ui[0] SCK, ui[1] CS_N, ui[2] MOSI, uo[0] MISO.
+ * Outputs are registered (one clock of latency, the same for every pin).
+ * Engine configuration registers are write-only (saves area); the host keeps a copy.
+ */
+
+`default_nettype none
+
+module tt_um_tessera_het (
+    input  wire [7:0] ui_in,
+    output wire [7:0] uo_out,
+    input  wire [7:0] uio_in,
+    output wire [7:0] uio_out,
+    output wire [7:0] uio_oe,
+    input  wire       ena,
+    input  wire       clk,
+    input  wire       rst_n
+);
+
+  localparam NENG = 3;   // 4 did not route on CMOS5L's Metal1-4 (Metal3 112%); see docs/plan.md
+`ifdef TESSERA_FPGA
+  localparam IMEM_AW = 8;   // FPGA: behavioural memory, inferred as block RAM
+`elsif TESSERA_FLOP_IMEM
+  localparam IMEM_AW = 4;   // ASIC fallback: 16 flip-flop words per engine (see docs/plan.md, area)
+`else
+  localparam IMEM_AW = 8;   // IHP SRAM: 256 words per engine
+`endif
+
+  localparam [31:0] ID_VALUE      = 32'h5445_5331;  // "TES1"
+  localparam [31:0] VERSION_VALUE = 32'h0000_0002;
+  localparam [31:0] CAPS_VALUE    = (IMEM_AW << 8) | NENG;  // [11:8] program address bits, [3:0] engines
+
+  // ---------------- inputs ----------------
+  wire [7:0] ui_s, uio_s;
+  sync2 #(.WIDTH(8)) u_sync_ui  (.clk(clk), .rst_n(rst_n), .d_async(ui_in),  .q(ui_s));
+  sync2 #(.WIDTH(8)) u_sync_uio (.clk(clk), .rst_n(rst_n), .d_async(uio_in), .q(uio_s));
+
+  reg  [7:1] uo_q;
+  reg  [7:0] uio_out_q, uio_oe_q;
+  wire       host_miso;
+  wire [23:0] pins_in = {uio_s, uo_q, 1'b0, ui_s};
+
+  // ---------------- timebase ----------------
+  wire [31:0] now;
+  timebase u_timebase (.clk(clk), .rst_n(rst_n), .now(now));
+
+  // ---------------- host SPI ----------------
+  wire [6:0]  reg_addr;
+  wire [31:0] reg_wdata;
+  wire        reg_we, reg_re;
+  reg  [31:0] reg_rdata;
+
+  host_spi u_host (
+      .clk(clk), .rst_n(rst_n),
+      .sck(ui_s[0]), .cs_n(ui_s[1]), .mosi(ui_s[2]), .miso(host_miso),
+      .reg_addr(reg_addr), .reg_wdata(reg_wdata), .reg_we(reg_we), .reg_re(reg_re),
+      .reg_rdata(reg_rdata));
+
+  wire       is_eng  = reg_addr[6:4] != 3'd0 && reg_addr[6:4] <= NENG;
+  wire [1:0] eidx    = reg_addr[5:4] - 2'd1;
+  wire [3:0] ereg    = reg_addr[3:0];
+
+  // ---------------- global registers ----------------
+  reg [31:0]        scratch;
+  reg [23:0]        gpio_out, gpio_oe;
+  reg [NENG-1:0]    eng_en;
+  reg [7:0]         imem_addr;
+  reg [1:0]         imem_sel;
+  reg [7:0]         evt;
+  wire [NENG*8-1:0] evt_set_all, evt_clr_all;
+
+  // per-engine configuration
+  reg [31:0] cfg_pin   [0:NENG-1];
+  reg [31:0] cfg_side  [0:NENG-1];
+  reg [31:0] cfg_shift [0:NENG-1];
+  reg [23:0] cfg_mask  [0:NENG-1];
+  reg [23:0] cfg_od    [0:NENG-1];
+  reg [31:0] cfg_lc    [0:NENG-1];
+  reg [31:0] cfg_lcdiv [0:NENG-1];
+  reg [31:0] cfg_cpoly [0:NENG-1];
+  reg [31:0] cfg_cinit [0:NENG-1];
+  reg [31:0] cfg_ccfg  [0:NENG-1];
+  reg [31:0] cfg_cxor  [0:NENG-1];
+
+  wire g_we = reg_we & ~is_eng;
+  integer e, ev_i;   // one loop variable per always block
+
+  always @(posedge clk) begin
+    if (!rst_n) begin
+      scratch   <= 32'd0;
+      gpio_out  <= 24'd0;
+      gpio_oe   <= 24'd0;
+      eng_en    <= {NENG{1'b0}};
+      imem_addr <= 8'd0;
+      imem_sel  <= 2'd0;
+      for (e = 0; e < NENG; e = e + 1) begin
+        cfg_pin[e]   <= 32'd0;
+        cfg_side[e]  <= 32'd0;
+        cfg_shift[e] <= 32'd0;
+        cfg_mask[e]  <= 24'd0;
+        cfg_od[e]    <= 24'd0;
+        cfg_lc[e]    <= 32'd0;
+        cfg_lcdiv[e] <= 32'd0;
+        cfg_cpoly[e] <= 32'd0;
+        cfg_cinit[e] <= 32'd0;
+        cfg_ccfg[e]  <= 32'd0;
+        cfg_cxor[e]  <= 32'd0;
+      end
+    end else if (reg_we) begin
+      if (!is_eng) begin
+        case (reg_addr)
+          7'h03: scratch  <= reg_wdata;
+          7'h04: gpio_out <= reg_wdata[23:0];
+          7'h05: gpio_oe  <= reg_wdata[23:0];
+          7'h07: eng_en   <= reg_wdata[NENG-1:0];
+          7'h08: begin imem_addr <= reg_wdata[7:0]; imem_sel <= reg_wdata[9:8]; end
+          7'h09: imem_addr <= imem_addr + 1'b1;
+          default: ;
+        endcase
+      end else begin
+        case (ereg)
+          4'h3: cfg_pin[eidx]   <= reg_wdata;
+          4'h4: cfg_side[eidx]  <= reg_wdata;
+          4'h5: cfg_shift[eidx] <= reg_wdata;
+          4'h6: cfg_mask[eidx]  <= reg_wdata[23:0];
+          4'h7: cfg_od[eidx]    <= reg_wdata[23:0];
+          4'h8: cfg_lc[eidx]    <= reg_wdata;
+          4'h9: cfg_lcdiv[eidx] <= reg_wdata;
+          4'hA: cfg_cpoly[eidx] <= reg_wdata;
+          4'hB: cfg_cinit[eidx] <= reg_wdata;
+          4'hC: cfg_ccfg[eidx]  <= reg_wdata;
+          4'hD: cfg_cxor[eidx]  <= reg_wdata;
+          default: ;
+        endcase
+      end
+    end
+  end
+
+  // event fabric: engines set/clear, host can overwrite
+  reg [7:0] evs_or, evc_or;
+  always @(*) begin
+    evs_or = 8'd0;
+    evc_or = 8'd0;
+    for (ev_i = 0; ev_i < NENG; ev_i = ev_i + 1) begin
+      evs_or = evs_or | evt_set_all[ev_i*8 +: 8];
+      evc_or = evc_or | evt_clr_all[ev_i*8 +: 8];
+    end
+  end
+  always @(posedge clk) begin
+    if (!rst_n)                       evt <= 8'd0;
+    else if (g_we && reg_addr == 7'h0A) evt <= reg_wdata[7:0];
+    else                              evt <= (evt | evs_or) & ~evc_or;
+  end
+
+  // ---------------- engines ----------------
+  // Read-back data and pin drives travel as OR-chains from engine NENG-1 (far right) to engine 0
+  // (next to the I/O pins at the top-left): one bus width crosses each gap between engines instead
+  // of one per engine. Engine Metal3 congestion, 16 Dec 2026.
+  wire [(NENG+1)*32-1:0] rd_chain  /* verilator split_var */;
+  wire [(NENG+1)*24-1:0] out_chain /* verilator split_var */;
+  wire [(NENG+1)*24-1:0] oe_chain  /* verilator split_var */;
+  wire [(NENG+1)*24-1:0] own_chain /* verilator split_var */;
+  assign rd_chain[NENG*32 +: 32]  = 32'd0;
+  assign out_chain[NENG*24 +: 24] = 24'd0;
+  assign oe_chain[NENG*24 +: 24]  = 24'd0;
+  assign own_chain[NENG*24 +: 24] = 24'd0;
+
+  genvar g;
+  generate
+    for (g = 0; g < NENG; g = g + 1) begin : eng
+      wire [IMEM_AW-1:0] fetch_addr;
+      wire [31:0]        instr;
+      wire imem_we  = g_we && reg_addr == 7'h09 && imem_sel == g;
+      wire restart  = g_we && reg_addr == 7'h07 && reg_wdata[8+g];
+      wire tx_push  = reg_we && is_eng && eidx == g && ereg == 4'h0;
+      wire rx_pop   = reg_re && is_eng && eidx == g && ereg == 4'h1;
+      wire [31:0] rd_data;
+      wire [23:0] pout, poe;
+      wire [23:0] mask = cfg_mask[g];
+      wire [23:0] od   = cfg_od[g];
+      // this engine's contribution, ORed into the chains (masks should not overlap between engines)
+      assign rd_chain[g*32 +: 32]  = rd_chain[(g+1)*32 +: 32] | ((is_eng && eidx == g) ? rd_data : 32'd0);
+      assign out_chain[g*24 +: 24] = out_chain[(g+1)*24 +: 24] | (mask & ~od & pout);
+      // open drain: drive low only; a 1 releases the pin
+      assign oe_chain[g*24 +: 24]  = oe_chain[(g+1)*24 +: 24]  | (mask & ((~od & poe) | (od & poe & ~pout)));
+      assign own_chain[g*24 +: 24] = own_chain[(g+1)*24 +: 24] | mask;
+
+      imem #(.AW(IMEM_AW)) u_imem (
+          .clk(clk), .rst_n(rst_n), .we(imem_we), .waddr(imem_addr[IMEM_AW-1:0]),
+          .wdata(reg_wdata), .raddr(fetch_addr), .rdata(instr));
+
+      engine #(.AW(IMEM_AW)) u_engine (
+          .clk(clk), .rst_n(rst_n), .enable(eng_en[g]), .restart(restart), .imem_wr(imem_we),
+          .fetch_addr(fetch_addr), .instr(instr), .pins_in(pins_in), .evt_in(evt),
+          .evt_set(evt_set_all[g*8 +: 8]), .evt_clr(evt_clr_all[g*8 +: 8]),
+          .cfg_pin(cfg_pin[g]), .cfg_side(cfg_side[g]), .cfg_shift(cfg_shift[g]),
+          .cfg_lc(cfg_lc[g]), .cfg_lcdiv(cfg_lcdiv[g]), .cfg_crc_poly(cfg_cpoly[g]),
+          .cfg_crc_init(cfg_cinit[g]), .cfg_crc_cfg(cfg_ccfg[g]), .cfg_crc_xor(cfg_cxor[g]),
+          .tx_push(tx_push), .tx_wdata(reg_wdata), .rx_pop(rx_pop),
+          .rd_reg(ereg), .rd_data(rd_data),
+          .pins_out(pout), .pins_oe(poe));
+    end
+  endgenerate
+
+  // ---------------- register reads ----------------
+  always @(posedge clk) begin
+    if (!rst_n) begin
+      reg_rdata <= 32'd0;
+    end else if (reg_re) begin
+      if (!is_eng) begin
+        case (reg_addr)
+          7'h00:   reg_rdata <= ID_VALUE;
+          7'h01:   reg_rdata <= VERSION_VALUE;
+          7'h02:   reg_rdata <= now;
+          7'h03:   reg_rdata <= scratch;
+          7'h04:   reg_rdata <= {8'd0, gpio_out};
+          7'h05:   reg_rdata <= {8'd0, gpio_oe};
+          7'h06:   reg_rdata <= {8'd0, pins_in};
+          7'h07:   reg_rdata <= {{(32-NENG){1'b0}}, eng_en};
+          7'h08:   reg_rdata <= {22'd0, imem_sel, imem_addr};
+          7'h0A:   reg_rdata <= {24'd0, evt};
+          7'h0B:   reg_rdata <= CAPS_VALUE;
+          default: reg_rdata <= 32'd0;
+        endcase
+      end else begin
+        case (ereg)
+          4'h1, 4'h2, 4'hE, 4'hF: reg_rdata <= rd_chain[31:0];
+          default: reg_rdata <= 32'd0;
+        endcase
+      end
+    end
+  end
+
+  // ---------------- pin ownership and output registers ----------------
+  wire [23:0] own     = own_chain[23:0];
+  wire [23:0] fin_out = out_chain[23:0] | (~own & gpio_out);
+  wire [23:0] fin_oe  = oe_chain[23:0]  | (~own & gpio_oe);
+
+  always @(posedge clk) begin
+    if (!rst_n) begin
+      uo_q      <= 7'd0;
+      uio_out_q <= 8'd0;
+      uio_oe_q  <= 8'd0;
+    end else begin
+      uo_q      <= fin_out[15:9];
+      uio_out_q <= fin_out[23:16];
+      uio_oe_q  <= fin_oe[23:16];
+    end
+  end
+
+  assign uo_out  = {uo_q, host_miso};
+  assign uio_out = uio_out_q;
+  assign uio_oe  = uio_oe_q;
+
+  wire _unused = &{ena, fin_out[8:0], fin_oe[15:0], 1'b0};
+
+endmodule

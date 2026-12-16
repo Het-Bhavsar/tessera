@@ -1,0 +1,31 @@
+; CAN-style bitwise arbitration on an open-drain (wired-AND) bus: send an 11-bit
+; identifier MSB first; if we send recessive (1) but the bus reads dominant (0),
+; another node has a lower ID: stop driving. Pushes 1 = won, 0 = lost.
+; Needs: HALF (clocks per half bit). Config: OUT/SET base = TX pin (count 1),
+; JMP_PIN = bus input, ODMASK = TX pin, OUT shift left, host writes id << 21.
+; All nodes start on event line 0 so they share one bit grid.
+; (Stuff bits are the line coder's job; this program shows the arbitration logic.)
+
+        set pins, 1             ; recessive first, then enable the open-drain output
+        set pindirs, 1
+        pull block
+        set y, 10               ; 11 identifier bits
+        wait 1 evt 0
+        set t, 1
+bitl:   waitt HALF
+        out x, 1
+        mov pins, x             ; drive the bit
+        waitt HALF              ; sample point
+        jmp !x, next            ; we sent dominant: nothing to check
+        jmp pin, next           ; recessive and bus recessive: still in
+        jmp lost
+next:   jmp y--, bitl
+        waitt HALF
+        set pins, 1
+        set x, 1                ; won arbitration
+        jmp done
+lost:   set pins, 1             ; release the bus
+        set x, 0
+done:   mov isr, x
+        push block
+halt:   jmp halt

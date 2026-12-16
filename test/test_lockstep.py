@@ -1,0 +1,287 @@
+# SPDX-FileCopyrightText: 2026 Tessera authors
+# SPDX-License-Identifier: Apache-2.0
+#
+# Golden-model lockstep: random programs, random configuration, random pin activity
+# and random host traffic. Every clock the RTL state of engine 0 is compared with
+# model/engine_model.py. RTL only (reads internal signals); skipped at gate level.
+
+import os
+import random
+import sys
+
+import cocotb
+from cocotb.triggers import ClockCycles, FallingEdge
+
+from tessera_host import E_CCFG, E_CINIT, E_CPOLY, E_CXOR, E_LC, E_LCDIV, E_MASK, E_PIN, \
+    E_SHIFT, E_SIDE, ereg, reset
+
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "model"))
+from engine_model import EngineInputs, EngineModel  # noqa: E402
+from tas import assemble  # noqa: E402
+
+SEED = int(os.environ.get("LOCKSTEP_SEED", "2026"))
+PROGRAMS = int(os.environ.get("LOCKSTEP_PROGRAMS", "30"))
+
+
+def scope(dut, path):
+    h = dut.user_project
+    for part in path.split("."):
+        h = getattr(h, part) if "[" not in part else h._id(part, extended=False)
+    return h
+
+
+def random_program(rng, length):
+    """Random but live programs: mostly forward control flow, short delays, reachable times."""
+    words = [(12 << 27) | 1]                           # lc on, so OUT line can drain
+    for idx in range(1, length - 1):
+        op = rng.choices(range(14), weights=[6, 3, 4, 10, 12, 5, 5, 10, 10, 12, 4, 4, 2, 3])[0]
+        ds = rng.getrandbits(5) if rng.random() < 0.15 else rng.getrandbits(1)
+        f3 = rng.getrandbits(3)
+        if op == 0:                                    # jmp: forward, or rarely back
+            tgt = rng.randrange(idx + 1, length) if rng.random() < 0.85 else rng.randrange(idx + 1)
+            args = (f3 << 19) | tgt
+        elif op == 1:                                  # wait on a real source
+            args = (rng.getrandbits(1) << 21) | (rng.randrange(6) << 18) | rng.randrange(24)
+        elif op == 2:                                  # waitt, short steps
+            args = rng.randrange(40)
+        elif op == 3:                                  # in (src 7 = decoded line bits)
+            args = (f3 << 19) | rng.getrandbits(5)
+        elif op == 4:                                  # out, never to pc
+            args = (rng.choice([0, 1, 2, 3, 4, 6, 7]) << 19) | rng.getrandbits(5)
+        elif op in (5, 6):                             # mostly non-blocking so programs keep moving
+            args = (rng.getrandbits(1) << 21) | (int(rng.random() < 0.2) << 20)
+        elif op == 7:                                  # mov, never to pc or t (t could land far away)
+            args = (rng.choice([0, 1, 2, 3, 4, 6]) << 19) | (rng.randrange(3) << 17) \
+                | (rng.getrandbits(3) << 14)
+        elif op == 8:
+            imm = rng.randrange(60) if f3 in (4, 7) else rng.getrandbits(16)
+            args = (f3 << 19) | imm
+        elif op == 9:
+            args = (rng.randrange(8) << 19) | (rng.getrandbits(1) << 18) | rng.getrandbits(16)
+        elif op == 12:
+            args = rng.choice([1, 1, 3, 0, 0x13, 0x11, 0x10, 0x12])
+        elif op == 13:
+            args = (rng.getrandbits(1) << 21) | rng.getrandbits(3)
+        else:
+            args = 0
+        words.append((op << 27) | (ds << 22) | args)
+    words.append(0)                                    # jmp 0: loop the whole program
+    return words
+
+
+# Straight-line program that completes every sub-operation once (no blocking paths),
+# run first so coverage never depends on luck.
+COVERAGE_PROGRAM = """
+        lc rxon
+        jmp c1
+c1:     jmp !x, c2
+c2:     jmp x--, c3
+c3:     jmp !y, c4
+c4:     jmp y--, c5
+c5:     jmp x!=y, c6
+c6:     jmp pin, c7
+c7:     jmp !osre, c8
+c8:     in pins, 1
+        in x, 1
+        in y, 1
+        in isr, 1
+        in osr, 1
+        in now, 1
+        in null, 1
+        out pins, 1
+        out x, 1
+        out y, 1
+        out null, 1
+        out pindirs, 1
+        out crc, 1
+        out line, 1
+        set pins, 1
+        set x, 5
+        set y, 6
+        set pindirs, 1
+        set t, 3
+        set xhi, 7
+        set yhi, 8
+        set tadd, 2
+        mov pins, x
+        mov x, y
+        mov y, ~x
+        mov isr, ::x
+        mov osr, y
+        mov pindirs, x
+        add x, 3
+        sub y, 1
+        and x, 255
+        or y, 16
+        xor x, 85
+        shl y, 3
+        shr x, 2
+        stamp
+        crcinit
+        evt set 1
+        evt clr 1
+        wait 0 gpio 31             ; virtual pin 31 is always 0
+        waitt 0
+        push noblock
+        pull noblock
+        in line, 1
+        jmp 0
+"""
+
+COVERAGE_CONFIG = {
+    "pin": 9 | 1 << 5 | 3 << 10 | 9 << 15 | 1 << 20 | 3 << 23,
+    "side": 0, "shift": 0b11, "lc": 0b10 | (0 << 16) | (31 << 21),   # NRZ, 1 chip, no TX pin
+    "lcdiv": 1 | 3 << 16, "cpoly": 0x1021, "cinit": 0xFFFF, "ccfg": 15, "cxor": 0,
+}
+
+
+def random_config(rng):
+    return {
+        "pin": rng.randrange(24) | rng.randrange(25) << 5 | rng.randrange(24) << 10
+        | rng.randrange(24) << 15 | rng.getrandbits(3) << 20 | rng.randrange(24) << 23,
+        "side": rng.randrange(24) | rng.randrange(5) << 5 | rng.randrange(24) << 8,
+        "shift": (rng.getrandbits(2) | int(rng.random() < 0.2) << 2 | int(rng.random() < 0.2) << 3
+                  | rng.getrandbits(12) << 4),
+        "lc": rng.getrandbits(32),
+        "lcdiv": rng.randrange(6) | rng.getrandbits(12) << 16,
+        "cpoly": rng.getrandbits(32),
+        "cinit": rng.getrandbits(32),
+        "ccfg": rng.getrandbits(6),
+        "cxor": rng.getrandbits(32),
+    }
+
+
+class Lockstep:
+    STATE = EngineModel.STATE
+
+    def __init__(self, dut):
+        self.dut = dut
+        self.e = scope(dut, "eng[0].u_engine")
+        self.m = scope(dut, "eng[0].u_imem")
+        self.model = EngineModel(aw=int(dut.user_project.IMEM_AW.value))
+        self.cycles = 0
+        self.mismatch = None
+        self.running = True
+        self.exec_cycles = 0
+        self.commits = [0] * 14
+        self.subops = set()
+        self.prev = None
+
+    def inputs(self):
+        e = self.e
+        cfg = {k: int(getattr(e, f"cfg_{n}").value) for k, n in
+               (("pin", "pin"), ("side", "side"), ("shift", "shift"), ("lc", "lc"),
+                ("lcdiv", "lcdiv"), ("cpoly", "crc_poly"), ("cinit", "crc_init"),
+                ("ccfg", "crc_cfg"), ("cxor", "crc_xor"))}
+        return EngineInputs(
+            enable=int(e.enable.value), restart=int(e.restart.value), imem_wr=int(e.imem_wr.value),
+            imem_waddr=int(self.m.waddr.value), imem_wdata=int(self.m.wdata.value),
+            now=int(e.now.value), pins_in=int(e.pins_in.value), evt_in=int(e.evt_in.value),
+            cfg=cfg, tx_push=int(e.tx_push.value), tx_wdata=int(e.tx_wdata.value),
+            rx_pop=int(e.rx_pop.value))
+
+    def compare(self, cfg):
+        e, md = self.e, self.model
+        got = {k: int(getattr(e, k).value) for k in self.STATE}
+        want = {k: getattr(md, k) for k in self.STATE}
+        if md.valid:
+            got["instr"], want["instr"] = int(e.instr.value), md.instr
+        got["lc_can_push17"], want["lc_can_push17"] = int(e.u_lc.cnt.value) + 17 <= 32, md.lc.can_push(17)
+        for k in ("rbuf", "rcnt", "active", "eof", "err"):
+            got["rx_" + k], want["rx_" + k] = int(getattr(e.u_rx, k).value), getattr(md.rx, k)
+        got["crc"], want["crc"] = int(e.u_crc.crc.value), md.crc.crc
+        got["crc_cnt"], want["crc_cnt"] = int(e.u_crc.cnt.value), md.crc.cnt
+        got["lc_line"], want["lc_line"] = int(e.u_lc.line.value), md.lc.line
+        got["lc_cnt"], want["lc_cnt"] = int(e.u_lc.cnt.value), md.lc.cnt
+        got["lc_sbuf"], want["lc_sbuf"] = int(e.u_lc.sbuf.value), md.lc.sbuf
+        got["tx_count"], want["tx_count"] = int(e.u_txf.count.value), md.txf.count
+        got["rx_count"], want["rx_count"] = int(e.u_rxf.count.value), md.rxf.count
+        pout, poe = md.pins(cfg)
+        got["pins_out"], want["pins_out"] = int(e.pins_out.value), pout
+        got["pins_oe"], want["pins_oe"] = int(e.pins_oe.value), poe
+        bad = {k: (got[k], want[k]) for k in got if got[k] != want[k]}
+        return bad
+
+    async def run(self):
+        while self.running:
+            await FallingEdge(self.dut.clk)
+            i = self.inputs()
+            bad = self.compare(i.cfg)
+            if bad and self.mismatch is None:
+                self.mismatch = (self.cycles, bad, f"instr={self.model.instr:08x}", self.prev)
+            md = self.model
+            self.prev = dict(instr=hex(md.instr), pc=md.pc, osr_cnt=md.osr_cnt, lc_cnt=md.lc.cnt,
+                             lc_en=md.lc_en, tx=md.txf.count, crc_cnt=md.crc.cnt,
+                             shift=hex(i.cfg["shift"]), lc=hex(i.cfg["lc"]), tx_push=i.tx_push,
+                             enable=i.enable, restart=i.restart, imem_wr=i.imem_wr,
+                             rtl_can_push=str(self.e.lc_can_push.value), 
+                             rtl_stall=str(self.e.stall.value), rtl_instr=str(self.e.instr.value),
+                             rtl_op=str(self.e.op.value), rtl_f3=str(self.e.f3.value), rtl_n=str(self.e.n.value),
+                             rtl_lc_pn=str(self.e.u_lc.pn.value), rtl_lc_cnt=str(self.e.u_lc.cnt.value), rtl_commit=str(self.e.commit.value))
+            was_exec = i.enable and self.model.valid and self.model.dcnt == 0
+            op = self.model.instr >> 27
+            self.model_prev_instr = self.model.instr
+            self.model.step(i)
+            if was_exec and not self.model.stalled and not i.restart and op < 14:
+                self.exec_cycles += 1
+                self.commits[op] += 1
+                ins = self.model_prev_instr
+                self.subops.add((op, (ins >> 19) & 7))
+            self.cycles += 1
+
+
+@cocotb.test(skip=os.environ.get("GATES") == "yes")
+async def test_lockstep_random_programs(dut):
+    rng = random.Random(SEED)
+    host = await reset(dut)
+    ls = Lockstep(dut)
+    cocotb.start_soon(ls.run())
+
+    async def wiggle():                                # random activity on input pins
+        while ls.running:
+            await ClockCycles(dut.clk, rng.randrange(3, 40))
+            for b in range(3, 8):
+                host.set_ui(b, rng.getrandbits(1))
+            dut.uio_in.value = rng.getrandbits(8)
+    cocotb.start_soon(wiggle())
+
+    for p in range(PROGRAMS):
+        await host.write(0x07, 0)                      # stop engine 0
+        cfg = COVERAGE_CONFIG if p == 0 else random_config(rng)
+        for name, off in (("pin", E_PIN), ("side", E_SIDE), ("shift", E_SHIFT), ("lc", E_LC),
+                          ("lcdiv", E_LCDIV), ("cpoly", E_CPOLY), ("cinit", E_CINIT),
+                          ("ccfg", E_CCFG), ("cxor", E_CXOR)):
+            await host.write(ereg(0, off), cfg[name])
+        await host.write(ereg(0, E_MASK), rng.getrandbits(24))
+        words = assemble(COVERAGE_PROGRAM) if p == 0 else random_program(rng, rng.randrange(6, 17))
+        await host.write(0x08, 0)
+        for w in words:
+            await host.write(0x09, w)
+        await host.start(0b0001)
+        for _ in range(12):                            # random host traffic while it runs
+            await ClockCycles(dut.clk, rng.randrange(50, 400))
+            r = rng.random()
+            if r < 0.4:
+                await host.write(ereg(0, 0), rng.getrandbits(32))
+            elif r < 0.7:
+                await host.read(ereg(0, 1))
+            elif r < 0.85:
+                await host.write(0x0A, rng.getrandbits(8))
+            else:
+                await host.start(0b0001)
+        assert ls.mismatch is None, f"program {p}: RTL != model at cycle {ls.mismatch}"
+        dut._log.info(f"program {p}: {len(words)} words, lockstep ok "
+                      f"({ls.cycles} cycles, {ls.exec_cycles} instructions completed)")
+    ls.running = False
+    names = ["jmp", "wait", "waitt", "in", "out", "push", "pull", "mov", "set", "alu",
+             "stamp", "crcinit", "lc", "evt"]
+    cover = dict(zip(names, ls.commits))
+    dut._log.info(f"instructions completed per opcode: {cover}")
+    missing = [k for k, v in cover.items() if v < 20]
+    assert not missing, f"coverage too low for {missing}"
+    need = {(0, c) for c in range(8)} | {(9, f) for f in range(7)} | {(3, s) for s in range(8)} \
+        | {(4, d) for d in (0, 1, 2, 3, 4, 6, 7)} | {(8, d) for d in range(8)} \
+        | {(7, d) for d in (0, 1, 2, 3, 4, 6)}
+    lacking = sorted(need - ls.subops)
+    dut._log.info(f"sub-operations covered: {len(need) - len(lacking)}/{len(need)}")
+    assert not lacking, f"sub-operations never completed (op, field): {lacking}"

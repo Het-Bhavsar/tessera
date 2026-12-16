@@ -1,0 +1,216 @@
+"""tas - the Tessera assembler (ISA v0, docs/isa.md).
+
+    from tas import assemble
+    words = assemble(source_text)
+
+Syntax (one instruction per line, ';' comments; expressions are Python integer expressions):
+
+    .side_set N          side-set bits (0-4); must match the engine's SIDECFG
+    .define NAME expr    constant
+    label:
+    <instr> [side V] [[D]]
+
+Instructions:
+    jmp [cond,] target       cond: !x x-- !y y-- x!=y pin !osre
+    wait pol src [idx]       src: gpio pin evt lcidle crcidle txready
+                             gpio 24-31 = status: rxeof rxerr rxactive rxbits lcidle crcbusy txempty
+    waitt imm16              wait until now >= T, then T += imm16
+    in src, n                src: pins x y isr osr now null line   (n 1-32; line = decoded RX bits)
+    out dst, n               dst: pins x y null pindirs pc crc line (n 1-32)
+    push [iffull] [block|noblock]
+    pull [ifempty] [block|noblock]
+    mov dst, [~|::]src       dst: pins x y isr osr t pindirs pc
+                             src: pins x y isr osr now crc stamp
+    set dst, imm16           dst: pins x y pindirs t(=now+imm) xhi yhi tadd(T+=imm)
+    add|sub|and|or|xor|shl|shr x|y, imm16
+    stamp                    ISR = time of the last edge on the edge pin
+    crcinit
+    lc on|off|flush          transmitter
+    lc rxon|rxoff|rxclr      receiver (rxon also clears)
+    evt set|clr idx
+    nop
+"""
+
+import re
+
+OPS = {
+    "jmp": 0, "wait": 1, "waitt": 2, "in": 3, "out": 4, "push": 5, "pull": 6,
+    "mov": 7, "set": 8, "alu": 9, "stamp": 10, "crcinit": 11, "lc": 12, "evt": 13,
+}
+JMP_COND = {"": 0, "!x": 1, "x--": 2, "!y": 3, "y--": 4, "x!=y": 5, "pin": 6, "!osre": 7}
+WAIT_SRC = {"gpio": 0, "pin": 1, "evt": 2, "lcidle": 3, "crcidle": 4, "txready": 5}
+IN_SRC = {"pins": 0, "x": 1, "y": 2, "isr": 3, "osr": 4, "now": 5, "null": 6, "line": 7}
+OUT_DST = {"pins": 0, "x": 1, "y": 2, "null": 3, "pindirs": 4, "pc": 5, "crc": 6, "line": 7}
+MOV_DST = {"pins": 0, "x": 1, "y": 2, "isr": 3, "osr": 4, "t": 5, "pindirs": 6, "pc": 7}
+MOV_SRC = {"pins": 0, "x": 1, "y": 2, "isr": 3, "osr": 4, "now": 5, "crc": 6, "stamp": 7}
+SET_DST = {"pins": 0, "x": 1, "y": 2, "pindirs": 3, "t": 4, "xhi": 5, "yhi": 6, "tadd": 7}
+ALU_OPS = {"add": 0, "sub": 1, "and": 2, "or": 3, "xor": 4, "shl": 5, "shr": 6}
+
+
+class AsmError(Exception):
+    pass
+
+
+def _strip(line):
+    # ';' starts a comment. ('//' is NOT a comment: it is integer division in expressions.)
+    return line.split(";")[0].strip()
+
+
+def assemble(src):
+    """Return a list of 32-bit instruction words."""
+    defines = {}
+    labels = {}
+    sideset = 0
+    body = []
+
+    # pass 1: labels and directives
+    for lineno, raw in enumerate(src.splitlines(), 1):
+        line = _strip(raw)
+        if not line:
+            continue
+        if line.startswith(".side_set"):
+            sideset = int(line.split()[1], 0)
+            if not 0 <= sideset <= 4:
+                raise AsmError(f"line {lineno}: side_set must be 0-4")
+            continue
+        if line.startswith(".define"):
+            _, name, expr = line.split(None, 2)
+            defines[name] = _eval(expr, defines, {}, lineno)
+            continue
+        while ":" in line.split()[0]:
+            label, _, rest = line.partition(":")
+            labels[label.strip()] = len(body)
+            line = rest.strip()
+            if not line:
+                break
+        if line:
+            body.append((lineno, line))
+
+    words = []
+    for lineno, line in body:
+        words.append(_encode(line, lineno, defines, labels, sideset))
+    return words
+
+
+# virtual pins 24-31 (for `wait pol gpio NAME` and JMP_PIN)
+VPINS = {"RXEOF": 24, "RXERR": 25, "RXACTIVE": 26, "RXBITS": 27, "LCIDLE": 28, "CRCBUSY": 29,
+         "TXEMPTY": 30}
+
+
+def _eval(expr, defines, labels, lineno):
+    names = dict(VPINS)
+    names.update(defines)
+    names.update(labels)
+    try:
+        return int(eval(expr, {"__builtins__": {}}, names))
+    except Exception as exc:
+        raise AsmError(f"line {lineno}: cannot evaluate '{expr}': {exc}") from None
+
+
+def _encode(line, lineno, defines, labels, sideset):
+    side = None
+    delay = 0
+    m = re.search(r"\[([^\]]+)\]\s*$", line)
+    if m:
+        delay = _eval(m.group(1), defines, labels, lineno)
+        line = line[: m.start()].strip()
+    m = re.search(r"\bside\s+(\S+)\s*$", line)
+    if m:
+        side = _eval(m.group(1), defines, labels, lineno)
+        line = line[: m.start()].strip()
+
+    dbits = 5 - sideset
+    if not 0 <= delay < (1 << dbits):
+        raise AsmError(f"line {lineno}: delay {delay} does not fit in {dbits} bits")
+    if side is None:
+        if sideset:
+            raise AsmError(f"line {lineno}: .side_set {sideset} needs 'side V' on every instruction")
+        side = 0
+    if not 0 <= side < (1 << sideset) and sideset:
+        raise AsmError(f"line {lineno}: side value {side} does not fit")
+    ds = (side << dbits) | delay
+
+    parts = line.replace(",", " , ").split()
+    mnem = parts[0].lower()
+    args = [a for a in " ".join(parts[1:]).split(",")]
+    args = [a.strip() for a in args if a.strip()]
+    ev = lambda e: _eval(e, defines, labels, lineno)
+
+    def word(op, payload):
+        return ((op & 0x1F) << 27) | ((ds & 0x1F) << 22) | (payload & 0x3FFFFF)
+
+    def nfield(e):
+        n = ev(e)
+        if not 1 <= n <= 32:
+            raise AsmError(f"line {lineno}: bit count {n} not in 1-32")
+        return n & 0x1F
+
+    def imm(e):
+        v = ev(e)
+        if not 0 <= v <= 0xFFFF:
+            raise AsmError(f"line {lineno}: immediate {v} not in 0-65535")
+        return v
+
+    def lookup(table, key):
+        if key not in table:
+            raise AsmError(f"line {lineno}: unknown operand '{key}' (expected one of {sorted(table)})")
+        return table[key]
+
+    if mnem == "nop":
+        return word(OPS["mov"], (1 << 19) | (1 << 14))  # mov x, x
+    if mnem == "jmp":
+        cond = "" if len(args) == 1 else args[0].lower()
+        return word(OPS["jmp"], (lookup(JMP_COND, cond) << 19) | (ev(args[-1]) & 0xFF))
+    if mnem == "wait":
+        toks = " ".join(parts[1:]).split()
+        pol = int(toks[0], 0)
+        src = lookup(WAIT_SRC, toks[1].lower())
+        idx = ev(toks[2]) if len(toks) > 2 else 0
+        return word(OPS["wait"], (pol << 21) | (src << 18) | (idx & 0x1F))
+    if mnem == "waitt":
+        return word(OPS["waitt"], imm(args[0]))
+    if mnem == "in":
+        return word(OPS["in"], (lookup(IN_SRC, args[0].lower()) << 19) | nfield(args[1]))
+    if mnem == "out":
+        return word(OPS["out"], (lookup(OUT_DST, args[0].lower()) << 19) | nfield(args[1]))
+    if mnem in ("push", "pull"):
+        flags = [p.lower() for p in parts[1:]]
+        cond = ("iffull" in flags) if mnem == "push" else ("ifempty" in flags)
+        block = "noblock" not in flags
+        return word(OPS[mnem], (int(cond) << 21) | (int(block) << 20))
+    if mnem == "mov":
+        dst = lookup(MOV_DST, args[0].lower())
+        s = args[1].replace(" ", "").lower()
+        mop = 0
+        if s.startswith("~") or s.startswith("!"):
+            mop, s = 1, s[1:]
+        elif s.startswith("::"):
+            mop, s = 2, s[2:]
+        return word(OPS["mov"], (dst << 19) | (mop << 17) | (lookup(MOV_SRC, s) << 14))
+    if mnem == "set":
+        return word(OPS["set"], (lookup(SET_DST, args[0].lower()) << 19) | imm(args[1]))
+    if mnem in ALU_OPS:
+        reg = args[0].lower()
+        if reg not in ("x", "y"):
+            raise AsmError(f"line {lineno}: ALU operates on x or y")
+        return word(OPS["alu"], (ALU_OPS[mnem] << 19) | ((reg == "y") << 18) | imm(args[1]))
+    if mnem == "stamp":
+        return word(OPS["stamp"], 0)
+    if mnem == "crcinit":
+        return word(OPS["crcinit"], 0)
+    if mnem == "lc":
+        mode = parts[1].lower()
+        val = {"off": 0, "on": 1, "flush": 2, "rxoff": 0x10, "rxon": 0x13, "rxclr": 0x12}[mode]
+        return word(OPS["lc"], val)
+    if mnem == "evt":
+        toks = " ".join(parts[1:]).split()
+        return word(OPS["evt"], ((toks[0].lower() == "set") << 21) | (ev(toks[1]) & 7))
+    raise AsmError(f"line {lineno}: unknown instruction '{mnem}'")
+
+
+if __name__ == "__main__":
+    import sys
+
+    text = open(sys.argv[1]).read() if len(sys.argv) > 1 else sys.stdin.read()
+    for i, w in enumerate(assemble(text)):
+        print(f"{i:3d}: {w:08x}")

@@ -1,0 +1,10 @@
+; Receive frames through the line decoder (any coding the table describes,
+; with destuffing and clock recovery), 32 bits per FIFO word.
+; Config: LC_CFG = the coding, LC_DIV = chip clocks | RX pin/align/eof in [31:16],
+; IN shift right (LSB first). A partial last word arrives at end of frame.
+
+        crcinit                 ; CRC (tapped from RX if LC_DIV[26]) starts fresh
+        lc rxon
+loop:   in line, 32
+        push block
+        jmp loop

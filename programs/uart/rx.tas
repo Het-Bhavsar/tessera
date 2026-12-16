@@ -1,0 +1,13 @@
+; UART receiver, 8N1, LSB first. Pushes one byte per frame (bits 7:0).
+; Needs: BIT (clocks per bit). Config: in_base = RX pin, IN shift right.
+
+loop:   wait 0 pin 0                ; start bit edge
+        set t, BIT + BIT // 2       ; middle of data bit 0
+        set x, 7
+bit:    waitt BIT
+        in pins, 1
+        jmp x--, bit
+        in null, 24                 ; move the byte down to bits 7:0
+        push block
+        waitt 0                     ; middle of the stop bit
+        jmp loop

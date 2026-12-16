@@ -1,0 +1,14 @@
+; CRC over COUNT+1 bytes from the host; pushes the finished CRC.
+; Polynomial, width, init, reflection and xor-out are configuration only.
+; Reflected input (LSB first): OUT shift right, host writes bytes as-is.
+; Normal input (MSB first):    OUT shift left,  host writes byte << 24.
+
+        set x, COUNT
+        crcinit
+loop:   pull block
+        out crc, 8
+        jmp x--, loop
+        wait 1 crcidle
+        mov isr, crc
+        push block
+halt:   jmp halt

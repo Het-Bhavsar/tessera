@@ -1,0 +1,10 @@
+; Stream 32-bit words from the host through the line coder.
+; The coding (NRZ, NRZI, Manchester, ...), stuffing and chip rate are set
+; by the LC_CFG / LC_DIV registers; this program never changes.
+; Config: OUT shift right, autopull at 32.
+
+        crcinit                ; CRC (if the tap is on) starts from CRC_INIT
+        lc flush
+        lc on
+loop:   out line, 32
+        jmp loop

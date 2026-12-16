@@ -1,0 +1,29 @@
+# Decisions log
+
+| Date | Decision | Why | Who |
+|---|---|---|---|
+| 15 Dec 2026 | Verilog-2005 for all RTL | Works in Icarus, Verilator, Yosys and Efinity; team speed | Het |
+| 15 Dec 2026 | 8x4 tiles, 60 MHz target, 50 MHz fallback | USB FS and 10BASE-T need integer clocks per bit at 60 MHz | Het |
+| 15 Dec 2026 | Host pins: ui[0] SCK, ui[1] CS_N, ui[2] MOSI, uo[0] MISO | Keep host on dedicated pins; 21 pins free for lanes | Het |
+| 15 Dec 2026 | Top module `tt_um_tessera_het` | TT requires `tt_um_` prefix; rename to your GitHub handle if preferred | Het |
+| 15 Dec 2026 | GPS dropped | Not needed; cycle stamps from timebase suffice | Het |
+| 15 Dec 2026 | ISA v0 frozen (docs/isa.md); IN source encoding shares MOV's | One source mux, less area | Het |
+| 15 Dec 2026 | FIFOs 2 deep each way | Area; host must check STATUS before push/pop | Het |
+| 15 Dec 2026 | Default build: 16-word flop program memory; SRAM build behind `TESSERA_IHP_SRAM` | 32-word flops did not fit 8x4 (0.93 mm² cells) | Het |
+| 15 Dec 2026 | Engine config registers write-only | Area (read mux) | Het |
+| 15 Dec 2026 | SRAM address driven from the fetch logic, not a flop | Needed for 1 instruction/clock; verified with IHP model; check SRAM setup time in STA | Het |
+| 15 Dec 2026 | PL_TARGET_DENSITY_PCT 65 | Estimated utilization ~57% | Het |
+| 15 Dec 2026 | SRAM build is the default; flop memory is the `TESSERA_FLOP_IMEM` fallback | Real programs need 256 words; SRAM hardened locally with LibreLane 3.1.0rc1 | Het |
+| 15 Dec 2026 | Receiver (linedec) shares the TX table; no new opcodes: `in line`, `lc rx*`, virtual pins 24-31 | Same coding both directions; ISA stays frozen | Het |
+| 15 Dec 2026 | `SYNTH_STRATEGY` AREA 0 | DELAY 4 gave 1.02 mm2 of cells (0.36 mm2 buffers): no room with 4 SRAMs. AREA 0: 0.56 mm2 | Het |
+| 15 Dec 2026 | PDN_MACRO_CONNECTIONS patterns `eng.*N.*u_imem.sram` | OpenROAD stores escaped names (`eng\\[0\\]...`) | Het |
+| 15 Dec 2026 | Gate-level sims use Icarus 13 (TinyTapeout build) | Icarus 12 leaves IHP cell models' delayed signals undriven (all X) | Het |
+| 15 Dec 2026 | Pin groups do not wrap past pin 23 | 24-bit rotators → plain shifters (routing) | Het |
+| 15 Dec 2026 | IN / OUT / ALU share 2 shifters (was 6) | Area and wiring; lockstep proves identical behaviour | Het |
+| 15 Dec 2026 | 3 engines (was 4); SRAMs at left, centre, right | 4 engines: Metal3 at 112% after global routing; a design that does not route is disqualified | Het |
+| 16 Dec 2026 | Engine read-back mux local to each engine; each engine has its own timebase copy | CMOS5L tiles have one horizontal routing layer (Metal3); this removes ~380 long horizontal wires. Lockstep proves no behaviour change | Het |
+| 16 Dec 2026 | PL_TARGET_DENSITY_PCT back to 65 | Measured: 52 spread cells and made Metal3 worse (83% vs 78.7%) | Het |
+| 16 Dec 2026 | FPGA build option `TESSERA_FPGA` + Vaaman wrapper | Same RTL on the Vaaman, 256-word block-RAM program memory | Het |
+| 16 Dec 2026 | Read-back data and pin drives travel as OR-chains engine 2 → 1 → 0 → I/O corner | The one residual routing failure was a net detoured over an SRAM because the die centre ran out of Metal3; chains put one bus width across each gap instead of one per engine | Het |
+| 16 Dec 2026 | ROUTING_OBSTRUCTIONS on Metal2-4 over SRAM bodies | Keep signal routing off the macros (pins on Metal2 at the top edge stay open) | Het |
+| 16 Dec 2026 | Sign off at 40 MHz (was 60) | Slow corner (1.08 V, 125 °C) closes at 45 MHz max; flow requires setup in every corner. Typical is 73 MHz, so 60 MHz stays the board target. 60 MHz everywhere would need a decode pipeline stage | Het (to confirm) |

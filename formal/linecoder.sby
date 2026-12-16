@@ -1,0 +1,18 @@
+[tasks]
+prove
+
+[options]
+prove: mode prove
+depth 8
+
+[engines]
+abc pdr
+
+[script]
+read -formal linecoder.v
+read -formal top_linecoder.v
+prep -top top_linecoder
+
+[files]
+../src/linecoder.v
+top_linecoder.v

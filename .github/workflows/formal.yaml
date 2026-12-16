@@ -1,0 +1,16 @@
+name: formal
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  formal:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: YosysHQ/setup-oss-cad-suite@v3
+      - name: Run proofs
+        working-directory: formal
+        run: |
+          for p in fifo crc_unit linecoder linedec; do sby -f $p.sby; done
