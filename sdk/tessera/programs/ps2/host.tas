@@ -1,19 +1,66 @@
-; PS/2 host (the chip reads a keyboard or mouse): the device makes the clock; DATA is sampled
-; on every falling edge of CLK. A frame starts at a falling edge with DATA low (the start bit);
-; any other falling edge (noise, an inhibit pulse) is skipped, so the engine resynchronizes.
-; Pushes each 11-bit frame (start, 8 data bits, parity, stop) in bits 31:21 (start in bit 21);
-; the SDK checks start, odd parity and stop.
-; Needs: nothing. Config: IN base = DATA (pin 1 = CLK), JMP_PIN = DATA, IN shift right.
-; The engine never drives the bus, so it can listen beside a PS/2 device engine.
+; PS/2 host: reads a keyboard or mouse and sends it commands (e.g. 0xED set LEDs, 0xFF reset).
+; Receive: the device makes the clock; DATA is sampled on every falling edge of CLK. A frame
+; starts at a falling edge with DATA low (the start bit). Each 11-bit frame (start, 8 data
+; bits, odd parity, stop) is pushed in bits 31:21 (start in bit 21).
+; Send (when the host has queued a command byte): hold CLK low for INH clocks (>= 100 us,
+; inhibit), pull DATA low (request to send) and release CLK; the device then clocks the byte
+; in: we change DATA while CLK is low, the device samples it while CLK is high. Data bits,
+; odd parity (the CRC unit as a 1-bit CRC), stop (DATA released), then the device's
+; acknowledge: it pulls DATA low for one more clock pulse. The device's answer bytes
+; (0xFA ...) arrive as normal frames.
+; Needs: INH (inhibit clocks, 6600 = 110 us at 60 MHz).
+; Config: OUT base = DATA (count 1), SET base = DATA (count 2; DATA, CLK), IN base = DATA
+; (pin 1 = CLK), JMP_PIN = TXEMPTY (virtual pin 30), IN shift right, OUT shift right,
+; ODMASK = PINMASK = DATA | CLK, CRC: width 1, poly 1, init 1, xor 0.
+; Two engines may share the pins: a host engine only drives the bus while sending.
 
-next:   set y, 9
-        wait 1 pin 1                ; CLK high
+        set pins, 3                 ; release DATA and CLK before enabling the outputs
+        set pindirs, 3
+idle:   mov x, pins
+        and x, 3                    ; DATA, CLK
+        jmp !x, rx                  ; CLK low with DATA low: a start bit
+        jmp pin, idle               ; nothing to send
+        jmp send
+
+; ---- receive one frame from the device ----
+rx:     in x, 1                     ; start bit (0)
+        set y, 9
+rbit:   wait 1 pin 1
         wait 0 pin 1                ; falling CLK
-        jmp pin, next               ; DATA high: not a start bit
-        in pins, 1                  ; start bit
-bit:    wait 1 pin 1
-        wait 0 pin 1
         in pins, 1
-        jmp y--, bit
+        jmp y--, rbit
         push block
-        jmp next
+        wait 1 pin 1
+        jmp idle
+
+; ---- send one command byte to the device ----
+send:   pull block                  ; byte in bits 7:0
+        mov x, osr
+        crcinit
+        out crc, 8                  ; odd parity
+        mov osr, x
+        set pins, 1                 ; CLK low (inhibit), DATA released
+        set t, INH
+        waitt 0
+        set pins, 0                 ; DATA low: request to send (the start bit)
+        set t, 300
+        waitt 0
+        set pins, 2                 ; release CLK; DATA stays low
+        wait 1 pin 1                ; CLK really high before watching for the device's pulses
+        set y, 7
+sbit:   wait 0 pin 1                ; the device pulls CLK low
+        out pins, 1                 ; next data bit, LSB first
+        wait 1 pin 1                ; the device samples it while CLK is high
+        jmp y--, sbit
+        wait 0 pin 1
+        mov x, crc
+        mov pins, x                 ; odd parity
+        wait 1 pin 1
+        wait 0 pin 1
+        set pins, 3                 ; stop bit: release DATA
+        wait 1 pin 1
+        wait 0 pin 0                ; acknowledge: the device pulls DATA low ...
+        wait 0 pin 1                ; ... and gives one more clock pulse
+        wait 1 pin 1
+        wait 1 pin 0
+        jmp idle

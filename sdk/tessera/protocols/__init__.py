@@ -13,6 +13,7 @@ loads its engine and starts it; several drivers can run at once on different eng
 """
 
 from ..regs import crc_regs, lccfg, pincfg, rxcfg, shiftcfg, sidecfg
+from ..device import TesseraError
 
 
 class Driver:
@@ -91,20 +92,23 @@ class SpiHost(Driver):
 
 
 class SpiTarget(Driver):
-    """The chip as an SPI device (CPHA = 0: modes 0 and 2), MSB first, for an outside host on
+    """The chip as an SPI device in modes 0-3, MSB first, for an outside host on
     SCK <= 2.5 MHz. SCK must be the pin after MOSI. Received bytes queue in the RX FIFO
     (2 deep, read them with `received`); `reply` queues answer bytes for the next frame
     (at most 2 before the frame starts; 0x00 is sent when none is queued)."""
 
-    program = "spi/target.tas"
+    program = "spi/target.tas"                 # CPHA = 0 (modes 0, 2)
+    program_cpha1 = "spi/target_cpha1.tas"     # CPHA = 1 (modes 1, 3)
+
+    @classmethod
+    def program_for(cls, mode):
+        return cls.program_cpha1 if mode & 1 else cls.program
 
     def __init__(self, dev, eng, mosi, sck, cs, miso, mode=0):
         super().__init__(dev, eng)
         if sck != mosi + 1:
             raise ValueError("SCK must be the pin right after MOSI")
-        if mode not in (0, 2):
-            raise ValueError("the target program covers CPHA = 0 (modes 0 and 2)")
-        dev.load(eng, self.program, **self.defines(sck, cs, mode))
+        dev.load(eng, self.program_for(mode), **self.defines(sck, cs, mode))
         dev.configure(eng, **self.regs(mosi, cs, miso))
         self._start()
 
@@ -402,20 +406,32 @@ class Ps2Device(Driver):
 
 
 class Ps2Host(Driver):
-    """The chip reading a PS/2 keyboard or mouse (the device makes the clock). Listens only,
-    so it can share the pins with a Ps2Device engine. CLK must be the pin after DATA."""
+    """The chip as a PS/2 host: reads a keyboard or mouse (the device makes the clock) and
+    sends it commands (`command`). Drives the bus only while sending, so it can share the pins
+    with a Ps2Device engine. CLK must be the pin after DATA."""
 
     program = "ps2/host.tas"
+    INH = 6600                       # inhibit before a command: 110 us at 60 MHz
 
     def __init__(self, dev, eng, data, clk):
         super().__init__(dev, eng)
-        dev.load(eng, self.program)
+        if clk != data + 1:
+            raise ValueError("CLK must be the pin right after DATA")
+        dev.load(eng, self.program, INH=self.INH)
         dev.configure(eng, **self.regs(data))
         self._start()
 
     @staticmethod
     def regs(data):
-        return dict(pin=pincfg(in_base=data, jmp_pin=data), shift=shiftcfg(in_right=1))
+        m = 3 << data
+        return dict(pin=pincfg(out_base=data, out_count=1, set_base=data, set_count=2,
+                               in_base=data, jmp_pin=30),
+                    shift=shiftcfg(in_right=1, out_right=1), mask=m, od=m,
+                    cpoly=1, cinit=1, ccfg=0, cxor=0)
+
+    def command(self, byte):
+        """Send one command byte (the answer bytes arrive through `read`)."""
+        self.dev.push(self.eng, byte & 0xFF)
 
     def read(self, n):
         """n frames as (byte, start_ok, parity_ok, stop_ok)."""
@@ -424,32 +440,74 @@ class Ps2Host(Driver):
 
 
 class CanTx(Driver):
-    """CAN 2.0A data-frame transmitter. The SDK compiles the frame's fields into a program;
-    the chip computes the CRC-15, inserts the stuff bits (line coder, CAN mode), drives the
-    open-drain bus and checks the ACK slot. One transmitter at a time (arbitration between
-    engines is shown by can/arbitrate.tas). `send` returns True when the frame was ACKed."""
+    """CAN 2.0A data-frame transmitter with arbitration. The SDK compiles the frame's fields
+    into a program; the chip waits for bus idle (11 recessive bits), computes the CRC-15,
+    inserts the stuff bits (line coder, CAN mode), drives the open-drain bus, and during the
+    arbitration field (SOF, identifier, RTR, with their stuff bits) checks every recessive bit
+    it sends at 75 % of the bit: if the bus is dominant it has lost, so it stops driving at
+    once, pushes 2, waits for the bus to go idle and sends the frame again. At the end it
+    samples the ACK slot and pushes 0 (acknowledged) or 1. `send` returns True when the frame
+    was acknowledged; `lost` counts lost arbitrations."""
 
     D = 2            # measured: `wait lcidle` passes D clocks before the CRC delimiter starts
                      # as seen by the bus, so the ACK is sampled exactly 75 % into its slot
+    A = 4            # first arbitration sample: 3/4 bit + A clocks after `set t` (input sync)
 
     def __init__(self, dev, eng, tx, rx, bitrate=500_000):
         super().__init__(dev, eng)
         self.tx, self.rx, self.bit = tx, rx, dev.clocks(bitrate)
+        self.lost = 0
 
-    @classmethod
-    def program_text(cls, ident, data, bit):
-        from ..frames import FrameProgram
+    @staticmethod
+    def frame_bits(ident, data):
         bits = [0] + [(ident >> (10 - i)) & 1 for i in range(11)] + [0, 0, 0]
         bits += [(len(data) >> (3 - i)) & 1 for i in range(4)]
         for byte in bytes(data):
             bits += [(byte >> (7 - i)) & 1 for i in range(8)]
+        return bits
+
+    @staticmethod
+    def arbitration_wire(bits):
+        """Wire bits of SOF..RTR (13 bits) with the stuff bits CAN inserts between them."""
+        wire, run, last = [], 0, None
+        for i, b in enumerate(bits[:13]):
+            wire.append(b)
+            run = run + 1 if b == last else 1
+            last = b
+            if run == 5 and i < 12:
+                wire.append(1 - b)
+                run, last = 1, 1 - b
+        return wire
+
+    @classmethod
+    def program_text(cls, ident, data, bit):
+        from ..frames import FrameProgram
+        bits = cls.frame_bits(ident, data)
         p = FrameProgram(msb_first=True)
         p.emit("set pins, 1")
         p.emit("set pindirs, 1")
+        p.label("frame")                            # wait for 11 recessive bits (bus idle)
+        p.emit("set y, 10")
+        p.label("idl")
+        p.emit(f"set t, {bit}")
+        p.emit("waitt 0")
+        p.emit("jmp pin, rec")
+        p.emit("jmp frame")
+        p.label("rec")
+        p.emit("jmp y--, idl")
         p.emit("lc flush")
         p.emit("crcinit")
-        p.emit("wait 1 pin 0")                      # bus recessive
-        p.line(bits, crc=True, start_after_first=True)
+        p.line(bits[:32], crc=True)                 # SOF .. queued before the coder starts
+        p.emit(f"set t, {(3 * bit) // 4 + cls.A}")
+        p.emit("lc on")
+        for k, b in enumerate(cls.arbitration_wire(bits)):
+            p.emit(f"waitt {bit}")                  # 75 % into wire bit k
+            if b:                                   # we send recessive: is the bus recessive?
+                p.emit(f"jmp pin, a{k}")
+                p.emit("jmp lost")
+                p.label(f"a{k}")
+        if len(bits) > 32:
+            p.line(bits[32:], crc=True)
         p.emit("mov x, crc")
         p.emit("shl x, 17")                         # CRC-15 to the top: sent MSB first
         p.emit("mov osr, x")
@@ -461,20 +519,36 @@ class CanTx(Driver):
         p.emit("push block")
         p.label("done")
         p.emit("jmp done")
+        p.label("lost")                             # another node won: stop driving now
+        p.emit("lc off")
+        p.emit("set x, 2")
+        p.emit("mov isr, x")
+        p.emit("push block")
+        p.emit("jmp frame")                         # send again once the bus is idle
         return p.text(f"; CAN frame id {ident:#x}, {len(data)} data bytes (generated)\n")
 
     @staticmethod
     def regs(tx, rx, bit):
-        return dict(pin=pincfg(set_base=tx, set_count=1, in_base=rx),
+        return dict(pin=pincfg(set_base=tx, set_count=1, in_base=rx, jmp_pin=rx),
                     shift=shiftcfg(out_right=0, in_right=0),
                     lc=lccfg("nrz", tx, idle=1, stuff_n=5, stuff_mode=1), lcdiv=bit,
                     mask=1 << tx, od=1 << tx,
                     **{k: v for k, v in crc_regs("CRC-15/CAN").items() if k != "shift"})
 
+    @staticmethod
+    def result(words):
+        """(acked, lost) from the words one frame pushed (2 per lost arbitration, then 0/1)."""
+        return words[-1] == 0, words.count(2)
+
     def send(self, ident, data):
         self._run_program(self.program_text(ident, data, self.bit),
                           self.regs(self.tx, self.rx, self.bit))
-        return self.dev.drain(self.eng, 1)[0] & 1 == 0
+        words = []
+        while not words or words[-1] == 2:
+            words += self.dev.drain(self.eng, 1)
+        acked, lost = self.result(words)
+        self.lost += lost
+        return acked
 
 
 class CanRx(Driver):
@@ -605,6 +679,72 @@ class UsbTx(Driver):
         self.send({"ACK": 0x2, "NAK": 0xA, "STALL": 0xE}[name])
 
 
+class UsbRx(Driver):
+    """USB 1.x/2.0 packet receiver, low or full speed: the line decoder undoes NRZI and bit
+    stuffing with clock recovery; packets of up to 8 data bytes (see usb/rx.tas). `pin` is the
+    line that is high for J: D+ at full speed, D- at low speed. `receive` returns one packet
+    as a dict: pid, name, pid_ok, and addr/endp + crc_ok (tokens) or data + crc_ok (data);
+    or {"overflow": True}."""
+
+    program = "usb/rx.tas"
+
+    def __init__(self, dev, eng, pin, speed="full"):
+        super().__init__(dev, eng)
+        self.bit = dev.clocks(UsbTx.SPEEDS[speed])
+        dev.load(eng, self.program)
+        dev.configure(eng, **self.regs(pin, self.bit))
+        self._start()
+
+    @staticmethod
+    def regs(pin, bit):
+        return dict(pin=pincfg(in_base=pin, jmp_pin=24), shift=shiftcfg(in_right=0),
+                    lc=lccfg("nrzi", 31, idle=1, stuff_n=6, stuff_mode=0),
+                    lcdiv=bit | rxcfg(pin, eof_n=8))
+
+    @staticmethod
+    def word_bytes(w):
+        k = (w.bit_length() - 1) // 8
+        return [(w >> (8 * (k - 1 - i))) & 0xFF for i in range(k)], k < 3
+
+    @classmethod
+    def parse(cls, words):
+        from ..decode import USB_PIDS, lsb_bits, usb_residual_ok
+        if words == [0] or (words and words[-1] == 0):
+            return {"overflow": True}
+        by = []
+        for w in words:
+            by += cls.word_bytes(w)[0]
+        if len(by) < 2 or by[0] != 0x80:
+            return {"sync_ok": False, "bytes": bytes(by)}
+        pid = by[1] & 0xF
+        pkt = dict(pid=pid, name=USB_PIDS.get(pid, "?"), pid_ok=(by[1] >> 4) == (~pid & 0xF),
+                   crc_ok=None)
+        rest = by[2:]
+        if pkt["name"] in ("OUT", "IN", "SETUP", "SOF"):
+            body = [b for x in rest[:2] for b in lsb_bits(x, 8)][:16]
+            pkt["addr"] = sum(b << i for i, b in enumerate(body[:7]))
+            pkt["endp"] = sum(b << i for i, b in enumerate(body[7:11]))
+            pkt["crc_ok"] = len(rest) >= 2 and usb_residual_ok(body, 5)
+        elif pkt["name"] in ("DATA0", "DATA1"):
+            for n in range(len(rest) - 3, -1, -1):     # at least one byte of EOP junk after
+                bits = [b for x in rest[:n + 2] for b in lsb_bits(x, 8)]
+                if usb_residual_ok(bits, 16):
+                    pkt["data"], pkt["crc_ok"] = bytes(rest[:n]), True
+                    break
+            else:
+                pkt["data"], pkt["crc_ok"] = None, False
+        return pkt
+
+    def receive(self, tries=400):
+        words = []
+        for _ in range(tries):
+            w = self.dev.drain(self.eng, 1, tries=tries)[0]
+            words.append(w)
+            if w == 0 or self.word_bytes(w)[1]:
+                return self.parse(words)
+        raise TesseraError("no end of packet")
+
+
 class EthTx(Driver):
     """10BASE-T Ethernet transmitter (IEEE 802.3 clause 14, logic level): Manchester at
     10 Mbit/s from the line coder (3 clocks per chip at 60 MHz), preamble, SFD, the frame,
@@ -614,7 +754,8 @@ class EthTx(Driver):
     frame, both low (0 V) when idle. A real link needs a line driver and magnetics.
     Each frame is compiled into a program (the host link cannot stream 10 Mbit/s)."""
 
-    TPIDL = 12       # measured: the line stays positive 2.5 bit times after the last bit cell
+    C = 1            # measured: switches the coder off exactly at the end of the last bit
+    TPIDL = 15       # measured: the line stays positive 2.5 bit times after the last bit cell
 
     def __init__(self, dev, eng, pin, nlp_interval=960_000):
         super().__init__(dev, eng)
@@ -636,31 +777,33 @@ class EthTx(Driver):
         data = [b for byte in body for b in lsb_bits(byte, 8)]
         p = FrameProgram(msb_first=False)
         p.emit("set pins, 0")                                    # idle: TD+ = TD- = 0
-        p.emit("lc flush")
-        p.emit("crcinit")
+        p.emit("lc flush")                                       # coder line = 0, the level of
+        p.emit("crcinit")                                        # the first chip: no glitch
         p.line(pre[:32])
+        p.emit(f"set t, {(len(pre) + len(data) + 32) * bit + cls.C}")
         p.emit("lc on")                                          # preamble starts at once
         p.line(pre[32:])
         p.line(data, crc=True)
         p.emit("mov x, crc")                                     # FCS, LSB first
         p.emit("mov osr, x")
         p.emit("out line, 32")
-        p.emit("wait 1 lcidle")                                  # last bit sent: line goes to
-        p.emit(f"set t, {cls.TPIDL}")                            # its idle level (positive) =
-        p.emit("waitt 0")                                        # TP_IDL
-        p.emit("lc off")                                         # then 0 V
+        p.emit("set pins, 1")                                    # TD+ high, TD- low: TP_IDL
+        p.emit(f"waitt {cls.TPIDL}")                             # end of the last bit cell
+        p.emit("lc off")                                         # positive for 2.5 bit times
+        p.emit("waitt 0")
+        p.emit("set pins, 0")                                    # then 0 V
         p.emit("push block")
         sub = max(1, nlp_interval // 16)
         p.label("nlp")
-        p.emit("set pins, 1")                                    # link pulse: TD+ high
-        p.emit(f"set t, {bit - 2}")                              # 100 ns
-        p.emit("waitt 0")
-        p.emit("set pins, 0")
-        p.emit("set y, 15")
+        p.emit("set y, 15")                                      # wait one interval ...
         p.label("gap")
         p.emit(f"set t, {sub}")
         p.emit("waitt 0")
         p.emit("jmp y--, gap")
+        p.emit("set pins, 1")                                    # ... then a link pulse:
+        p.emit(f"set t, {bit - 2}")                              # TD+ high for 100 ns
+        p.emit("waitt 0")
+        p.emit("set pins, 0")
         p.emit("jmp nlp")
         return p.text("; 10BASE-T frame (generated)\n")
 
@@ -668,7 +811,7 @@ class EthTx(Driver):
     def regs(pin):
         c = crc_regs("CRC-32/ISO-HDLC")
         return dict(pin=pincfg(set_base=pin, set_count=2), shift=shiftcfg(out_right=1),
-                    lc=lccfg("manchester", pin, idle=1, diff=1), lcdiv=3, mask=3 << pin,
+                    lc=lccfg("manchester", pin, idle=0, diff=1), lcdiv=3, mask=3 << pin,
                     cpoly=c["cpoly"], cinit=c["cinit"], ccfg=c["ccfg"], cxor=c["cxor"])
 
     def send(self, dst, src, ethertype, payload):
@@ -677,6 +820,37 @@ class EthTx(Driver):
         self._run_program(self.program_text(body, self.nlp), self.regs(self.pin))
         self.dev.drain(self.eng, 1)
         return body
+
+
+class EthRx(Driver):
+    """10BASE-T receiver (logic level) with the FCS checked on chip: reports each frame's
+    first 8 bytes (destination address, start of the source), its length and whether the FCS
+    is right (see eth/rx.tas). `pin` carries RD (high = positive)."""
+
+    program = "eth/rx.tas"
+    RESIDUE = 0x2144DF1C             # CRC-32/ISO-HDLC over data + a correct FCS
+
+    def __init__(self, dev, eng, pin):
+        super().__init__(dev, eng)
+        dev.load(eng, self.program)
+        dev.configure(eng, **self.regs(pin))
+        self._start()
+
+    @staticmethod
+    def regs(pin):
+        c = crc_regs("CRC-32/ISO-HDLC")
+        return dict(pin=pincfg(in_base=pin, jmp_pin=24), shift=shiftcfg(in_right=0, out_right=1),
+                    lc=lccfg("manchester", 31), lcdiv=3 | rxcfg(pin, align=1, eof_n=4),
+                    cpoly=c["cpoly"], cinit=c["cinit"], ccfg=c["ccfg"], cxor=c["cxor"])
+
+    @classmethod
+    def unpack(cls, words):
+        head = words[0].to_bytes(4, "big") + words[1].to_bytes(4, "big")
+        return dict(dst=head[:6], src_start=head[6:8], length=8 + words[2],
+                    fcs_ok=words[3] == cls.RESIDUE)
+
+    def receive(self):
+        return self.unpack(self.dev.drain(self.eng, 4))
 
 
 class Crc(Driver):
@@ -747,4 +921,4 @@ class LineRx(Driver):
         return self.dev.drain(self.eng, nwords)
 
 
-__all__ = ["UartTx", "UartRx", "SpiHost", "I2cHost", "I2cBus", "SpiTarget", "JtagHost", "SwdHost", "Ps2Device", "Ps2Host", "CanTx", "CanRx", "UsbTx", "EthTx", "Crc", "LineTx", "LineRx"]
+__all__ = ["UartTx", "UartRx", "SpiHost", "I2cHost", "I2cBus", "SpiTarget", "JtagHost", "SwdHost", "Ps2Device", "Ps2Host", "CanTx", "CanRx", "UsbTx", "UsbRx", "EthTx", "EthRx", "Crc", "LineTx", "LineRx"]

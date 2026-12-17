@@ -15,11 +15,12 @@ from cocotb.triggers import ClockCycles
 from tessera_host import PinRecorder, prog, reset, start_bench
 
 from tessera.bench import Bench
-from tessera.decode import can_decode, eth_decode, i2c_decode, ps2_decode, ps2_word, usb_decode
+from tessera.decode import (can_decode, eth_decode, i2c_decode, ps2_decode, ps2_host_commands,
+                            ps2_word, usb_decode)
 from tessera.devices import (CanNode, I2cDevice, JtagTap, Ps2Keyboard, Script, SpiHostDevice,
-                             SwdTarget)
+                             SwdTarget, UsbHostDevice, EthPhy)
 from tessera.protocols import (CanRx, CanTx, I2cBus, JtagHost, Ps2Device, Ps2Host, SpiTarget,
-                               SwdHost, UsbTx, EthTx)
+                               SwdHost, UsbTx, UsbRx, EthTx, EthRx)
 
 SRAM_ONLY = os.environ.get("FLOP") == "yes"          # these programs need more than 16 words
 UIO = 16
@@ -45,6 +46,9 @@ async def setup(dut, eng, program, regs, **defines):
     await host.load(eng, prog(program, **defines))
     await host.config(eng, **regs)
     return host
+
+
+setup_engine = setup
 
 
 @cocotb.test(skip=SRAM_ONLY)
@@ -91,16 +95,17 @@ async def test_i2c_read_and_clock_stretching(dut):
 
 @cocotb.test(skip=SRAM_ONLY)
 async def test_spi_target(dut):
-    """The chip as an SPI device in modes 0 and 2: an outside host model clocks two frames at
-    2.5 MHz; the chip receives the MOSI bytes and answers with queued reply bytes."""
-    for mode in (0, 2):
+    """The chip as an SPI device in modes 0, 1, 2 and 3: an outside host model clocks two frames
+    at 2.5 MHz; the chip receives the MOSI bytes and answers with queued reply bytes."""
+    for mode in (0, 1, 2, 3):
         mosi, sck, cs, miso = 3, 4, 5, 9
-        host = await setup(dut, 0, SpiTarget.program, SpiTarget.regs(mosi, cs, miso),
+        host = await setup(dut, 0, SpiTarget.program_for(mode), SpiTarget.regs(mosi, cs, miso),
                            **SpiTarget.defines(sck, cs, mode))
         bench = Bench()
         for name, p in (("mosi", mosi), ("sck", sck), ("cs", cs), ("miso", miso)):
             bench.net(name, p, push_pull=True)
-        spi = bench.add(SpiHostDevice("sck", "cs", "mosi", "miso", half=12, cpol=mode >> 1))
+        spi = bench.add(SpiHostDevice("sck", "cs", "mosi", "miso", half=12, cpol=mode >> 1,
+                                      cpha=mode & 1))
         task = start_bench(dut, host, bench)
         await host.start(0b0001)
         await ClockCycles(dut.clk, 50)
@@ -199,16 +204,18 @@ async def test_swd_host(dut):
 async def test_ps2_device_and_host(dut):
     """PS/2 at 12.5 kHz, both roles at once. Engine 0 plays a keyboard (makes CLK, odd parity
     from the CRC unit as a 1-bit CRC) and waits while the host side inhibits the bus; engine 1
-    listens on the same pins as the PS/2 host. Engine 2 reads a keyboard model on other pins.
-    The bus is also decoded independently."""
+    listens on the same pins as the PS/2 host. Engine 2 is the host of a keyboard model on other
+    pins: it reads two scan codes, then sends the set-LEDs command (0xED, 0x02); the keyboard
+    clocks each byte in, acknowledges it and answers 0xFA. Both directions are also decoded
+    independently."""
     half = 2400
     host = await reset(dut)
     d0, c0, d1, c1 = UIO + 0, UIO + 1, UIO + 2, UIO + 3
     await host.load(0, prog(Ps2Device.program, H=half, H2=half // 2))
     await host.config(0, **Ps2Device.regs(d0, c0))
-    await host.load(1, prog(Ps2Host.program))
+    await host.load(1, prog(Ps2Host.program, INH=Ps2Host.INH))
     await host.config(1, **Ps2Host.regs(d0))
-    await host.load(2, prog(Ps2Host.program))
+    await host.load(2, prog(Ps2Host.program, INH=Ps2Host.INH))
     await host.config(2, **Ps2Host.regs(d1))
     bench = Bench()
     for name, p in (("d0", d0), ("c0", c0), ("d1", d1), ("c1", c1)):
@@ -228,6 +235,16 @@ async def test_ps2_device_and_host(dut):
     assert ps2_decode(bench.trace["c0"], bench.trace["d0"]) == got1
     first_fall = next(i for i in range(6001, len(bench.trace["c0"])) if not bench.trace["c0"][i])
     assert first_fall > 6000, "the device must wait while the host inhibits"
+    replies = []
+    for cmd in (0xED, 0x02):                                  # set LEDs: caps lock on
+        await host.push(2, cmd)
+        await ClockCycles(dut.clk, 6600 + 12 * 2 * half + 11 * 2 * half + 4000)
+        replies += [ps2_word(w) for w in await host.drain(2, 1)]
+    assert replies == [(0xFA, True, True, True)] * 2, replies
+    assert kbd.commands == [(0xED, True, True), (0x02, True, True)], kbd.commands
+    assert ps2_host_commands(bench.trace["c1"], bench.trace["d1"]) == \
+        [(0xED, True, True, True), (0x02, True, True, True)]
+    assert ps2_decode(bench.trace["c1"], bench.trace["d1"]) == got2 + replies
     task.cancel()
 
 
@@ -345,3 +362,146 @@ async def test_10base_t_frame(dut):
     assert f["frame"][:-4] == body
     assert f["tp_idl_bits"] == 2.5, f["tp_idl_bits"]
     assert len(pulses) >= 2 and all(w == 6 for _, w in pulses), pulses
+
+
+@cocotb.test(skip=SRAM_ONLY)
+async def test_can_arbitration_full_frames(dut):
+    """Two engines start full CAN frames on the same clock (ID 0x123 and 0x122). Each checks
+    every recessive bit it sends during SOF, ID and RTR (stuff bits included); the one that
+    reads dominant (0x123) stops driving at once, waits for the bus to go idle (ACK delimiter,
+    EOF and intermission) and sends again. Engine 2 receives and acknowledges both frames; an
+    independent decoder sees two clean, acknowledged frames in priority order."""
+    bit = 120
+    p0, p1, p2 = UIO + 0, UIO + 1, UIO + 2
+    host = await reset(dut)
+    await host.load(2, prog(CanRx.program, BIT=bit, L=CanRx.L))
+    await host.config(2, **CanRx.regs(p0, p2, bit))
+    for eng, ident, data, pin in ((0, 0x123, b"\xaa", p0), (1, 0x122, b"\x55\x01", p1)):
+        await host.load(eng, CanTx.program_text(ident, data, bit))
+        await host.config(eng, **CanTx.regs(pin, pin, bit))
+    bench = Bench()
+    bench.net("can", [p0, p1, p2])
+    node = bench.add(CanNode("can", bit, ack=False))
+    task = start_bench(dut, host, bench)
+    await host.start(0b0111)
+    w = {0: [], 1: [], 2: []}
+    for _ in range(400):
+        for e in (2, 0, 1):
+            if await host.rx_count(e):
+                w[e].append(await host.pop(e))
+        if all(w[e] and w[e][-1] != 2 for e in (0, 1)) and len(w[2]) >= 6:
+            break
+    assert w[0] == [2, 0], f"0x123 loses once, then is acknowledged: {w[0]}"
+    assert w[1] == [0], f"0x122 wins and is acknowledged: {w[1]}"
+    got, rest = [], w[2]
+    while rest:
+        n = CanRx.words_for(rest[0])
+        got.append(CanRx.unpack(rest[:n]))
+        rest = rest[n:]
+    assert got == [(0x122, b"\x55\x01", True), (0x123, b"\xaa", True)], got
+    await ClockCycles(dut.clk, 15 * bit)
+    frames = can_decode(bench.trace["can"], bit)
+    assert [(f["id"], f["ack"], f["crc_ok"], f["stuff_ok"], f["form_ok"]) for f in frames] == \
+        [(0x122, True, True, True, True), (0x123, True, True, True, True)], frames
+    assert node.rx == frames
+    task.cancel()
+
+
+async def usb_receive(host, eng):
+    words = []
+    while True:
+        w = (await host.drain(eng, 1))[0]
+        words.append(w)
+        if w == 0 or UsbRx.word_bytes(w)[1]:
+            return UsbRx.parse(words)
+
+
+@cocotb.test(skip=SRAM_ONLY)
+async def test_usb_receive(dut):
+    """USB receive at full and low speed: a USB host model (written from the specification)
+    sends SETUP, DATA0 with a GET_DESCRIPTOR request, ACK and an empty DATA1; the chip's line
+    decoder undoes NRZI and stuffing with clock recovery, the engine frames the packet on the
+    decoder's end of frame. Then, at full speed, engine 1 transmits OUT / DATA0 / NAK through
+    the board back into engine 0 (chip to chip)."""
+    setup = bytes([0x80, 0x06, 0x00, 0x01, 0x00, 0x00, 0x40, 0x00])
+    for speed, low, bit in (("full", False, 5), ("low", True, 40)):
+        dp, dm = 3, 4
+        pin = dm if low else dp
+        host = await setup_engine(dut, 0, UsbRx.program, UsbRx.regs(pin, bit))
+        bench = Bench()
+        bench.net("dp", dp, push_pull=True)
+        bench.net("dm", dm, push_pull=True)
+        usb = bench.add(UsbHostDevice("dp", "dm", bit, low_speed=low, gap=20))
+        task = start_bench(dut, host, bench)
+        await host.start(0b0001)
+        await ClockCycles(dut.clk, 20 * bit)
+        got = []
+        for args in ((0xD, 0x15, 0xE, None), (0x3, None, None, setup), (0x2, None, None, None),
+                     (0xB, None, None, b"")):
+            usb.send(*args)
+            got.append(await usb_receive(host, 0))
+        assert [(p["name"], p["pid_ok"], p["crc_ok"]) for p in got] == \
+            [("SETUP", True, True), ("DATA0", True, True), ("ACK", True, None), ("DATA1", True, True)], got
+        assert (got[0]["addr"], got[0]["endp"]) == (0x15, 0xE)
+        assert got[1]["data"] == setup and got[3]["data"] == b""
+        task.cancel()
+    # chip to chip at full speed: uo pins 10/11 looped to ui 3/4 on the board
+    bit, p = 5, 10
+    host = await setup_engine(dut, 0, UsbRx.program, UsbRx.regs(3, bit))
+    bench = Bench()
+    bench.net("a", [p, 3])
+    bench.net("b", [p + 1, 4])
+    task = start_bench(dut, host, bench)
+    await host.start(0b0001)
+    got = []
+    for pid, kw in ((0x1, dict(addr=0x3A, endp=0xA)), (0x3, dict(data=bytes(range(1, 9)))), (0xA, {})):
+        text, width = UsbTx.program_text(bit, pid, **kw)
+        await host.write(0x07, 0b0001)                     # stop engine 1 before reloading
+        await host.load(1, text)
+        await host.config(1, **UsbTx.regs(p, bit, width))
+        await host.start(0b0011, restart_mask=0b0010)
+        got.append(await usb_receive(host, 0))
+        await host.drain(1, 1)
+    assert [(x["name"], x["crc_ok"]) for x in got] == [("OUT", True), ("DATA0", True), ("NAK", None)], got
+    assert (got[0]["addr"], got[0]["endp"], got[1]["data"]) == (0x3A, 0xA, bytes(range(1, 9)))
+    task.cancel()
+
+
+@cocotb.test(skip=SRAM_ONLY)
+async def test_10base_t_receive(dut):
+    """10BASE-T receive (logic level): a PHY model sends a 64-byte frame, the same frame with one
+    FCS bit flipped, and a 618-byte frame; the line decoder recovers Manchester at 3 clocks per
+    chip, the engine finds the SFD, feeds every byte to the CRC unit and reports the first 8
+    bytes, the length and the CRC residue. Then engine 1's transmitter is looped back into
+    engine 0 through the board (chip to chip)."""
+    rd = 3
+    host = await setup_engine(dut, 0, EthRx.program, EthRx.regs(rd))
+    bench = Bench()
+    bench.net("rd", rd, push_pull=True)
+    phy = bench.add(EthPhy("rd"))
+    task = start_bench(dut, host, bench)
+    await host.start(0b0001)
+    small = EthTx.frame_bytes(b"\x02\x11\x22\x33\x44\x55", b"\x02\x00\x00\x00\x00\x01", 0x0800,
+                              bytes(range(46)))
+    big = EthTx.frame_bytes(b"\xff" * 6, b"\x02\xaa\xbb\xcc\xdd\xee", 0x86DD, bytes(range(200)) * 3)
+    got = []
+    for frame, bad in ((small, False), (small, True), (big, False)):
+        phy.send(frame, corrupt=bad)
+        got.append(EthRx.unpack(await host.drain(0, 4)))
+    assert [(g["dst"], g["length"], g["fcs_ok"]) for g in got] == [
+        (small[:6], 64, True), (small[:6], 64, False), (big[:6], len(big) + 4, True)], got
+    assert got[2]["src_start"] == big[6:8]
+    task.cancel()
+    # chip to chip: TD+ (uo 10) looped to RD (ui 3)
+    host = await setup_engine(dut, 0, EthRx.program, EthRx.regs(rd))
+    bench = Bench()
+    bench.net("p", [10, rd])
+    task = start_bench(dut, host, bench)
+    body = EthTx.frame_bytes(b"\x02\x11\x22\x33\x44\x55", b"\x02\x00\x00\x00\x00\x01", 0x0806,
+                             b"tessera")
+    await host.load(1, EthTx.program_text(body, nlp_interval=16_000))
+    await host.config(1, **EthTx.regs(10))
+    await host.start(0b0011)
+    r = EthRx.unpack(await host.drain(0, 4))
+    assert (r["dst"], r["length"], r["fcs_ok"]) == (body[:6], 64, True), r
+    task.cancel()

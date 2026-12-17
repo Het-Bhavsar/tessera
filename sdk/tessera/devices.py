@@ -112,14 +112,15 @@ class I2cDevice(Device):
 
 
 class SpiHostDevice(Device):
-    """An outside SPI host (CPHA = 0, modes 0 and 2): drives CS_N, SCK and MOSI, samples MISO
-    on the leading edge. `transfer(bytes)` queues one frame; `frames` collects
-    (sent, received) once each frame ends."""
+    """An outside SPI host in any mode: drives CS_N, SCK and MOSI. CPHA = 0: data is set half a
+    period before the leading edge and both sides sample on the leading edge. CPHA = 1: both
+    sides change data on the leading edge and sample on the trailing edge.
+    `transfer(bytes)` queues one frame; `frames` collects (sent, received) as frames end."""
 
-    def __init__(self, sck, cs, mosi, miso, half, cpol=0, gap=4):
+    def __init__(self, sck, cs, mosi, miso, half, cpol=0, gap=4, cpha=0):
         super().__init__()
         self.sck, self.cs, self.mosi, self.miso = sck, cs, mosi, miso
-        self.half, self.cpol, self.gap = half, cpol, gap
+        self.half, self.cpol, self.gap, self.cpha = half, cpol, gap, cpha
         self.queue, self.frames = [], []
         self._t, self._plan = 0, None
         self.drive = {cs: 1, sck: cpol, mosi: 0}
@@ -139,9 +140,14 @@ class SpiHostDevice(Device):
             h, ev = self.half, []
             t = 2 * h                                     # CS_N falls, first MOSI bit set
             for i, b in enumerate(bits):
-                ev.append((t - h, "mosi", b))             # data set half a period before
-                ev.append((t, "lead", i))                 # leading edge: both sides sample
-                ev.append((t + h, "trail", i))
+                if self.cpha == 0:
+                    ev.append((t - h, "mosi", b))         # data set half a period before
+                    ev.append((t, "lead", "sample"))      # leading edge: both sides sample
+                    ev.append((t + h, "trail", None))
+                else:
+                    ev.append((t, "lead", None))          # leading edge: data changes
+                    ev.append((t, "mosi", b))
+                    ev.append((t + h, "trail", "sample"))  # trailing edge: both sample
                 t += 2 * h
             ev.append((t + h, "cs_up", None))
             self._plan, self._data, self._got, self._t = ev, data, [], 0
@@ -150,11 +156,10 @@ class SpiHostDevice(Device):
             _, kind, v = self._plan.pop(0)
             if kind == "mosi":
                 self.drive[self.mosi] = v
-            elif kind == "lead":
-                self.drive[self.sck] = 1 - self.cpol
-                self._got.append(lv[self.miso])
-            elif kind == "trail":
-                self.drive[self.sck] = self.cpol
+            elif kind in ("lead", "trail"):
+                self.drive[self.sck] = (1 - self.cpol) if kind == "lead" else self.cpol
+                if v == "sample":
+                    self._got.append(lv[self.miso])
             else:
                 self.drive[self.cs] = 1
                 got = bytes(int("".join(map(str, self._got[i:i + 8])), 2)
@@ -328,14 +333,22 @@ def ps2_frame(byte):
 
 
 class Ps2Keyboard(Device):
-    """A PS/2 device sending bytes: makes CLK (open drain) at `half` clocks per half period,
-    changes DATA mid-way through CLK high, and waits while the host inhibits (CLK held low)."""
+    """A PS/2 keyboard: sends queued bytes as frames (makes CLK, open drain, at `half` clocks
+    per half period; changes DATA in the middle of CLK high; waits while the host inhibits by
+    holding CLK low). Also takes commands from the host: after the host has held CLK low for
+    at least `min_inhibit` clocks, pulled DATA low and released CLK, it clocks in 8 data bits,
+    parity and stop (sampling DATA while CLK is high), acknowledges by pulling DATA low for
+    one more clock pulse, and answers: 0xFA for every good command (plus 0xAA after 0xFF
+    reset, 0xAB 0x83 after 0xF2 read ID; 0xEE echo answers 0xEE), 0xFE (resend) on a bad
+    parity or stop bit. `commands` records (byte, parity_ok, stop_ok)."""
 
-    def __init__(self, clk, data, half):
+    def __init__(self, clk, data, half, min_inhibit=6000):
         super().__init__()
-        self.clk, self.data, self.half = clk, data, half
-        self.queue, self.sent = [], []
-        self._ev, self._t = [], 0
+        self.clk, self.data, self.half, self.min_inhibit = clk, data, half, min_inhibit
+        self.queue, self.sent, self.commands = [], [], []
+        self._ev, self._t, self._mode = [], 0, "idle"
+        self._host_low, self._prev_clk = 0, 1
+        self._bits = []
 
     def send(self, data):
         self.queue += list(bytes(data))
@@ -343,9 +356,22 @@ class Ps2Keyboard(Device):
     def busy(self):
         return bool(self.queue or self._ev)
 
+    def _reply(self, cmd, ok):
+        if not ok:
+            return [0xFE]
+        return {0xFF: [0xFA, 0xAA], 0xF2: [0xFA, 0xAB, 0x83], 0xEE: [0xEE]}.get(cmd, [0xFA])
+
     def clock(self, lv, now):
+        clk, data = lv[self.clk], lv[self.data]
+        driving_clk = self.drive.get(self.clk) == 0
+        if not clk and not driving_clk:
+            self._host_low += 1                          # someone else holds CLK low
+        elif clk:
+            if self._host_low >= self.min_inhibit and not data and not self._ev:
+                self._start_rx()                         # request to send
+            self._host_low = 0
         if not self._ev:
-            if not self.queue or not lv[self.clk]:
+            if not self.queue or not clk or not data or self._host_low:
                 return
             byte = self.queue.pop(0)
             h, t, ev = self.half, 0, []
@@ -353,17 +379,34 @@ class Ps2Keyboard(Device):
                 ev += [(t + h // 2, "data", b), (t + h, "clk", 0), (t + 2 * h, "clk", None)]
                 t += 2 * h
             ev.append((t + 2 * h, "done", byte))
-            self._ev, self._t = ev, 0
+            self._ev, self._t, self._mode = ev, 0, "tx"
         while self._ev and self._ev[0][0] <= self._t:
             _, kind, v = self._ev.pop(0)
             if kind == "data":
                 self.drive[self.data] = None if v else 0
             elif kind == "clk":
                 self.drive[self.clk] = v
-            else:
+            elif kind == "sample":
+                self._bits.append(data)
+            elif kind == "done":
                 self.drive[self.data] = None
                 self.sent.append(v)
+            elif kind == "cmd_done":
+                b = self._bits
+                byte = sum(x << i for i, x in enumerate(b[:8]))
+                par_ok, stop_ok = (sum(b[:9]) & 1) == 1, b[9] == 1
+                self.commands.append((byte, par_ok, stop_ok))
+                self.queue += self._reply(byte, par_ok and stop_ok)
         self._t += 1
+
+    def _start_rx(self):
+        h, t, ev = self.half, self.half, []
+        for _ in range(10):                              # 8 data, parity, stop
+            ev += [(t, "clk", 0), (t + h, "clk", None), (t + h + h // 2, "sample", None)]
+            t += 2 * h
+        ev += [(t, "data", 0), (t + h // 2, "clk", 0), (t + h // 2 + h, "clk", None),
+               (t + 2 * h, "data", 1), (t + 2 * h + 1, "cmd_done", None)]
+        self._ev, self._t, self._bits, self._mode = ev, 0, [], "rx"
 
 
 class CanNode(Device):
@@ -435,3 +478,96 @@ class CanNode(Device):
             elif now >= self._acking + B:
                 self.drive[self.bus] = None
                 self._acking = None
+
+
+class UsbHostDevice(Device):
+    """Sends USB packets on a D+ / D- pair (written from the USB 2.0 specification): SYNC, PID,
+    token fields + CRC5 or data + CRC16, NRZI (a 0 is a transition), a 0 stuffed after six 1s,
+    EOP (SE0 for two bit times, then J), then idle J. Full speed: J = D+ high; low speed:
+    J = D- high. `bit` clocks per bit (5 at 12 Mbit/s, 40 at 1.5 Mbit/s). Packets are sent
+    `gap` bit times apart."""
+
+    def __init__(self, dp, dm, bit, low_speed=False, gap=4):
+        super().__init__()
+        self.dp, self.dm, self.bit, self.low, self.gap = dp, dm, bit, low_speed, gap
+        self.queue, self.sent = [], []
+        self._levels, self._t = [], 0
+        self._idle()
+
+    def _line(self, sym):                         # sym: "J", "K" or "0" (SE0)
+        if sym == "0":
+            return 0, 0
+        j = (0, 1) if self.low else (1, 0)
+        return j if sym == "J" else (1 - j[0], 1 - j[1])
+
+    def _idle(self):
+        self.drive[self.dp], self.drive[self.dm] = self._line("J")
+
+    def send(self, pid, addr=None, endp=None, data=None):
+        from .decode import stuff, usb_packet_bits
+        bits = stuff([0, 0, 0, 0, 0, 0, 0, 1] + usb_packet_bits(pid, addr, endp, data), 6, 0)
+        syms, cur = [], "J"
+        for b in bits:
+            if b == 0:
+                cur = "K" if cur == "J" else "J"
+            syms.append(cur)
+        syms += ["0", "0", "J"] + ["J"] * self.gap
+        self.queue.append(syms)
+        self.sent.append((pid, addr, endp, data))
+
+    def busy(self):
+        return bool(self.queue or self._levels)
+
+    def clock(self, lv, now):
+        if not self._levels:
+            if not self.queue:
+                return
+            self._levels, self._t = self.queue.pop(0), 0
+        k = self._t // self.bit
+        if k < len(self._levels):
+            self.drive[self.dp], self.drive[self.dm] = self._line(self._levels[k])
+            self._t += 1
+        else:
+            self._levels = []
+            self._idle()
+
+
+class EthPhy(Device):
+    """Sends 10BASE-T frames (IEEE 802.3 clause 14, logic level) on one net, high = positive:
+    Manchester (a 1 is low-to-high at mid-bit), `bit` clocks per bit (6 at 60 MHz), 7 bytes of
+    preamble + SFD, the frame, its FCS (zlib CRC-32, LSB first), then TP_IDL (positive for
+    2.5 bit times after the last bit cell) and idle (0). `corrupt` flips one FCS bit."""
+
+    def __init__(self, net, bit=6, gap=96):
+        super().__init__()
+        self.net, self.bit, self.gap = net, bit, gap
+        self.queue, self._chips, self._t = [], [], 0
+        self.drive[net] = 0
+
+    def send(self, frame, corrupt=False):
+        import zlib
+        fcs = zlib.crc32(bytes(frame)) ^ (1 if corrupt else 0)
+        data = b"\x55" * 7 + b"\xd5" + bytes(frame) + fcs.to_bytes(4, "little")
+        half = self.bit // 2
+        chips = []
+        for byte in data:
+            for i in range(8):
+                b = (byte >> i) & 1
+                chips += [1 - b] * half + [b] * half
+        chips += [1] * (5 * half) + [0] * (self.gap * self.bit)
+        self.queue.append(chips)
+
+    def busy(self):
+        return bool(self.queue or self._chips)
+
+    def clock(self, lv, now):
+        if not self._chips:
+            if not self.queue:
+                return
+            self._chips, self._t = self.queue.pop(0), 0
+        if self._t < len(self._chips):
+            self.drive[self.net] = self._chips[self._t]
+            self._t += 1
+        else:
+            self._chips = []
+            self.drive[self.net] = 0

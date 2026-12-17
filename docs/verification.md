@@ -47,14 +47,17 @@ written from the protocol definitions, not from our RTL or tables.
 | All tests on CI's post-layout netlist (commit a196c7d, `tt_submission/tt_um_tessera_het.v`, IHP PDK cell models), run locally on 17 Dec with the new programs | gate level | GL (post-layout) | **28/28 pass** (lockstep skipped: reads internal signals) |
 | SDK pytest (`sdk/tests`): assembler round trip on every program, UART at 3M/1M/115200, UART RX, SPI 0-3, I2C 100k/400k + NACK, 6 CRC presets, 6 line codings, USB stuffing + CRC tap, Manchester TX→RX, 3 engines | SDK on the chip model | model | 36/36 pass |
 | `i2c_read_and_clock_stretching` | I2C host program for any transaction: register write, register read with repeated START and NACK on the last byte, NACKed address, plain read; target model stretches SCL after every byte at 400 kHz; SCL exactly 2H at 100 kHz | RTL, GL | pass |
-| `spi_target` | the chip as an SPI device, modes 0 and 2, 2.5 MHz SCK from an outside host model; MOSI bytes received, queued reply bytes returned; no contention | RTL, GL | pass |
+| `spi_target` | the chip as an SPI device, modes 0, 1, 2 and 3, 2.5 MHz SCK from an outside host model; MOSI bytes received, queued reply bytes returned; no contention | RTL, GL | pass |
 | `jtag_host` | TAP model (16 states, IR 4 bits): IDCODE after reset, IR capture 0b0001, user register write/readback, 1-bit BYPASS delay | RTL, GL | pass |
 | `swd_host` | SW-DP model: line reset, JTAG-to-SWD 0xE79E, DPIDR, CTRL/STAT write/readback with parity, FAULT on an AP access; the bench counts any clock where host and target drive SWDIO at once: 0 | RTL, GL | pass |
-| `ps2_device_and_host` | engine 0 a PS/2 keyboard (odd parity from the CRC unit as a 1-bit CRC), waits while the bus is inhibited; engine 1 listens on the same pins; engine 2 reads a keyboard model; frames also decoded independently | RTL, GL | pass |
+| `ps2_device_and_host` | engine 0 a PS/2 keyboard (odd parity from the CRC unit as a 1-bit CRC), waits while the bus is inhibited; engine 1 listens on the same pins; engine 2 reads a keyboard model and sends it the set-LEDs command (0xED 0x02): inhibit, request to send, the model clocks each byte in, checks parity and stop, acknowledges and answers 0xFA; both directions decoded independently | RTL, GL | pass |
 | `can_frames` | CAN 2.0A at 500 kbit/s: chip TX to chip RX (8 bytes), node model to chip RX, and a frame nobody ACKs; an independent decoder checks stuffing, CRC-15, delimiters, ACK and EOF; ACK slot measured exactly on the slot and sampled at 75 % | RTL, GL | pass |
+| `can_arbitration_full_frames` | two engines start CAN frames on the same clock (0x123, 0x122); the loser checks every recessive bit of SOF/ID/RTR (stuff bits included) at 75 %, stops driving at the lost bit, waits for bus idle and retries; engine 2 acknowledges both; decoder sees two clean acknowledged frames in priority order | RTL, GL | pass |
+| `usb_receive` | full and low speed from a USB host model (SETUP, DATA0 with GET_DESCRIPTOR, ACK, empty DATA1) and chip to chip at full speed (OUT, 8-byte DATA0, NAK); PID check bits and CRC residuals checked | RTL, GL | pass |
+| `10base_t_receive` | 64-byte frame, the same with a flipped FCS bit (caught), a 618-byte frame, and chip to chip; FCS residue from the CRC unit, first 8 bytes and length reported | RTL, GL | pass |
 | `usb_packets` | full and low speed: SETUP (CRC5), DATA0 with a GET_DESCRIPTOR request (CRC16), ACK, DATA1 of 0xFF bytes (stuffing); decoder written from the USB spec (CRC residuals, PID check bits, NRZI, destuffing); EOP SE0 exactly 2 bit times; every J/K run inside a packet a whole number of bit times | RTL, GL | pass |
 | `10base_t_frame` | 64-byte frame: preamble, SFD, FCS from the CRC unit checked with zlib's CRC-32, TP_IDL 2.5 bit times, 100 ns link pulses | RTL, GL | pass |
-| SDK tests for the same protocols on the Python chip model (`sdk/tests/test_more_protocols.py`), same device models and decoders | model | model | 8/8 pass |
+| SDK tests for the same protocols on the Python chip model (`sdk/tests/test_more_protocols.py`), same device models and decoders | model | model | 12/12 pass |
 | `formal/*.sby` (4 proofs) | FIFO occupancy/flags; CRC bound; coder and decoder buffers never overfill and keep unused bits zero; USB stuffing run counter < N — for all inputs | formal (SymbiYosys) | PASS |
 | Verilator `-Wall` | lint | RTL | clean |
 
@@ -93,6 +96,6 @@ Simulators: Icarus Verilog 12.0, cocotb 2.1.0, Verilator 5.020.
 
 ## Not yet verified
 
-- USB and 10BASE-T receive, CAN arbitration inside a full frame, SPI target modes 1 and 3, PS/2 host-to-device commands
+- USB packets above 8 data bytes and 10BASE-T payload delivery (limited by the host SPI link, not by the engines)
 - SDK hardware path (`SerialTransport` and the Pico 2 bridge): not written / not run
 - FPGA (Vaaman) and blind test

@@ -30,16 +30,16 @@ never Tessera's own tables.
 | UART 8N1 transmit | 3 Mbaud, 1 Mbaud, 115200; every edge on the exact bit grid | model, RTL, GL |
 | UART 8N1 receive | mid-bit sampling with `waitt` | model, RTL, GL |
 | SPI host, full duplex | modes 0, 1, 2, 3 (`CPOL`, `CPHA` chosen by program) at 3.75 MHz SCK; rate = 60 MHz / (2 × HALF), HALF 3-16 | model, RTL, GL |
-| **SPI target** (the chip is the device) | modes 0 and 2, 2.5 MHz SCK from an outside host model, reply bytes from the host | model, RTL, GL |
+| **SPI target** (the chip is the device) | modes 0, 1, 2 and 3, 2.5 MHz SCK from an outside host model, reply bytes from the host | model, RTL, GL |
 | I2C host write, open drain | 100 kHz and 400 kHz, SCL period exact on the clock grid, target ACKs | model, RTL, GL |
 | **I2C host, any transaction** | register write, register read with repeated START, ACK/NACK, a missing target (NACK), plain read; **clock stretching** by the target; 100 and 400 kHz | model, RTL, GL |
 | **JTAG host** | IDCODE after reset, IR capture, write/read an 8-bit user register, BYPASS delay, against a TAP model (all 16 states) | model, RTL, GL |
 | **SWD host** | line reset, JTAG-to-SWD switch, DPIDR read, CTRL/STAT write and read back (ACK and parity both ways), FAULT; no SWDIO contention at any turnaround | model, RTL, GL |
-| **PS/2 device and host** | 12.5 kHz: the chip as a keyboard (makes CLK; odd parity from the CRC unit as a 1-bit CRC; waits while the host inhibits) and as a host reading a keyboard model, at the same time | model, RTL, GL |
+| **PS/2 device and host** | 12.5 kHz: the chip as a keyboard (makes CLK; odd parity from the CRC unit as a 1-bit CRC; waits while the host inhibits) and as a host, at the same time. The host reads a keyboard model and **sends it commands** (set LEDs 0xED 0x02, read ID 0xF2): inhibit, request to send, the keyboard clocks the byte in and acknowledges, answers 0xFA | model, RTL, GL |
 | CAN-style bitwise arbitration | two engines on a wired-AND bus; lower ID wins bit-exactly | RTL, GL |
-| **CAN 2.0A data frames** | 500 kbit/s: TX (CRC-15 on chip, stuffing, ACK sampled at 75 % of the slot), RX (destuffing, CRC residue, drives the ACK slot), chip to chip, node model to chip, and no-ACK | model, RTL, GL |
-| **USB packets** | full speed (12 Mbit/s) and low speed (1.5 Mbit/s): SETUP token (CRC5), DATA0 with a GET_DESCRIPTOR request (CRC16), ACK, DATA1 forcing stuff bits; SE0 EOP exactly 2 bit times | model, RTL, GL |
-| **10BASE-T frames** | 64-byte frame at 10 Mbit/s: preamble, SFD, FCS (CRC-32 on chip, checked with zlib), TP_IDL 2.5 bit times, 100 ns link pulses | model, RTL, GL |
+| **CAN 2.0A data frames** | 500 kbit/s: TX (CRC-15 on chip, stuffing, ACK sampled at 75 % of the slot), RX (destuffing, CRC residue, drives the ACK slot), chip to chip, node model to chip, and no-ACK. **Arbitration inside full frames**: two engines start on the same clock, the loser stops driving at the bit it loses and retries after the winner's frame; both frames acknowledged | model, RTL, GL |
+| **USB packets** | full speed (12 Mbit/s) and low speed (1.5 Mbit/s). Send: SETUP token (CRC5), DATA0 with a GET_DESCRIPTOR request (CRC16), ACK, DATA1 forcing stuff bits; SE0 EOP exactly 2 bit times. **Receive** (up to 8 data bytes per packet): tokens, data, handshakes from a USB host model, and chip to chip | model, RTL, GL |
+| **10BASE-T frames** | 10 Mbit/s. Send: 64-byte frame, preamble, SFD, FCS (CRC-32 on chip, checked with zlib), TP_IDL 2.5 bit times, 100 ns link pulses. **Receive**: Manchester clock recovery, SFD search, FCS checked on chip for frames of any length (64 and 618 bytes tested), a bad FCS caught; the first 8 bytes and the length reported; chip to chip | model, RTL, GL |
 | CRC | CRC-32/ISO-HDLC, CRC-16/IBM-3740, CRC-15/CAN, CRC-5/USB (catalogue check values) | model, RTL, GL |
 | | CRC-16/USB, CRC-8/SMBUS | model |
 | Line codings (TX) | NRZ, NRZI, Manchester, differential Manchester, biphase mark, Miller | model, RTL, GL |
@@ -52,11 +52,13 @@ every new protocol is a device model written from the protocol's specification
 ([`sdk/tessera/devices.py`](sdk/tessera/devices.py)) that runs on the same board model beside
 the Python chip model and beside the Verilog; recorded wires are decoded again independently.
 USB and 10BASE-T are logic level (no transceiver or magnetics on chip). Packet protocols are
-compiled into a program per packet by the SDK because the host SPI link is slower than the wire.
+compiled into a program per packet by the SDK because the host SPI link is slower than the wire;
+for the same reason a 10BASE-T receiver reports a frame's header, length and FCS check rather
+than every byte, and a USB receiver holds at most 8 data bytes per packet.
 
-**Not done yet:** USB and 10BASE-T receive, CAN arbitration inside a full frame, SPI target
-modes 1 and 3, PS/2 host-to-device commands. FPGA bring-up on the Vicharak Vaaman has not
-started; no hardware evidence yet.
+**Not done yet:** FPGA bring-up on the Vicharak Vaaman has not started; there is no hardware
+evidence yet. Full-speed USB packets longer than 8 data bytes and full Ethernet payloads need
+a faster host link than the SPI register port.
 
 ### Waveforms from RTL simulation
 

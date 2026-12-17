@@ -17,7 +17,7 @@ from tessera.regs import CRC_PRESETS, ui, uio, uo
 from tessera.sim import I2cTarget, Recorder, UartSource, wire
 
 PROGRAMS = os.path.join(os.path.dirname(__file__), "..", "tessera", "programs")
-DEFINES = dict(BIT=20, HALF=8, CPOL=0, Q=7, H=16, H2=8, COUNT=3, L=9, CS=5, SCK=4)
+DEFINES = dict(BIT=20, HALF=8, CPOL=0, Q=7, H=16, H2=8, COUNT=3, L=9, CS=5, SCK=4, INH=6600)
 
 
 def test_info():

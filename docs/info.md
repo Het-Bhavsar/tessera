@@ -10,9 +10,10 @@ the engines then speak wire protocols on the pins. No protocol is hard-wired:
 - **Whether** bits are intact: a CRC unit with any width (1-32), polynomial, init, reflection and xor-out.
 - **What** bits mean: firmware in Tessera assembly (see `sdk/tessera/programs/` in the repo).
 
-Shown in simulation (RTL and gate level, no silicon yet): UART, SPI host (modes 0-3) and target,
-I2C (reads, repeated START, clock stretching), JTAG, SWD, PS/2 device and host, CAN 2.0A frames
-with ACK, USB low/full-speed packets and 10BASE-T frames (logic level), CRC-5/8/15/16/32.
+Shown in simulation (RTL and gate level, no silicon yet): UART, SPI host and target (modes 0-3),
+I2C (reads, repeated START, clock stretching), JTAG, SWD, PS/2 device and host (with commands),
+CAN 2.0A frames with arbitration and ACK, USB low/full-speed packets and 10BASE-T frames, sent
+and received (logic level), CRC-5/8/15/16/32.
 
 Host SPI: mode 0, SCK at most clk/16, MSB first, 40-bit frames: `{rw, addr[6:0]}` then 32 data bits
 (rw = 1 for write; on a read the chip returns data on MISO). Full ISA and register map: `docs/isa.md`.

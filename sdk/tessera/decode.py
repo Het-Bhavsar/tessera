@@ -158,19 +158,69 @@ def to_words(data):
     return [int.from_bytes(bytes(data[i:i + 4]), "little") for i in range(0, len(data), 4)]
 
 
-def ps2_decode(clk, data):
-    """PS/2 frames sampled on falling CLK: list of (byte, start_ok, parity_ok, stop_ok).
-    A frame starts at a falling edge with DATA low; other edges between frames are skipped."""
-    bits = [data[i] for i in range(1, len(clk)) if clk[i - 1] and not clk[i]]
+def ps2_decode(clk, data, min_inhibit=6000):
+    """Device-to-host PS/2 frames sampled on falling CLK: list of (byte, start_ok, parity_ok,
+    stop_ok). A frame starts at a falling edge with DATA low; other edges between frames are
+    skipped, and so is a host-to-device command (an inhibit of >= min_inhibit clocks followed
+    by 11 device clock pulses; see ps2_host_commands)."""
+    falls, i, n = [], 1, len(clk)
+    while i < n:
+        if clk[i - 1] and not clk[i]:
+            j = i
+            while j < n and not clk[j]:
+                j += 1
+            falls.append((i, j - i, j < n and not data[j]))
+            i = j
+        else:
+            i += 1
+    bits, k = [], 0
+    while k < len(falls):
+        at, low, rts = falls[k]
+        if low >= min_inhibit and rts:                  # host request to send: skip it
+            k += 12
+            continue
+        bits.append(data[at])
+        k += 1
     out, k = [], 0
     while k + 11 <= len(bits):
         if bits[k]:
             k += 1
             continue
         f = bits[k:k + 11]
-        byte = sum(b << i for i, b in enumerate(f[1:9]))
+        byte = sum(b << q for q, b in enumerate(f[1:9]))
         out.append((byte, f[0] == 0, (sum(f[1:10]) & 1) == 1, f[10] == 1))
         k += 11
+    return out
+
+
+def ps2_host_commands(clk, data, min_inhibit=6000):
+    """Host-to-device PS/2 frames: after CLK has been held low >= min_inhibit clocks and DATA
+    pulled low (request to send), the device samples DATA on each rising CLK edge: 8 data bits
+    LSB first, odd parity, stop (1), then the device's acknowledge (DATA low on the 11th
+    pulse). Returns (byte, parity_ok, stop_ok, acked) per command."""
+    out, i, n = [], 1, len(clk)
+    while i < n:
+        if clk[i] or not clk[i - 1]:
+            i += 1
+            continue
+        j = i                                          # CLK fell at i: how long is it low?
+        while j < n and not clk[j]:
+            j += 1
+        if j - i < min_inhibit or j >= n or data[j]:
+            i = j + 1
+            continue
+        rises = []
+        k = j + 1
+        while k < n and len(rises) < 11:
+            if clk[k] and not clk[k - 1]:
+                rises.append(k)
+            k += 1
+        if len(rises) < 11:
+            break
+        bits = [data[r + 2] for r in rises]            # just after the rising edge
+        byte = sum(b << q for q, b in enumerate(bits[:8]))
+        out.append((byte, (sum(bits[:9]) & 1) == 1, bits[9] == 1, bits[10] == 0))
+        i = rises[-1] + 1
     return out
 
 
@@ -205,7 +255,8 @@ def can_frame_bits(ident, data, rtr=0):
 
 def can_decode(bus, bit):
     """Decode base-format CAN frames from a bus trace (one sample per clock), `bit` clocks per
-    bit: hard sync on a SOF after bus idle (11 recessive bits), resync on recessive-to-dominant
+    bit: hard sync on a SOF after bus idle (the 10 recessive bits of ACK delimiter + EOF + 2 of
+    the intermission at least; a node may start right after the 3-bit intermission), resync on recessive-to-dominant
     edges, sample at 75 % of each bit. Returns one dict per frame: id, rtr, dlc, data, crc,
     crc_ok, stuff_ok, crc_delim, ack (ACK slot dominant), form_ok (delimiters and EOF)."""
     frames, i, n, idle = [], 1, len(bus), 0
@@ -213,7 +264,7 @@ def can_decode(bus, bit):
         if bus[i]:
             idle, i = idle + 1, i + 1
             continue
-        if idle < 11 * bit:
+        if idle < 10 * bit:
             idle, i = 0, i + 1
             continue
         raw, nominal, fr = [], i, None
@@ -230,7 +281,7 @@ def can_decode(bus, bit):
                 break
         if fr:
             frames.append(fr)
-        i, idle = nominal, 0
+        i, idle = nominal, (8 * bit if fr else 0)       # ACK delimiter + EOF were recessive
     return frames
 
 

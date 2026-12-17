@@ -36,13 +36,14 @@ def test_i2c_register_read_with_stretching():
     assert segs[2] == [(0xA1, True), (0xAA, True), (mem[0x11], False)]
 
 
-def test_spi_target_modes_0_and_2():
-    for mode in (0, 2):
+def test_spi_target_all_modes():
+    for mode in (0, 1, 2, 3):
         dev, b = board()
         mosi, sck, cs, miso = ui(3), ui(4), ui(5), uo(1)
         for name, p in (("mosi", mosi), ("sck", sck), ("cs", cs), ("miso", miso)):
             b.net(name, p, push_pull=True)
-        h = b.add(SpiHostDevice("sck", "cs", "mosi", "miso", half=12, cpol=mode >> 1))
+        h = b.add(SpiHostDevice("sck", "cs", "mosi", "miso", half=12, cpol=mode >> 1,
+                                cpha=mode & 1))
         t = SpiTarget(dev, 0, mosi, sck, cs, miso, mode=mode)
         dev.wait(50)
         t.reply(b"\xc3\x5a")
@@ -145,3 +146,77 @@ def test_10base_t_frame_and_link_pulses():
     assert len(frames) == 1 and frames[0]["fcs_ok"] and frames[0]["frame"][:-4] == body
     assert frames[0]["tp_idl_bits"] == 2.5
     assert len(pulses) >= 2 and all(w == 6 for _, w in pulses)
+
+
+def test_ps2_host_sends_commands():
+    from tessera.decode import ps2_host_commands
+    dev, b = board()
+    b.net("d", uio(2))
+    b.net("c", uio(3))
+    kbd = b.add(Ps2Keyboard("c", "d", half=2400))
+    h = Ps2Host(dev, 0, uio(2), uio(3))
+    h.command(0xF2)                                       # read ID
+    assert h.read(3) == [(0xFA, True, True, True), (0xAB, True, True, True), (0x83, True, True, True)]
+    assert kbd.commands == [(0xF2, True, True)]
+    assert ps2_host_commands(b.trace["c"], b.trace["d"]) == [(0xF2, True, True, True)]
+
+
+def test_can_arbitration_inside_frames():
+    bit = 120
+    dev, b = board()
+    b.net("can", [uio(0), uio(1), uio(2)])
+    b.add(CanNode("can", bit, ack=False))
+    CanRx(dev, 2, uio(0), uio(2), bitrate=500_000)
+    for eng, ident, data, pin in ((0, 0x400, b"\xaa", uio(0)), (1, 0x0FF, b"\x55", uio(1))):
+        dev.load(eng, CanTx.program_text(ident, data, bit))
+        dev.configure(eng, **CanTx.regs(pin, pin, bit))
+    dev.start(0b111, restart_mask=0b011)
+    w = {0: [], 1: [], 2: []}
+    for _ in range(3000):
+        for e in (2, 0, 1):
+            if dev.status(e)["rx_count"]:
+                w[e].append(dev.pop(e))
+        if all(w[e] and w[e][-1] != 2 for e in (0, 1)) and len(w[2]) >= 6:
+            break
+    assert CanTx.result(w[0]) == (True, 1) and CanTx.result(w[1]) == (True, 0)
+    assert [CanRx.unpack(w[2][:3]), CanRx.unpack(w[2][3:6])] == [(0x0FF, b"\x55", True),
+                                                                 (0x400, b"\xaa", True)]
+    dev.wait(15 * bit)
+    assert [f["id"] for f in can_decode(b.trace["can"], bit)] == [0x0FF, 0x400]
+
+
+def test_usb_receive_full_and_low_speed():
+    from tessera.devices import UsbHostDevice
+    from tessera.protocols import UsbRx
+    for speed, low in (("full", False), ("low", True)):
+        dev, b = board()
+        b.net("dp", ui(3), push_pull=True)
+        b.net("dm", ui(4), push_pull=True)
+        rx = UsbRx(dev, 0, ui(4) if low else ui(3), speed)
+        h = b.add(UsbHostDevice("dp", "dm", rx.bit, low_speed=low, gap=20))
+        h.send(0x9, 0x70, 0x4)
+        p = rx.receive()
+        assert (p["name"], p["addr"], p["endp"], p["crc_ok"]) == ("IN", 0x70, 0x4, True)
+        h.send(0x3, data=bytes(range(8)))
+        p = rx.receive()
+        assert (p["name"], p["data"], p["crc_ok"]) == ("DATA0", bytes(range(8)), True)
+
+
+def test_10base_t_receive_and_loopback():
+    from tessera.devices import EthPhy
+    from tessera.protocols import EthRx
+    dev, b = board()
+    b.net("rd", ui(3), push_pull=True)
+    phy = b.add(EthPhy("rd"))
+    rx = EthRx(dev, 0, ui(3))
+    frame = EthTx.frame_bytes(b"\x02\x11\x22\x33\x44\x55", b"\x02\x00\x00\x00\x00\x01", 0x0800,
+                              b"hello")
+    phy.send(frame)
+    assert rx.receive() == dict(dst=frame[:6], src_start=frame[6:8], length=64, fcs_ok=True)
+    phy.send(frame, corrupt=True)
+    assert rx.receive()["fcs_ok"] is False
+    dev2, b2 = board()
+    b2.net("p", [uo(2), ui(3)])
+    rx2 = EthRx(dev2, 0, ui(3))
+    body = EthTx(dev2, 1, uo(2)).send(b"\x02" * 6, b"\x02\x00\x00\x00\x00\x01", 0x0806, b"x")
+    assert rx2.receive() == dict(dst=body[:6], src_start=body[6:8], length=64, fcs_ok=True)
