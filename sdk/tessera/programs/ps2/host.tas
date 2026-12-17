@@ -1,0 +1,19 @@
+; PS/2 host (the chip reads a keyboard or mouse): the device makes the clock; DATA is sampled
+; on every falling edge of CLK. A frame starts at a falling edge with DATA low (the start bit);
+; any other falling edge (noise, an inhibit pulse) is skipped, so the engine resynchronizes.
+; Pushes each 11-bit frame (start, 8 data bits, parity, stop) in bits 31:21 (start in bit 21);
+; the SDK checks start, odd parity and stop.
+; Needs: nothing. Config: IN base = DATA (pin 1 = CLK), JMP_PIN = DATA, IN shift right.
+; The engine never drives the bus, so it can listen beside a PS/2 device engine.
+
+next:   set y, 9
+        wait 1 pin 1                ; CLK high
+        wait 0 pin 1                ; falling CLK
+        jmp pin, next               ; DATA high: not a start bit
+        in pins, 1                  ; start bit
+bit:    wait 1 pin 1
+        wait 0 pin 1
+        in pins, 1
+        jmp y--, bit
+        push block
+        jmp next

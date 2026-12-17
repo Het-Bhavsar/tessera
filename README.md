@@ -30,20 +30,33 @@ never Tessera's own tables.
 | UART 8N1 transmit | 3 Mbaud, 1 Mbaud, 115200; every edge on the exact bit grid | model, RTL, GL |
 | UART 8N1 receive | mid-bit sampling with `waitt` | model, RTL, GL |
 | SPI host, full duplex | modes 0, 1, 2, 3 (`CPOL`, `CPHA` chosen by program) at 3.75 MHz SCK; rate = 60 MHz / (2 × HALF), HALF 3-16 | model, RTL, GL |
+| **SPI target** (the chip is the device) | modes 0 and 2, 2.5 MHz SCK from an outside host model, reply bytes from the host | model, RTL, GL |
 | I2C host write, open drain | 100 kHz and 400 kHz, SCL period exact on the clock grid, target ACKs | model, RTL, GL |
-| | NACK detected (no target at the address) | model |
+| **I2C host, any transaction** | register write, register read with repeated START, ACK/NACK, a missing target (NACK), plain read; **clock stretching** by the target; 100 and 400 kHz | model, RTL, GL |
+| **JTAG host** | IDCODE after reset, IR capture, write/read an 8-bit user register, BYPASS delay, against a TAP model (all 16 states) | model, RTL, GL |
+| **SWD host** | line reset, JTAG-to-SWD switch, DPIDR read, CTRL/STAT write and read back (ACK and parity both ways), FAULT; no SWDIO contention at any turnaround | model, RTL, GL |
+| **PS/2 device and host** | 12.5 kHz: the chip as a keyboard (makes CLK; odd parity from the CRC unit as a 1-bit CRC; waits while the host inhibits) and as a host reading a keyboard model, at the same time | model, RTL, GL |
 | CAN-style bitwise arbitration | two engines on a wired-AND bus; lower ID wins bit-exactly | RTL, GL |
+| **CAN 2.0A data frames** | 500 kbit/s: TX (CRC-15 on chip, stuffing, ACK sampled at 75 % of the slot), RX (destuffing, CRC residue, drives the ACK slot), chip to chip, node model to chip, and no-ACK | model, RTL, GL |
+| **USB packets** | full speed (12 Mbit/s) and low speed (1.5 Mbit/s): SETUP token (CRC5), DATA0 with a GET_DESCRIPTOR request (CRC16), ACK, DATA1 forcing stuff bits; SE0 EOP exactly 2 bit times | model, RTL, GL |
+| **10BASE-T frames** | 64-byte frame at 10 Mbit/s: preamble, SFD, FCS (CRC-32 on chip, checked with zlib), TP_IDL 2.5 bit times, 100 ns link pulses | model, RTL, GL |
 | CRC | CRC-32/ISO-HDLC, CRC-16/IBM-3740, CRC-15/CAN, CRC-5/USB (catalogue check values) | model, RTL, GL |
 | | CRC-16/USB, CRC-8/SMBUS | model |
 | Line codings (TX) | NRZ, NRZI, Manchester, differential Manchester, biphase mark, Miller | model, RTL, GL |
 | Line decoding (RX) with clock recovery | NRZI + destuffing, Manchester, NRZ + destuffing, transmitter clock ±0.5% off | RTL, GL |
-| USB-style bit layer | NRZI + stuff a 0 after six 1s + CRC-16 over data bits only | model, RTL, GL |
-| CAN-style stuffing | complement after five equal bits | model, RTL, GL |
 | **A coding the chip was not built for** | inverted Manchester (G. E. Thomas), defined as a table in the test; TX checked against a reference encoder, RX with the same table | model, RTL, GL |
 | Three protocols at once | UART TX + SPI host + UART RX on three engines | model, RTL, GL |
 
-**Not done yet:** I2C read and clock stretching, SPI target, full CAN frames, full USB packets (SYNC/PID/EOP),
-10BASE-T frames, JTAG, SWD, PS/2. FPGA bring-up on the Vicharak Vaaman has not started; no hardware evidence yet.
+Bold rows were added as firmware after the RTL was finished: no Verilog changed. The far end of
+every new protocol is a device model written from the protocol's specification
+([`sdk/tessera/devices.py`](sdk/tessera/devices.py)) that runs on the same board model beside
+the Python chip model and beside the Verilog; recorded wires are decoded again independently.
+USB and 10BASE-T are logic level (no transceiver or magnetics on chip). Packet protocols are
+compiled into a program per packet by the SDK because the host SPI link is slower than the wire.
+
+**Not done yet:** USB and 10BASE-T receive, CAN arbitration inside a full frame, SPI target
+modes 1 and 3, PS/2 host-to-device commands. FPGA bring-up on the Vicharak Vaaman has not
+started; no hardware evidence yet.
 
 ### Waveforms from RTL simulation
 
@@ -58,16 +71,20 @@ The same 16 bits through six table entries of one block, plus USB-style stuffing
 
 ![CAN arbitration](docs/images/can_arbitration.png)
 
+Protocols added later as firmware only, with the far end played by device models:
+
+![CAN frame, USB packet, SWD read, I2C clock stretching](docs/images/more_protocols.png)
+
 ## Verification
 
 | What | Result |
 |---|---|
 | Golden model ([`sdk/tessera/engine_model.py`](sdk/tessera/engine_model.py)) vs RTL, every clock, 23 state items | 30 programs (1 directed + 29 random), ~120k instructions, all 44 sub-operations: 0 mismatches. A planted model bug is caught |
 | Whole-chip model ([`sdk/tessera/chip_model.py`](sdk/tessera/chip_model.py)) vs RTL pins, clock for clock | 12 scenarios (6 line codings, USB stuffing, UART, SPI modes 0-3): identical. Runs at gate level too |
-| cocotb tests (RTL) | 21/21 pass (SRAM build); flip-flop fallback 19 pass, 2 skipped (programs over 16 words) |
-| Gate level, on CI's post-layout netlist (commit a196c7d) with the PDK cell models | 20/20 functional tests pass, including chip model == netlist (lockstep reads internal signals, so it is RTL only) |
+| cocotb tests (RTL) | 29/29 pass (SRAM build); flip-flop fallback 19 pass, 10 skipped (programs over 16 words) |
+| Gate level, on CI's post-layout netlist (commit a196c7d; the RTL has not changed since) with the PDK cell models | 28/28 functional tests pass, including the 8 new protocol tests and chip model == netlist (lockstep reads internal signals, so it is RTL only) |
 | Formal (SymbiYosys) | FIFOs, CRC unit, line coder, line decoder: 4 proofs pass |
-| SDK tests (pytest) | 36 pass |
+| SDK tests (pytest) | 51 pass |
 | Tiny Tapeout CI | harden from scratch, precheck, gate-level test: pass. 0 DRC, LVS and antenna errors |
 | Lint | `verilator --lint-only -Wall`: clean |
 

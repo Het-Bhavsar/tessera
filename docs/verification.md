@@ -44,8 +44,17 @@ written from the protocol definitions, not from our RTL or tables.
 | `i2c_write_with_target` (rewritten) | I2C write at 400 kHz and 100 kHz on absolute time; SCL period exact; independent bus decoder | RTL, GL | pass |
 | `new_line_code_from_a_table` | inverted Manchester (not a built-in coding) defined as a table in the test: TX waveform equals a reference encoder written from the definition; engine 1 decodes it with the same table. A mutated reference makes it fail | RTL, GL | pass |
 | `chip_model_matches_rtl` | SDK whole-chip model (`chip_model.py`) vs the chip's pins, clock for clock: 6 line codings, USB stuffing, UART TX, SPI modes 0-3 | RTL, GL | identical |
-| All tests on CI's post-layout netlist (commit a196c7d, `tt_submission/tt_um_tessera_het.v`, IHP PDK cell models), run locally on 17 Dec with the new programs | gate level | GL (post-layout) | **20/20 pass** (lockstep skipped: reads internal signals) |
+| All tests on CI's post-layout netlist (commit a196c7d, `tt_submission/tt_um_tessera_het.v`, IHP PDK cell models), run locally on 17 Dec with the new programs | gate level | GL (post-layout) | **28/28 pass** (lockstep skipped: reads internal signals) |
 | SDK pytest (`sdk/tests`): assembler round trip on every program, UART at 3M/1M/115200, UART RX, SPI 0-3, I2C 100k/400k + NACK, 6 CRC presets, 6 line codings, USB stuffing + CRC tap, Manchester TX→RX, 3 engines | SDK on the chip model | model | 36/36 pass |
+| `i2c_read_and_clock_stretching` | I2C host program for any transaction: register write, register read with repeated START and NACK on the last byte, NACKed address, plain read; target model stretches SCL after every byte at 400 kHz; SCL exactly 2H at 100 kHz | RTL, GL | pass |
+| `spi_target` | the chip as an SPI device, modes 0 and 2, 2.5 MHz SCK from an outside host model; MOSI bytes received, queued reply bytes returned; no contention | RTL, GL | pass |
+| `jtag_host` | TAP model (16 states, IR 4 bits): IDCODE after reset, IR capture 0b0001, user register write/readback, 1-bit BYPASS delay | RTL, GL | pass |
+| `swd_host` | SW-DP model: line reset, JTAG-to-SWD 0xE79E, DPIDR, CTRL/STAT write/readback with parity, FAULT on an AP access; the bench counts any clock where host and target drive SWDIO at once: 0 | RTL, GL | pass |
+| `ps2_device_and_host` | engine 0 a PS/2 keyboard (odd parity from the CRC unit as a 1-bit CRC), waits while the bus is inhibited; engine 1 listens on the same pins; engine 2 reads a keyboard model; frames also decoded independently | RTL, GL | pass |
+| `can_frames` | CAN 2.0A at 500 kbit/s: chip TX to chip RX (8 bytes), node model to chip RX, and a frame nobody ACKs; an independent decoder checks stuffing, CRC-15, delimiters, ACK and EOF; ACK slot measured exactly on the slot and sampled at 75 % | RTL, GL | pass |
+| `usb_packets` | full and low speed: SETUP (CRC5), DATA0 with a GET_DESCRIPTOR request (CRC16), ACK, DATA1 of 0xFF bytes (stuffing); decoder written from the USB spec (CRC residuals, PID check bits, NRZI, destuffing); EOP SE0 exactly 2 bit times; every J/K run inside a packet a whole number of bit times | RTL, GL | pass |
+| `10base_t_frame` | 64-byte frame: preamble, SFD, FCS from the CRC unit checked with zlib's CRC-32, TP_IDL 2.5 bit times, 100 ns link pulses | RTL, GL | pass |
+| SDK tests for the same protocols on the Python chip model (`sdk/tests/test_more_protocols.py`), same device models and decoders | model | model | 8/8 pass |
 | `formal/*.sby` (4 proofs) | FIFO occupancy/flags; CRC bound; coder and decoder buffers never overfill and keep unused bits zero; USB stuffing run counter < N — for all inputs | formal (SymbiYosys) | PASS |
 | Verilator `-Wall` | lint | RTL | clean |
 
@@ -53,6 +62,18 @@ The default build uses the IHP SRAM (behavioural model in simulation); `make FLO
 fallback (the 44-sub-operation coverage goal applies to the SRAM build: the directed coverage program
 does not fit in 16 words; the every-clock comparison still runs). Gate-level: `make GATES=yes` with `PDK_ROOT` set and Icarus 13 (TinyTapeout's build; Icarus 12
 leaves the cell models' delayed clock/data undriven, so everything reads X).
+
+### Device models and the board model
+
+The new protocols are checked against models of the other end of the wire, written from the
+specifications (`sdk/tessera/devices.py`: I2C target with clock stretching, SPI host, JTAG TAP,
+SW-DP, PS/2 keyboard, CAN node), on a board model (`sdk/tessera/bench.py`) that resolves
+wired-AND nets and pull-ups and flags push-pull contention. The same objects run beside the
+Python chip model (SDK tests) and beside the Verilog (`start_bench` in `test/tessera_host.py`,
+which reads outputs after each rising edge and applies inputs before the next, the same timing
+as the model). Each device reacts one clock after it sees an edge, like a real input register.
+Recorded wires are also decoded by independent decoders (`sdk/tessera/decode.py`), and the
+CRC checks use the specifications' residuals or zlib, never Tessera's CRC unit.
 
 ## Bugs found by verification (15-16 Dec 2026)
 
@@ -64,12 +85,14 @@ leaves the cell models' delayed clock/data undriven, so everything reads X).
 | LibreLane synthesis check | one loop variable shared by a clocked and two combinational blocks made a stray flip-flop | one variable per block |
 | I2C test | firmware enabled open-drain outputs before releasing them: false START | release first, then enable |
 | lockstep coverage | random programs never ran some sub-operations (bug in the test, not the chip) | directed coverage program + sub-op coverage check |
+| lockstep after new tests (17 Dec) | the SRAM keeps programs across reset, so a long program from an earlier test sat past the end of the lockstep's program and the prefetch read it; the model starts from an empty memory (a test bug, not a chip bug) | the lockstep test clears engine 0's memory and resets again before starting |
+| CAN receiver design (17 Dec) | pushing data words during a frame could stall the engine on a full FIFO and make it miss the ACK slot | at most two words are pushed before the ACK; the rest after it |
 | formal proof (linedec) | `align` = 1 with a 1-chip code started the chip index out of range: 3 chips skipped | align only applies when K >= 2 |
 
 Simulators: Icarus Verilog 12.0, cocotb 2.1.0, Verilator 5.020.
 
 ## Not yet verified
 
-- I2C read and clock stretching, SPI target, full CAN frame with stuffing during arbitration, USB packets (SYNC, PID, EOP), 10BASE-T frames
+- USB and 10BASE-T receive, CAN arbitration inside a full frame, SPI target modes 1 and 3, PS/2 host-to-device commands
 - SDK hardware path (`SerialTransport` and the Pico 2 bridge): not written / not run
 - FPGA (Vaaman) and blind test

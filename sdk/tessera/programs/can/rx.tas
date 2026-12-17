@@ -1,0 +1,56 @@
+; CAN 2.0A receiver with ACK: base-format data frames from the line decoder (NRZ, CAN bit
+; destuffing, clock recovery on every edge), CRC-15 checked by the CRC unit tapping the
+; decoded bits, and the ACK slot driven dominant when the CRC is right.
+; Pushes per frame: the 19 header bits MSB first (SOF, ID, RTR, IDE, r0, DLC; DLC in bits 3:0);
+; if DLC >= 4 a word with data bytes 0-3 (byte j in bits 8j+7:8j); then, after the ACK, a word
+; with the remaining 0-4 bytes (last byte lowest) and the CRC residue (0 = good, ACK sent).
+; At most two words are pushed before the ACK slot, so the FIFO (2 deep) never makes the
+; engine late for the ACK even if the host is slow. The decoder delivers bits in wire order,
+; first bit lowest, so each data byte arrives bit-reversed (CAN sends MSB first); the SDK
+; flips them. DLC must be 0-8.
+; Needs: BIT (clocks per bit), L (clocks from the middle of a bit to `in line` returning).
+; Config: LC_CFG = NRZ, idle 1, stuff 5, stuff mode 1 (pin field 31: the coder drives nothing),
+; LC_DIV = BIT | RX pin = bus, CRC tap from RX; CRC-15/CAN (poly 0x4599, init 0, width 15);
+; IN shift left, no autopush; SET base = ACK pin (open drain, count 1).
+
+.define ACKD BIT / 2 - L
+        set pins, 1
+        set pindirs, 1
+frame:  crcinit
+        lc rxon
+        in line, 19                 ; SOF .. DLC (first wire bit in bit 0)
+        mov x, ::isr                ; bit-reverse: SOF in bit 31 ... DLC in bits 16:13
+        shr x, 13
+        mov isr, x
+        push block                  ; header (FIFO word 1)
+        and x, 15                   ; DLC
+        mov y, x
+        and y, 12
+        jmp !y, rest                ; fewer than 4 bytes
+        in line, 32                 ; data bytes 0-3
+        push block                  ; (FIFO word 2)
+        sub x, 4
+rest:   jmp !x, crcf
+        sub x, 1
+data:   in line, 8
+        jmp x--, data
+crcf:   mov y, isr                  ; the remaining bytes (x is 0 here)
+        mov isr, x
+        in line, 15                 ; CRC sequence
+        mov x, crc                  ; residue over SOF..CRC: 0 when the frame is good
+        in line, 1                  ; CRC delimiter (a stuff bit before it is removed)
+        jmp !x, ack
+        jmp fin
+ack:    set t, ACKD
+        waitt BIT                   ; the ACK slot starts half a bit after the delimiter's middle
+        set pins, 0                 ; dominant ACK
+        waitt 0
+        set pins, 1
+fin:    lc rxoff
+        mov isr, y
+        push block
+        mov isr, x
+        push block
+        set t, 9 * BIT              ; ACK delimiter + end of frame before re-arming
+        waitt 0
+        jmp frame

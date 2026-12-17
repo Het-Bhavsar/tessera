@@ -1,0 +1,31 @@
+; SWD host (Arm Serial Wire Debug): SWCLK out, SWDIO bidirectional (open for turnaround).
+; The host sends commands; each moves up to 32 bits in one direction:
+;   command word (OUT shift right): [4:0] = bits - 1, [5] = 1 read / 0 write
+;   a write command is followed by one data word (LSB first on the wire)
+;   a read pushes one word with the bits in 31:(32 - n) (first bit lowest)
+; Requests, turnarounds, ACKs, data and parity are built by the SDK (tessera.protocols.SwdHost).
+; Wire timing (ADIv5): the host changes SWDIO after the falling edge of SWCLK and samples it
+; just before the rising edge; the target changes it after the rising edge. SWDIO is released
+; for every read bit, so turnaround cycles are simply read bits that the SDK ignores.
+; Needs: HALF (clocks per SWCLK half period, >= 5).
+; Config: OUT/SET/IN base = SWDIO (count 1), side-set base = SWCLK (1 bit),
+; OUT shift right, IN shift right, no autopull/autopush. SWDIO needs a pull-up on the board.
+
+.side_set 1
+        set pins, 1         side 0
+        set pindirs, 1      side 0
+cmd:    pull block          side 0
+        out y, 5            side 0          ; bits - 1
+        out x, 1            side 0          ; 1 = read
+        jmp !x, write       side 0
+        set pindirs, 0      side 0          ; release SWDIO
+rbit:   nop                 side 0 [HALF - 2]
+        in pins, 1          side 0          ; sample just before the rising edge
+        jmp y--, rbit       side 1 [HALF - 2]
+        push block          side 0
+        jmp cmd             side 0
+write:  pull block          side 0
+        set pindirs, 1      side 0
+wbit:   out pins, 1         side 0 [HALF - 1]
+        jmp y--, wbit       side 1 [HALF - 2]
+        jmp cmd             side 0

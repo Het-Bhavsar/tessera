@@ -181,3 +181,118 @@ async def figure_can_arbitration(dut):
     assert res == {0: 0, 1: 1}
     t = {k: v[start:] for k, v in tr.items()}
     save("can_arbitration", **trim(dict(t, half=HALF, ids=f"{ids[0]:#x},{ids[1]:#x}"), pad=40))
+
+
+# ---- protocols added as firmware (17 Dec 2026) ----
+from tessera.bench import Bench, Device  # noqa: E402
+from tessera.decode import can_decode, i2c_decode as i2c_dec, usb_decode  # noqa: E402
+from tessera.devices import CanNode, I2cDevice, SwdTarget  # noqa: E402
+from tessera.protocols import CanRx, CanTx, I2cBus, SwdHost, UsbTx  # noqa: E402
+from tessera_host import start_bench  # noqa: E402
+from test_new_protocols import run_cmds  # noqa: E402
+
+
+@cocotb.test()
+async def figure_can_frame(dut):
+    bit, tx_pin, ack_pin = 120, 16, 17
+    host = await reset(dut)
+    await host.load(1, prog(CanRx.program, BIT=bit, L=CanRx.L))
+    await host.config(1, **CanRx.regs(tx_pin, ack_pin, bit))
+    bench = Bench()
+    bench.net("can", [tx_pin, ack_pin])
+    bench.add(CanNode("can", bit, ack=False))
+    task = start_bench(dut, host, bench)
+    await host.start(0b0010)
+    await ClockCycles(dut.clk, 15 * bit)
+    n0 = len(bench.trace["can"])
+    await host.load(0, CanTx.program_text(0x123, b"\x11\x22", bit))
+    await host.config(0, **CanTx.regs(tx_pin, tx_pin, bit))
+    await host.start(0b0011, restart_mask=0b0001)
+    await host.drain(0, 1)
+    await ClockCycles(dut.clk, 12 * bit)
+    bus = bench.trace["can"][n0:]
+    fr = can_decode([1] * (12 * bit) + bus, bit)
+    assert len(fr) == 1 and fr[0]["ack"] and fr[0]["crc_ok"], fr
+    save("can_frame", **trim({"bus": bus, "bit": bit, "id": "0x123", "data": "11 22",
+                              "crc": fr[0]["crc"]}))
+    task.cancel()
+
+
+@cocotb.test()
+async def figure_usb_packet(dut):
+    bit, pin = 5, 10
+    host = await reset(dut)
+    ra, rb = PinRecorder(dut, pin), PinRecorder(dut, pin + 1)
+    cocotb.start_soon(ra.run())
+    cocotb.start_soon(rb.run())
+    text, width = UsbTx.program_text(bit, 0xD, addr=0x15, endp=0xE)
+    await host.load(0, text)
+    await host.config(0, **UsbTx.regs(pin, bit, width))
+    await host.start(0b0001)
+    await host.drain(0, 1)
+    ra.running = rb.running = False
+    pk = usb_decode(ra.samples, rb.samples, bit)
+    assert pk[0]["name"] == "SETUP" and pk[0]["crc_ok"] and pk[0]["eop_bits"] == 2.0, pk
+    dp, dm = ra.samples, rb.samples
+    first = next(i for i in range(1, len(dp)) if dp[i - 1] and not dp[i])     # SYNC starts
+    save("usb_packet", dp=dp[first - 20:first + 46 * bit], dm=dm[first - 20:first + 46 * bit],
+         bit=bit, lead=20)
+
+
+class _Who(Device):
+    """Records, every clock, whether a device model is driving a net."""
+
+    def __init__(self, tgt, net):
+        super().__init__()
+        self.tgt, self.net, self.target = tgt, net, []
+
+    def clock(self, lv, now):
+        self.target.append(int(self.tgt.drive.get(self.net) is not None))
+
+
+@cocotb.test()
+async def figure_swd_read(dut):
+    swclk, swdio = 9, 18
+    host = await reset(dut)
+    await host.load(0, prog(SwdHost.program, HALF=10))
+    await host.config(0, **SwdHost.regs(swclk, swdio))
+    bench = Bench()
+    bench.net("swclk", swclk, push_pull=True)
+    bench.net("swdio", swdio, push_pull=True)
+    tgt = bench.add(SwdTarget("swclk", "swdio"))
+    who = bench.add(_Who(tgt, "swdio"))
+    task = start_bench(dut, host, bench)
+    await host.start(0b0001)
+    await run_cmds(host, 0, SwdHost.connect_cmds())
+    n0 = len(bench.trace["swclk"])
+    res = await run_cmds(host, 0, SwdHost.wr(SwdHost.request(0, 1, 0), 8) + SwdHost.rd(4)
+                         + SwdHost.rd(32) + SwdHost.rd(2) + SwdHost.wr(0, 2))
+    assert res[1] == 0x2BA01477 and bench.conflicts == 0
+    save("swd_read", **trim({"swclk": bench.trace["swclk"][n0:], "swdio": bench.trace["swdio"][n0:],
+                             "target": who.target[n0:]}, pad=20))
+    task.cancel()
+
+
+@cocotb.test()
+async def figure_i2c_stretch(dut):
+    sda, scl = 16, 17
+    host = await reset(dut)
+    await host.load(0, prog(I2cBus.program, H=75))
+    await host.config(0, **I2cBus.regs(sda, scl))
+    bench = Bench()
+    bench.net("sda", sda)
+    bench.net("scl", scl)
+    mem = bytes(range(256))
+    tgt = bench.add(I2cDevice("sda", "scl", 0x50, mem=mem, stretch=300))
+    who = bench.add(_Who(tgt, "scl"))
+    task = start_bench(dut, host, bench)
+    await host.start(0b0001)
+    n0 = len(bench.trace["scl"])
+    cmds = I2cBus.commands(0x50, read=1)
+    acks, data = I2cBus.results(cmds, await run_cmds(host, 0, cmds))
+    await ClockCycles(dut.clk, 300)
+    assert acks == [True] and data == bytes([0]) and tgt.stretched > 0
+    s_, c_ = bench.trace["sda"][n0:], bench.trace["scl"][n0:]
+    assert i2c_dec(s_, c_) == [[(0xA1, True), (0x00, False)]]
+    save("i2c_stretch", **trim({"sda": s_, "scl": c_, "target_scl": who.target[n0:]}))
+    task.cancel()

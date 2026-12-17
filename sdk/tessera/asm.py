@@ -169,7 +169,9 @@ def _encode(line, lineno, defines, labels, sideset):
         return word(OPS["jmp"], (lookup(JMP_COND, cond) << 19) | (ev(args[-1]) & 0xFF))
     if mnem == "wait":
         toks = " ".join(parts[1:]).split()
-        pol = int(toks[0], 0)
+        pol = ev(toks[0])
+        if pol not in (0, 1):
+            raise AsmError(f"line {lineno}: wait polarity must be 0 or 1")
         src = lookup(WAIT_SRC, toks[1].lower())
         idx = ev(toks[2]) if len(toks) > 2 else 0
         return word(OPS["wait"], (pol << 21) | (src << 18) | (idx & 0x1F))

@@ -233,6 +233,132 @@ def fig_architecture():
     plt.close(fig)
 
 
+
+def _stuff_map(bits, n, mode):
+    """Wire index of every data bit after stuffing (mode 0: 0 after n ones; 1: CAN)."""
+    out, idx, run, last = [], 0, 0, None
+    for b in bits:
+        out.append(idx)
+        idx += 1
+        if mode == 0:
+            run = run + 1 if b else 0
+            if run == n:
+                idx, run = idx + 1, 0
+        else:
+            run = run + 1 if b == last else 1
+            last = b
+            if run == n:
+                idx, run, last = idx + 1, 1, 1 - b
+    return out, idx
+
+
+def _span(ax, x0, x1, y, text, color=MUTED):
+    ax.annotate("", xy=(x0, y), xytext=(x1, y),
+                arrowprops=dict(arrowstyle="<->", color=GRID, lw=0.8, shrinkA=0, shrinkB=0))
+    ax.text((x0 + x1) / 2, y + 0.08, text, ha="center", va="bottom", color=color, fontsize=7.5)
+
+
+def fig_more():
+    import sys
+    sys.path.insert(0, os.path.join(HERE, "..", "..", "sdk"))
+    from tessera.decode import can_frame_bits, usb_packet_bits
+
+    fig, axes = plt.subplots(4, 1, figsize=(10, 9.6), gridspec_kw={"height_ratios": [1.2, 1.5, 1.5, 1.5]})
+    # ---- CAN frame ----
+    ax = axes[0]
+    d = load("can_frame")
+    bus, bit = d["bus"], d["bit"]
+    lane(ax, 0, bus, "CAN bus", color=ACCENT)
+    sof = next(i for i in range(1, len(bus)) if bus[i - 1] and not bus[i])
+    fb = can_frame_bits(0x123, bytes([0x11, 0x22]))
+    m, nw = _stuff_map(fb, 5, 1)
+    x = lambda k: sof + k * bit
+    for a, b, t in ((0, 1, "SOF"), (1, 12, "ID 0x123"), (12, 19, "ctrl, DLC 2"), (19, 35, "data 11 22"),
+                    (35, 50, "CRC-15")):
+        _span(ax, x(m[a]), x(m[b - 1] + 1), 0.85, t)
+    _span(ax, x(nw + 1), x(nw + 2), 0.85, "ACK", INK)
+    ax.set_ylim(-0.3, 1.25)
+    finish(ax, len(bus), "CAN 2.0A frame, 500 kbit/s, engine to engine",
+           "engine 0 sends (CRC-15 from the CRC unit, stuff bits from the line coder); engine 1 "
+           "receives and pulls the ACK slot low")
+    # ---- USB ----
+    ax = axes[1]
+    d = load("usb_packet")
+    dp, dm, bit, lead = d["dp"], d["dm"], d["bit"], d["lead"]
+    lane(ax, 1.05, dp, "D+")
+    lane(ax, 0, dm, "D-", color=ACCENT)
+    pk = [0, 0, 0, 0, 0, 0, 0, 1] + usb_packet_bits(0xD, 0x15, 0xE)
+    m, nw = _stuff_map(pk, 6, 0)
+    x = lambda k: lead + k * bit
+    for a, b, t in ((0, 8, "SYNC"), (8, 16, "PID SETUP"), (16, 23, "addr 0x15"), (23, 27, "endp 14"),
+                    (27, 32, "CRC5")):
+        _span(ax, x(m[a]), x(m[b - 1] + 1), 1.95, t)
+    _span(ax, x(nw), x(nw + 2), 1.95, "EOP", INK)
+    ax.set_ylim(-0.3, 2.35)
+    finish(ax, len(dp), "USB full-speed SETUP token, 12 Mbit/s",
+           "NRZI and bit stuffing from the line coder as a differential pair; CRC5 from the CRC unit; "
+           "SE0 timed on the timebase")
+    # ---- SWD, one column per SWCLK cycle (the host pauses between commands) ----
+    ax = axes[2]
+    d = load("swd_read")
+    clk, dio, tg = d["swclk"], d["swdio"], d["target"]
+    rises = [i for i in range(1, len(clk)) if clk[i] and not clk[i - 1]]
+    bits = [dio[r - 1] for r in rises]                       # sampled just before each rising edge
+    drv = [tg[r - 1] for r in rises]
+    n = len(bits)
+    ax.step(range(2 * n + 1), [1.05 + 0.7 * ((k % 2) == 1) for k in range(2 * n + 1)], where="post",
+            color=TRACE, lw=1.4)
+    ax.text(-0.8, 1.4, "SWCLK", ha="right", va="center", color=INK, fontsize=10)
+    for k in range(n):
+        c = ACCENT if drv[k] else TRACE
+        y = 0.7 * bits[k]
+        ax.plot([2 * k, 2 * k + 2], [y, y], color=c, lw=1.8, solid_capstyle="butt")
+        if k + 1 < n and bits[k + 1] != bits[k]:
+            ax.plot([2 * k + 2, 2 * k + 2], [y, 0.7 * bits[k + 1]], color=c, lw=1.8)
+    ax.text(-0.8, 0.35, "SWDIO", ha="right", va="center", color=INK, fontsize=10)
+    r0 = 2 * bits.index(1)                                  # start bit of the request
+    _span(ax, r0, r0 + 16, 1.95, "request 0xA5")
+    _span(ax, r0 + 18, r0 + 24, 1.95, "ACK OK", ACCENT)
+    _span(ax, r0 + 24, r0 + 88, 1.95, "DPIDR = 0x2BA01477, LSB first", ACCENT)
+    _span(ax, r0 + 88, r0 + 90, 1.95, "P", ACCENT)
+    ax.set_ylim(-0.3, 2.35)
+    ax.set_xlim(0, 2 * n)
+    ax.set_yticks([])
+    for sp in ("left", "right", "top"):
+        ax.spines[sp].set_visible(False)
+    ax.set_xticks(range(0, 2 * n + 1, 20))
+    ax.set_xticklabels([str(t // 2) for t in range(0, 2 * n + 1, 20)])
+    ax.set_xlabel("SWCLK cycle (3 MHz; idle time between host commands removed)")
+    ax.set_title("SWD read of DPIDR (Arm debug port)", loc="left", color=INK, fontsize=12,
+                 fontweight="bold", pad=18)
+    ax.text(0, 1.02, "blue: the chip drives SWDIO, orange: the target model drives it; the wire is "
+            "released at each turnaround (0 clocks of contention)", transform=ax.transAxes,
+            color=MUTED, fontsize=9)
+    # ---- I2C stretching ----
+    ax = axes[3]
+    d = load("i2c_stretch")
+    scl, sda, held = d["scl"], d["sda"], d["target_scl"]
+    lane(ax, 0, sda, "SDA", color=TRACE)
+    lane(ax, 1.05, scl, "SCL")
+    k = 0
+    while k < len(held):
+        if held[k]:
+            j = k
+            while j < len(held) and held[j]:
+                j += 1
+            ax.plot([k, j], [1.05, 1.05], color=ACCENT, lw=3.2, solid_capstyle="butt")
+            _span(ax, k, j, 1.95, "target stretches SCL", ACCENT)
+            k = j
+        k += 1
+    ax.set_ylim(-0.3, 2.35)
+    finish(ax, len(scl), "I2C read at 400 kHz with clock stretching",
+           "orange: the target holds SCL low; the engine waits, then re-times from the rising edge. "
+           "Other long lows: the host is slow")
+    fig.tight_layout(h_pad=1.6)
+    fig.savefig(os.path.join(OUT, "more_protocols.png"))
+    plt.close(fig)
+
+
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
     fig_protocols()
@@ -240,4 +366,5 @@ if __name__ == "__main__":
     fig_can()
     fig_timing()
     fig_architecture()
+    fig_more()
     print("figures written to", os.path.normpath(OUT))

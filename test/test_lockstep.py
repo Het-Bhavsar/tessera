@@ -243,6 +243,17 @@ class Lockstep:
 async def test_lockstep_random_programs(dut):
     rng = random.Random(SEED)
     host = await reset(dut)
+    # SRAM keeps its contents across reset; earlier tests in the same simulation leave longer
+    # programs behind, and the engine prefetches past the end of a program. The model starts
+    # from an empty memory, so clear engine 0's memory first.
+    aw = (await host.read(0x0B) >> 8) & 0xF                # CAPS: program address bits
+    await host.write(0x08, 0)
+    for _ in range(1 << aw):
+        await host.write(0x09, 0)
+    dut.rst_n.value = 0                                    # reset again: the model starts here
+    await ClockCycles(dut.clk, 10)
+    dut.rst_n.value = 1
+    await ClockCycles(dut.clk, 4)
     ls = Lockstep(dut)
     cocotb.start_soon(ls.run())
 

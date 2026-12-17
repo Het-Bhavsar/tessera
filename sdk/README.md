@@ -9,9 +9,11 @@ Everything a user of the chip needs, in pure Python (3.9+, no dependencies):
 | `tessera.chip_model` | Golden model of the whole chip: 3 engines, pin crossbar, open drain, sync stages, events, host registers. Matches the RTL clock for clock on 12 scenarios (`test/test_model_vs_rtl.py`) |
 | `tessera.device` | `Tessera`: the host API. Same calls on the model and on hardware |
 | `tessera.transport` | `ModelTransport` (simulated chip, default) and `SerialTransport` (a Pico 2 bridge, see below) |
-| `tessera.protocols` | Drivers: `UartTx`, `UartRx`, `SpiHost` (modes 0-3), `I2cHost` (100/400 kHz), `Crc` (presets), `LineTx` / `LineRx` (any line coding, stuffing, CRC tap) |
+| `tessera.protocols` | Drivers: `UartTx`, `UartRx`, `SpiHost` (modes 0-3), `SpiTarget`, `I2cHost`, `I2cBus` (any transaction, reads, clock stretching), `JtagHost`, `SwdHost`, `Ps2Device`, `Ps2Host`, `CanTx`, `CanRx`, `UsbTx`, `EthTx`, `Crc` (presets), `LineTx` / `LineRx` (any line coding, stuffing, CRC tap) |
+| `tessera.frames` | Compiles a packet into a program (for links too fast to stream over the host SPI) |
+| `tessera.bench`, `tessera.devices` | A board model (wires, pull-ups, wired-AND nets) and models of the far end: I2C target, SPI host, JTAG TAP, SW-DP, PS/2 keyboard, CAN node. The same objects run beside the Python model and beside the Verilog in cocotb |
 | `tessera.regs` | Register map, line-code tables, CRC presets, config-word builders |
-| `tessera.decode` | Independent reference decoders (UART, SPI, I2C, CRC, stuffing) used to check the chip, never the chip's own encoder |
+| `tessera.decode` | Independent reference decoders written from the specifications (UART, SPI, I2C, PS/2, CAN, USB, 10BASE-T, CRC, stuffing) used to check the chip, never the chip's own encoder |
 | `tessera.sim` | Simulation helpers: pin recorder with VCD export, wires, UART source, I2C target |
 | `tessera/programs/` | Protocol firmware in Tessera assembly |
 
@@ -63,10 +65,14 @@ Vaaman FPGA build once the bridge exists.
   models this). The FIFOs are 2 deep, so a host cannot keep a fast line coder fed for long frames:
   `LineTx` sends 3 words per frame at most at high chip rates. Streaming needs firmware that
   generates the data on the engine.
-- `SpiHost` half period is 3-16 clocks (up to 10 MHz SCK at 60 MHz).
+- `SpiHost` half period is 3-16 clocks (up to 10 MHz SCK at 60 MHz). `SpiTarget` follows an
+  outside SCK up to 2.5 MHz (3 clocks of input synchronizer per edge) and holds 2 reply bytes.
+- At 400 kHz the host cannot feed `I2cBus` one command per byte, so SCL pauses (held low)
+  between bytes; inside a byte the timing is exact. At 100 kHz there are no pauses.
+- CAN arbitration inside a full frame, USB and 10BASE-T receive are not implemented.
 
 ## Tests
 
 ```sh
-cd sdk && python -m pytest tests -q     # 36 tests, about 30 s
+cd sdk && python -m pytest tests -q     # 51 tests, about a minute
 ```

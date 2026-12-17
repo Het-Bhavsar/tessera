@@ -142,6 +142,35 @@ async def reset(dut):
     return Host(dut)
 
 
+def start_bench(dut, host, bench):
+    """Run a tessera.bench.Bench (wires, pull-ups, device models) beside the Verilog, one step
+    per clock: the same device models the SDK runs beside the Python chip model."""
+    import cocotb
+    state = {"uio": 0}
+
+    def set_uio(b, v):
+        state["uio"] = (state["uio"] & ~(1 << b)) | (v << b)
+        dut.uio_in.value = state["uio"]
+
+    from cocotb.triggers import FallingEdge, ReadOnly
+
+    async def run():
+        # Same timing as tessera.bench.attach_model: read the outputs settled after a rising
+        # edge, apply the new input levels before the next one.
+        while True:
+            await RisingEdge(dut.clk)
+            await ReadOnly()
+            out24 = (int(dut.uo_out.value) << 8) | (int(dut.uio_out.value) << 16)
+            oe24 = (0xFE << 8) | (int(dut.uio_oe.value) << 16)
+            sets = []
+            bench.step(out24, oe24, lambda b, v: sets.append((0, b, v)),
+                       lambda b, v: sets.append((1, b, v)))
+            await FallingEdge(dut.clk)
+            for kind, b, v in sets:
+                (set_uio if kind else host.set_ui)(b, v)
+    return cocotb.start_soon(run())
+
+
 class PinRecorder:
     """Records one pin of the 24-bit pin vector every clock."""
 

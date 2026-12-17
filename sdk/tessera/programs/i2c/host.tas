@@ -1,0 +1,102 @@
+; I2C host (controller): any mix of START, repeated START, write, read and STOP, driven by
+; 32-bit commands from the host, with clock stretching. Open-drain SDA/SCL.
+; Command word (OUT shift left, top bits first):
+;   [31:30] op: 0 START (or repeated START), 1 STOP, 2 WRITE byte, 3 READ byte
+;   [29]    READ only: 1 = answer NACK (last byte), 0 = ACK
+;   [28:21] WRITE only: the byte
+; Results (one word each): WRITE pushes the ACK bit (0 = acknowledged), READ pushes the byte.
+; Timing: absolute time. Every SCL low and high phase lasts H clocks. After releasing SCL the
+; engine waits until SCL is really high (a target may hold it low: clock stretching), then
+; re-bases the time grid on that edge; L is the fixed delay from release to seeing SCL high,
+; so without stretching SCL runs at exactly clk / (2 * H). H = 300: 100 kHz, H = 75: 400 kHz.
+; Needs: H (clocks per half bit, > L + 4).
+; Config: OUT base = SDA (count 1), SET base = SDA (count 2), IN base = SDA (pin 1 = SCL),
+; side-set base = SCL (1 bit), OUT shift left, IN shift left, no autopull/autopush,
+; ODMASK = PINMASK = SDA | SCL.
+
+.side_set 1
+.define L 6
+.define HL H - L
+.define D 5
+        set pins, 3         side 1          ; release both lines BEFORE enabling the outputs
+        set pindirs, 3      side 1
+
+; ---- bus idle (SCL high) ----
+cmd_hi: pull block          side 1
+        set t, H            side 1          ; T = now + H: start a fresh time grid
+        out y, 2            side 1
+        out x, 1            side 1
+        jmp !y, st_hi       side 1          ; only START is meaningful on an idle bus
+        jmp cmd_hi          side 1
+st_hi:  set pins, 0         side 1          ; START: SDA falls while SCL is high
+        waitt H             side 1          ; hold time
+        jmp cmd_lo          side 0          ; SCL low
+
+; ---- inside a transaction (SCL held low between commands) ----
+; Every path arrives here the same number of clocks (D) after SCL fell, so when the next
+; command is already queued the low phase is exactly H; if the host is late, SCL stays low.
+cmd_lo: pull block          side 0
+        set t, H - D        side 0
+        set pins, 1         side 0          ; release SDA (after a START, our ACK, ...)
+        out y, 2            side 0
+        out x, 1            side 0
+        jmp !y, rstart      side 0
+        sub y, 1            side 0
+        jmp !y, stop        side 0
+        sub y, 1            side 0
+        jmp !y, write       side 0
+
+; READ: 8 bits from the target, then ACK (x = 0) or NACK (x = 1)
+read:   set pins, 1         side 0          ; release SDA: the target drives it
+        set y, 7            side 0
+rbit:   waitt H             side 0          ; SCL low phase
+        wait 1 pin 1        side 1          ; release SCL, wait while it is stretched
+        set t, HL           side 1          ; grid follows the real rising edge
+        in pins, 1          side 1          ; sample SDA while SCL is high
+        waitt H             side 1
+        jmp y--, rbit       side 0
+        mov pins, x         side 0          ; ACK = drive SDA low, NACK = release
+        waitt H             side 0
+        wait 1 pin 1        side 1
+        set t, HL           side 1
+        waitt H             side 1
+        push block          side 0          ; SDA is released at cmd_lo
+        jmp cmd_lo          side 0
+
+; WRITE: 8 bits MSB first, then the target's ACK bit
+write:  set y, 7            side 0
+wbit:   out pins, 1         side 0          ; SDA changes while SCL is low
+        waitt H             side 0
+        wait 1 pin 1        side 1
+        set t, HL           side 1
+        waitt H             side 1
+        jmp y--, wbit       side 0
+        set pins, 1         side 0          ; release SDA for the ACK
+        waitt H             side 0
+        wait 1 pin 1        side 1
+        set t, HL           side 1
+        in pins, 1          side 1          ; ACK bit (0 = acknowledged)
+        waitt H             side 1
+        push block          side 0
+        jmp cmd_lo          side 0
+
+; repeated START: release SDA while SCL is low, raise SCL, then pull SDA low
+rstart: set pins, 1         side 0
+        waitt H             side 0
+        wait 1 pin 1        side 1
+        set t, HL           side 1
+        waitt H             side 1
+        set pins, 0         side 1          ; START
+        waitt H             side 1
+        mov x, x            side 0
+        jmp cmd_lo          side 0
+
+; STOP: SDA low while SCL is low, raise SCL, then release SDA
+stop:   set pins, 0         side 0
+        waitt H             side 0
+        wait 1 pin 1        side 1
+        set t, HL           side 1
+        waitt H             side 1
+        set pins, 1         side 1          ; STOP: SDA rises while SCL is high
+        waitt H             side 1          ; bus free time
+        jmp cmd_hi          side 1

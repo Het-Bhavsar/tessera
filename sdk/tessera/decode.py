@@ -42,10 +42,13 @@ def spi_decode(mosi, sck, cpol=0, cpha=0, bits=8):
 
 
 def i2c_decode(sda, scl):
-    """Returns a list of transactions; each is a list of (byte, ack) with START/STOP framing."""
+    """Returns a list of segments; each is a list of (byte, ack). A segment runs from a START
+    to the next STOP or repeated START."""
     txns, cur, bitbuf = [], None, []
     for i in range(1, len(sda)):
-        if scl[i] and scl[i - 1] and sda[i - 1] and not sda[i]:          # START
+        if scl[i] and scl[i - 1] and sda[i - 1] and not sda[i]:          # START / repeated START
+            if cur:
+                txns.append(cur)
             cur, bitbuf = [], []
         elif scl[i] and scl[i - 1] and not sda[i - 1] and sda[i]:        # STOP
             if cur is not None:
@@ -153,3 +156,324 @@ def to_bits(data):
 
 def to_words(data):
     return [int.from_bytes(bytes(data[i:i + 4]), "little") for i in range(0, len(data), 4)]
+
+
+def ps2_decode(clk, data):
+    """PS/2 frames sampled on falling CLK: list of (byte, start_ok, parity_ok, stop_ok).
+    A frame starts at a falling edge with DATA low; other edges between frames are skipped."""
+    bits = [data[i] for i in range(1, len(clk)) if clk[i - 1] and not clk[i]]
+    out, k = [], 0
+    while k + 11 <= len(bits):
+        if bits[k]:
+            k += 1
+            continue
+        f = bits[k:k + 11]
+        byte = sum(b << i for i, b in enumerate(f[1:9]))
+        out.append((byte, f[0] == 0, (sum(f[1:10]) & 1) == 1, f[10] == 1))
+        k += 11
+    return out
+
+
+def ps2_word(word):
+    """Unpack a word from ps2/host.tas (frame in bits 31:21) to (byte, start, parity, stop) ok."""
+    f = [(word >> (21 + i)) & 1 for i in range(11)]
+    return (sum(b << i for i, b in enumerate(f[1:9])), f[0] == 0, (sum(f[1:10]) & 1) == 1, f[10] == 1)
+
+
+# ---------------- CAN (ISO 11898-1), written from the standard ----------------
+def can_crc15(bits):
+    """CRC-15/CAN: polynomial x^15+x^14+x^10+x^8+x^7+x^4+x^3+1, init 0, over SOF..data."""
+    crc = 0
+    for b in bits:
+        nxt = b ^ (crc >> 14)
+        crc = (crc << 1) & 0x7FFF
+        if nxt:
+            crc ^= 0x4599
+    return crc
+
+
+def can_frame_bits(ident, data, rtr=0):
+    """Unstuffed base-format data frame from SOF to the end of the CRC sequence."""
+    data = bytes(data)
+    bits = [0] + [(ident >> (10 - i)) & 1 for i in range(11)] + [rtr, 0, 0]
+    bits += [(len(data) >> (3 - i)) & 1 for i in range(4)]
+    for byte in data:
+        bits += [(byte >> (7 - i)) & 1 for i in range(8)]
+    crc = can_crc15(bits)
+    return bits + [(crc >> (14 - i)) & 1 for i in range(15)]
+
+
+def can_decode(bus, bit):
+    """Decode base-format CAN frames from a bus trace (one sample per clock), `bit` clocks per
+    bit: hard sync on a SOF after bus idle (11 recessive bits), resync on recessive-to-dominant
+    edges, sample at 75 % of each bit. Returns one dict per frame: id, rtr, dlc, data, crc,
+    crc_ok, stuff_ok, crc_delim, ack (ACK slot dominant), form_ok (delimiters and EOF)."""
+    frames, i, n, idle = [], 1, len(bus), 0
+    while i < n:
+        if bus[i]:
+            idle, i = idle + 1, i + 1
+            continue
+        if idle < 11 * bit:
+            idle, i = 0, i + 1
+            continue
+        raw, nominal, fr = [], i, None
+        while nominal + bit < n and len(raw) < 160:
+            raw.append(bus[nominal + (3 * bit) // 4])
+            nxt = nominal + bit
+            for j in range(nxt - bit // 4, min(nxt + bit // 4, n)):
+                if bus[j - 1] == 1 and bus[j] == 0:
+                    nxt = j
+                    break
+            nominal = nxt
+            fr = _can_parse(raw)
+            if fr:
+                break
+        if fr:
+            frames.append(fr)
+        i, idle = nominal, 0
+    return frames
+
+
+def can_crc_end(raw, check=False):
+    """Index in raw (sampled bits from SOF) just after the CRC sequence and its trailing stuff
+    bit, or None if not reached yet. check=True: return whether the CRC is right instead."""
+    bits, i, run, last, total = [], 0, 0, None, None
+    while i < len(raw):
+        b = raw[i]
+        i += 1
+        bits.append(b)
+        run = run + 1 if b == last else 1
+        last = b
+        if len(bits) == 19:
+            dlc = sum(bits[15 + k] << (3 - k) for k in range(4))
+            total = 19 + 8 * min(dlc, 8) + 15
+        if run == 5:
+            if i >= len(raw):
+                return None
+            last, run = raw[i], 1
+            i += 1
+        if total is not None and len(bits) == total:
+            if check:
+                crc = sum(bits[total - 15 + k] << (14 - k) for k in range(15))
+                return crc == can_crc15(bits[:total - 15])
+            return i
+    return None
+
+
+def _can_parse(raw):
+    """raw = bits sampled from SOF. Destuff through the CRC sequence, then read the
+    unstuffed tail (CRC delimiter, ACK slot, ACK delimiter, 7 EOF bits). None until complete."""
+    bits, i, run, last, stuff_ok, total = [], 0, 0, None, True, None
+    while i < len(raw):
+        b = raw[i]
+        i += 1
+        bits.append(b)
+        run = run + 1 if b == last else 1
+        last = b
+        if len(bits) == 19:
+            dlc = sum(bits[15 + k] << (3 - k) for k in range(4))
+            total = 19 + 8 * min(dlc, 8) + 15
+        if run == 5:                                  # the next bit is a stuff bit
+            if i >= len(raw):
+                return None
+            stuff_ok &= raw[i] != last
+            last, run = raw[i], 1
+            i += 1
+        if total is not None and len(bits) == total:
+            break
+    if total is None or len(bits) < total or len(raw) < i + 10:
+        return None
+    tail = raw[i:i + 10]
+    ident = sum(bits[1 + k] << (10 - k) for k in range(11))
+    dlc = sum(bits[15 + k] << (3 - k) for k in range(4))
+    data = bytes(sum(bits[19 + 8 * j + k] << (7 - k) for k in range(8)) for j in range(min(dlc, 8)))
+    crc = sum(bits[total - 15 + k] << (14 - k) for k in range(15))
+    return dict(id=ident, rtr=bits[12], dlc=dlc, data=data, crc=crc,
+                crc_ok=crc == can_crc15(bits[:total - 15]), stuff_ok=stuff_ok,
+                crc_delim=tail[0] == 1, ack=tail[1] == 0,
+                form_ok=tail[0] == 1 and tail[2:] == [1] * 8)
+
+
+# ---------------- USB 1.x/2.0 (low and full speed), written from the specification ----------------
+def usb_crc_bits(bits, width):
+    """CRC5 (x^5+x^2+1) or CRC16 (x^16+x^15+x^2+1) as the spec defines it: shift register preset
+    to all ones, data LSB first, the CRC is the ones' complement of the remainder, sent MSb
+    of the remainder first. Returns the CRC's bits in wire order."""
+    poly = 0b00101 if width == 5 else 0x8005
+    mask = (1 << width) - 1
+    reg = mask
+    for b in bits:
+        fb = ((reg >> (width - 1)) & 1) ^ b
+        reg = (reg << 1) & mask
+        if fb:
+            reg ^= poly
+    rem = reg ^ mask
+    return [(rem >> (width - 1 - i)) & 1 for i in range(width)]
+
+
+def usb_residual_ok(bits, width):
+    """Run data + received CRC through the checker: the remainder must be the spec's residual
+    (CRC5: 01100b, CRC16: 1000000000001101b)."""
+    poly = 0b00101 if width == 5 else 0x8005
+    mask = (1 << width) - 1
+    reg = mask
+    for b in bits:
+        fb = ((reg >> (width - 1)) & 1) ^ b
+        reg = (reg << 1) & mask
+        if fb:
+            reg ^= poly
+    return reg == (0b01100 if width == 5 else 0b1000000000001101)
+
+
+def lsb_bits(v, n):
+    return [(v >> i) & 1 for i in range(n)]
+
+
+USB_PIDS = {0x1: "OUT", 0x9: "IN", 0x5: "SOF", 0xD: "SETUP", 0x3: "DATA0", 0xB: "DATA1",
+            0x2: "ACK", 0xA: "NAK", 0xE: "STALL"}
+
+
+def usb_packet_bits(pid, addr=None, endp=None, data=None):
+    """Unstuffed packet bits after SYNC: PID (4 bits + complement), then token fields + CRC5 or
+    data bytes + CRC16, LSB first."""
+    bits = lsb_bits(pid | (~pid & 0xF) << 4, 8)
+    if addr is not None:
+        body = lsb_bits(addr, 7) + lsb_bits(endp, 4)
+        bits += body + usb_crc_bits(body, 5)
+    elif data is not None:
+        body = [b for byte in bytes(data) for b in lsb_bits(byte, 8)]
+        bits += body + usb_crc_bits(body, 16)
+    return bits
+
+
+def usb_decode(dp, dm, bit, low_speed=False):
+    """Decode USB packets from D+ / D- traces (one sample per clock), `bit` clocks per bit.
+    J/K by the speed's convention, SYNC (KJKJKJKK), NRZI (no transition = 1), destuffing (drop
+    the 0 after six 1s), EOP = SE0 then J. Returns dicts: pid, name, pid_ok, fields, crc_ok,
+    stuff_ok, eop_bits (SE0 length in bit times)."""
+    n = len(dp)
+    sym = []
+    for i in range(n):
+        if not dp[i] and not dm[i]:
+            sym.append("0")
+        elif dp[i] != dm[i]:
+            j = dm[i] if low_speed else dp[i]
+            sym.append("J" if j else "K")
+        else:
+            sym.append("1")
+    out, i = [], 1
+    while i < n:
+        if not (sym[i - 1] == "J" and sym[i] == "K"):
+            i += 1
+            continue
+        nominal, levels = i, []
+        while nominal + bit // 2 < n:
+            s = sym[nominal + bit // 2]
+            if s == "0":
+                break
+            levels.append(s)
+            nxt = nominal + bit
+            for j in range(nxt - bit // 3, min(nxt + bit // 3, n)):
+                if sym[j] != sym[j - 1] and sym[j] in "JK" and sym[j - 1] in "JK":
+                    nxt = j
+                    break
+            nominal = nxt
+        se0 = 0
+        while nominal + se0 < n and sym[nominal + se0] == "0":
+            se0 += 1
+        raw, prev = [], "J"
+        for s in levels:
+            raw.append(1 if s == prev else 0)
+            prev = s
+        if raw[:8] != [0, 0, 0, 0, 0, 0, 0, 1]:
+            i = nominal + 1
+            continue
+        bits, ones, stuff_ok, k = [], 0, True, 8
+        ones = 1                                     # SYNC ends with a 1
+        while k < len(raw):
+            b = raw[k]
+            k += 1
+            bits.append(b)
+            ones = ones + 1 if b else 0
+            if ones == 6:
+                if k < len(raw):
+                    stuff_ok &= raw[k] == 0
+                    k += 1
+                ones = 0
+        pid = sum(b << j for j, b in enumerate(bits[:4]))
+        pid_ok = len(bits) >= 8 and all(bits[j] != bits[j + 4] for j in range(4))
+        pkt = dict(pid=pid, name=USB_PIDS.get(pid, "?"), pid_ok=pid_ok, stuff_ok=stuff_ok,
+                   eop_bits=round(se0 / bit, 2), crc_ok=None)
+        body = bits[8:]
+        if pkt["name"] in ("OUT", "IN", "SETUP", "SOF") and len(body) == 16:
+            pkt["addr"] = sum(b << j for j, b in enumerate(body[:7]))
+            pkt["endp"] = sum(b << j for j, b in enumerate(body[7:11]))
+            pkt["crc_ok"] = usb_residual_ok(body, 5)
+        elif pkt["name"] in ("DATA0", "DATA1") and len(body) >= 16 and len(body) % 8 == 0:
+            pkt["data"] = bytes(sum(b << j for j, b in enumerate(body[k:k + 8]))
+                                for k in range(0, len(body) - 16, 8))
+            pkt["crc_ok"] = usb_residual_ok(body, 16)
+        out.append(pkt)
+        i = nominal + se0 + 1
+    return out
+
+
+# ---------------- 10BASE-T (IEEE 802.3 clause 14), logic level ----------------
+def eth_decode(tp, tn, bit=6):
+    """Decode 10BASE-T frames from TD+ / TD- traces (one sample per clock). Manchester per
+    802.3 (a 1 is low-to-high at mid-bit): locks on the first mid-bit edge, samples the second
+    half of every bit, resyncs on mid-bit edges, stops when the transitions stop. Returns dicts:
+    frame (bytes after the SFD, FCS included), fcs_ok (zlib CRC-32), preamble_ok, tp_idl_bits
+    (how long the line stays positive after the last bit cell, in bit times), plus `pulses`: (start, width) of
+    isolated positive pulses (link pulses)."""
+    import zlib
+    n = len(tp)
+    diff = [1 if (tp[i] and not tn[i]) else -1 if (tn[i] and not tp[i]) else 0 for i in range(n)]
+    frames, pulses, i = [], [], 0
+    while i < n:
+        if diff[i] != 1:
+            i += 1
+            continue
+        j = i
+        while j < n and diff[j] == 1:
+            j += 1
+        if j < n and diff[j] == 0 and (j - i) <= bit + 1 and (i == 0 or diff[i - 1] == 0):
+            if not any(diff[j:j + 2 * bit]):                 # isolated: a link pulse
+                pulses.append((i, j - i))
+                i = j
+                continue
+        # a frame: find the first mid-bit rising edge (low -> high) from the start of activity
+        start = i
+        while start > 0 and diff[start - 1] != 0:
+            start -= 1
+        e = next((k for k in range(start + 1, n) if diff[k - 1] == -1 and diff[k] == 1), None)
+        if e is None:
+            break
+        bits, centre = [], e
+        while centre + bit // 2 < n:
+            bits.append(1 if diff[centre + 1] == 1 else 0)
+            nxt = centre + bit
+            found = False
+            for k in range(nxt - 1, min(nxt + 2, n)):
+                if diff[k] != diff[k - 1] and diff[k] != 0 and diff[k - 1] != 0:
+                    nxt, found = k, True
+                    break
+            if not found:
+                break
+            centre = nxt
+        cell_end = centre + bit // 2                          # end of the last bit cell
+        pos = cell_end
+        while pos < n and diff[pos] == 1:                      # TP_IDL: positive after it
+            pos += 1
+        s = "".join(map(str, bits))
+        k = s.find("10101011")                                # SFD 0xD5, LSB first
+        fr = dict(preamble_ok=k >= 56 and s[:k] == ("10" * 40)[:k], frame=b"", fcs_ok=False,
+                  tp_idl_bits=round((pos - cell_end) / bit, 2), last_bit=bits[-1] if bits else None)
+        if k >= 0:
+            body = s[k + 8:]
+            fr["frame"] = bytes(int(body[m:m + 8][::-1], 2) for m in range(0, len(body) - 7, 8))
+            f = fr["frame"]
+            fr["fcs_ok"] = len(f) > 4 and zlib.crc32(f[:-4]) == int.from_bytes(f[-4:], "little")
+        frames.append(fr)
+        i = max(pos + 1, i + 1)
+    return frames, pulses

@@ -1,0 +1,42 @@
+; SPI target (the chip is the device), CPHA = 0 (modes 0 and 2), MSB first, 8-bit frames.
+; The outside host drives SCK, CS_N and MOSI; the engine answers on MISO.
+; Bytes received are pushed to the host (dropped if the RX FIFO is full, never stalling the
+; bus). Reply bytes come from the TX FIFO (host writes byte << 24); when none is queued the
+; target answers 0x00. A reply byte is fetched before each byte slot, so queue the replies for
+; one frame at a time.
+; Needs: CPOL (0 or 1), CS (absolute pin of CS_N), SCK (absolute pin of SCK).
+; Config: IN base = MOSI with SCK at MOSI + 1, OUT base = MISO (count 1), JMP_PIN = CS_N,
+; OUT shift left, IN shift left, no autopull/autopush.
+; Speed: SCK half period >= 12 clocks (SCK <= 2.5 MHz at 60 MHz). An outside edge takes
+; 3 clocks to pass the input synchronizer and the byte boundary is the slowest step; it works
+; down to 9 clocks in simulation, the rest is margin for pad and board delay.
+
+.define LEAD 1 - CPOL
+.define TRAIL CPOL
+start:  wait 0 gpio CS              ; frame starts
+        set x, 0
+        pull noblock                ; reply byte (0x00 if none queued)
+        out pins, 1                 ; first MISO bit before the first leading edge
+        set y, 6
+bit:    wait LEAD gpio SCK          ; leading edge: sample MOSI
+        in pins, 1
+        wait TRAIL gpio SCK         ; trailing edge: next MISO bit
+        out pins, 1
+        jmp y--, bit
+        wait LEAD gpio SCK          ; 8th bit
+        in pins, 1
+        push noblock
+        wait TRAIL gpio SCK
+        set x, 0
+        pull noblock                ; next reply byte, in case the frame goes on
+        out pins, 1
+        set y, 5
+gap:    jmp pin, start              ; CS_N high: frame over
+        mov x, pins
+        and x, 2                    ; SCK (IN base + 1)
+        xor x, 2 * CPOL             ; nonzero once SCK reaches its leading level
+        jmp !x, gap
+        in pins, 1                  ; the next byte's first bit
+        wait TRAIL gpio SCK
+        out pins, 1
+        jmp bit                     ; bits 6..1, then the 8th-bit tail

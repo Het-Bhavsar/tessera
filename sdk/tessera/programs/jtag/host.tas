@@ -1,0 +1,16 @@
+; JTAG host (IEEE 1149.1): one TCK cycle per (TDI, TMS) pair, TDO captured every cycle.
+; The host streams words of 16 pairs (bit 2k = TDI, bit 2k+1 = TMS, cycle 0 first); the
+; engine pushes the 16 TDO bits of each word in bits 31:16 (cycle 0 in bit 16). Which TMS
+; sequence walks the TAP state machine is the SDK's job (tessera.protocols.JtagHost), so
+; this program never changes for IR scans, DR scans, resets or chains of devices.
+; TMS/TDI change while TCK is low; the TAP samples them on the rising edge, where we also
+; sample TDO (the TAP changed it on the previous falling edge). TCK rests low while the
+; engine waits for data.
+; Needs: HALF (clocks per TCK half period, >= 5).
+; Config: OUT base = TDI with TMS = TDI + 1 (count 2), side-set base = TCK (1 bit),
+; IN base = TDO, OUT shift right, IN shift right, autopull 32, autopush 16.
+
+.side_set 1
+loop:   out pins, 2     side 0 [HALF - 1]
+        in pins, 1      side 1 [HALF - 3]
+        jmp loop        side 1

@@ -65,7 +65,9 @@ src/config.json LibreLane config (CLOCK_PERIOD, macros) — edit carefully, see 
 test/           cocotb tests (test.py, tb.v, Makefile), test/sram_model/ IHP behavioural SRAM models
 sdk/            Python SDK (pip install -e sdk): assembler (tessera/asm.py), golden models
                 (tessera/engine_model.py = one engine, tessera/chip_model.py = whole chip), host API,
-                protocol drivers, independent decoders, protocol programs (tessera/programs/*.tas), pytest suite
+                protocol drivers, independent decoders, protocol programs (tessera/programs/*.tas), pytest suite,
+                tessera/bench.py + devices.py (board and far-end device models, shared by SDK and cocotb tests),
+                tessera/frames.py (compiles a packet into a program)
 docs/           info.md (datasheet, required by CI), architecture, ISA, verification, decisions, AI use
 fpga/           Vaaman (Efinix Trion T120) wrapper, constraints, Pico 2 host firmware
 librelane_plugin_sram_pdn.py, odb_stripes.py   SRAM power-stripe LibreLane step (from Tiny Tapeout example, Apache-2.0)

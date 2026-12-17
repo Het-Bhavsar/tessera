@@ -1,0 +1,42 @@
+; PS/2 device (the chip plays a keyboard or mouse): sends bytes from the host as 11-bit
+; frames on open-drain CLK and DATA: start (0), 8 data bits LSB first, odd parity, stop (1).
+; The device makes the clock. DATA changes in the middle of the CLK-high phase; the PS/2 host
+; samples it on the falling edge. The odd parity bit comes from the CRC unit configured as a
+; 1-bit CRC (polynomial 1, init 1): x XOR all data bits XOR 1.
+; Before each frame the engine waits until CLK is released (the PS/2 host inhibits by
+; holding CLK low). Host-to-device commands are not implemented in this program.
+; Needs: H (clocks per CLK half period: 2400 = 12.5 kHz), H2 = H / 2.
+; Config: OUT base = DATA (count 1), SET base = DATA (count 2), IN base = DATA (pin 1 = CLK),
+; side-set base = CLK (1 bit), OUT shift right, ODMASK = PINMASK = DATA | CLK,
+; CRC: width 1, poly 1, init 1, xor 0.
+
+.side_set 1
+        set pins, 3         side 1          ; release both lines before enabling the outputs
+        set pindirs, 3      side 1
+next:   pull block          side 1          ; byte in bits 7:0
+        mov x, osr          side 1
+        crcinit             side 1
+        out crc, 8          side 1          ; parity over the data bits
+        mov osr, x          side 1
+        wait 1 pin 1        side 1          ; CLK free (not inhibited by the host)
+        set t, H2           side 1          ; time grid starts here
+        set pins, 0         side 1          ; start bit
+        waitt H2            side 1
+        waitt H             side 0          ; CLK low: the host samples
+        waitt H2            side 1
+        set y, 7            side 1
+bit:    out pins, 1         side 1          ; data bit, LSB first
+        waitt H2            side 1
+        waitt H             side 0
+        waitt H2            side 1
+        jmp y--, bit        side 1
+        mov x, crc          side 1
+        mov pins, x         side 1          ; odd parity
+        waitt H2            side 1
+        waitt H             side 0
+        waitt H2            side 1
+        set pins, 1         side 1          ; stop bit (DATA released)
+        waitt H2            side 1
+        waitt H             side 0
+        waitt H             side 1          ; CLK high before the next frame
+        jmp next            side 1
