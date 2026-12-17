@@ -130,3 +130,10 @@ lengthened wires and raised Metal3 overflow to 2338.
   pad of net `cfg_pin[2][0]` stack. Fixed by the post-routing step `Project.FixViaNotches`
   (819 same-net patches on stacked Via1/Via2 pads). Local re-run from that step: LVS 0, timing
   unchanged, **Tiny Tapeout precheck passed** (all checks, KLayout SG13CMOS5L DRC clean).
+
+## 17 Dec 2026: GitHub CI all green (commit a196c7d)
+
+Tiny Tapeout `gds` action, full flow from scratch on GitHub: **gds ✅, precheck ✅, gl_test ✅**
+(`viewer` needs GitHub Pages enabled; not part of submission). Metrics: setup +0.77 ns slow
+(62.9 MHz) / +6.40 typ / +8.71 fast; hold +0.07 / +0.30 / +0.63 ns; 0 routing violations;
+0 antenna; LVS clean; utilisation 59.3 %.
