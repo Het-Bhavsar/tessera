@@ -63,8 +63,9 @@ indexed FIFO access, 4th engine, byte-compare instruction.
 src/            RTL (listed in info.yaml source_files AND test/Makefile PROJECT_SOURCES)
 src/config.json LibreLane config (CLOCK_PERIOD, macros) — edit carefully, see comments inside
 test/           cocotb tests (test.py, tb.v, Makefile), test/sram_model/ IHP behavioural SRAM models
-model/          golden model (Python first; OCaml/Hardcaml optional) + assembler
-programs/       protocol programs (.tas assembly) + expected traces
+sdk/            Python SDK (pip install -e sdk): assembler (tessera/asm.py), golden models
+                (tessera/engine_model.py = one engine, tessera/chip_model.py = whole chip), host API,
+                protocol drivers, independent decoders, protocol programs (tessera/programs/*.tas), pytest suite
 docs/           info.md (datasheet, required by CI), architecture, ISA, verification, decisions, AI use
 fpga/           Vaaman (Efinix Trion T120) wrapper, constraints, Pico 2 host firmware
 librelane_plugin_sram_pdn.py, odb_stripes.py   SRAM power-stripe LibreLane step (from Tiny Tapeout example, Apache-2.0)
@@ -78,7 +79,9 @@ cd test && make clean && make                 # RTL simulation (Icarus + cocotb)
 make FLOP=yes                                 # same tests with the flip-flop program memory fallback
 make GATES=yes                                # gate level: needs PDK_ROOT and Icarus 13 (TinyTapeout build)
 make COCOTB_TEST_MODULES=test_lockstep        # golden model vs RTL every clock (LOCKSTEP_PROGRAMS=30)
-python3 model/tas.py programs/uart/tx.tas     # assemble (needs .define BIT ... prepended)
+tessera asm uart/tx.tas -D BIT=20             # assemble (after pip install -e sdk)
+cd sdk && python -m pytest tests -q          # SDK + chip-model tests
+python3 docs/figures/make_figures.py          # README figures (after make COCOTB_TEST_MODULES=test_figures)
 python -m cocotb_tools.check_results results.xml
 make GATES=yes                                # gate-level sim after the GDS action produced gate_level_netlist.v
 verilator --lint-only -Wall src/*.v --top-module tt_um_tessera_het
@@ -88,10 +91,10 @@ A red `gds`/precheck is a stop-the-line event: fix it before adding features.
 
 ## 7. Verification rules (half the score)
 
-- The **golden model** (`model/`) is the spec. RTL is checked against it cycle by cycle (lockstep) on every program.
+- The **golden model** (`sdk/tessera/engine_model.py`, `sdk/tessera/chip_model.py`) is the spec. RTL is checked against it cycle by cycle (lockstep) on every program.
 - Every new instruction or block ships with: model update, directed cocotb test, random test, and a coverage entry.
 - The ISA is frozen (docs/isa.md). Changes need a decisions.md entry and assembler + model + test updates in the same commit.
-- `model/engine_model.py` must stay cycle-exact with `src/engine.v`: any RTL behaviour change updates the model, and the lockstep test must pass.
+- `sdk/tessera/engine_model.py` (and `chip_model.py`, checked by `test_model_vs_rtl`) must stay cycle-exact with `src/engine.v`: any RTL behaviour change updates the model, and the lockstep test must pass.
 - Every always block gets its own loop variables (a shared `integer` made a stray flip-flop in synthesis).
 - Never feed a block's own outputs back into it through another block in the same cycle (see decisions.md: `can_push`).
 - FIFOs are 2 deep: host code and tests must check STATUS before push/pop (see `Host.push`, `Host.drain`).

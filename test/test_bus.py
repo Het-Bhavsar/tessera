@@ -10,18 +10,11 @@ import os
 import cocotb
 from cocotb.triggers import ClockCycles, RisingEdge
 
-from tessera_host import lccfg, pincfg, ref_line, reset, shiftcfg, sidecfg, stuff
-
-PROG_DIR = os.path.join(os.path.dirname(__file__), "..", "programs")
-
-
-def prog(name, **defines):
-    text = open(os.path.join(PROG_DIR, name)).read()
-    return "".join(f".define {k} {v}\n" for k, v in defines.items()) + text
+from tessera_host import (contains, i2c_decode, lccfg, line_table, pincfg, prog, ref_line, reset, rxcfg, shiftcfg, sidecfg,
+                          stuff, to_bits, to_words)
 
 
-def rxcfg(pin, align=0, eof_n=0, crc=0, inv=0):
-    return (pin | align << 5 | eof_n << 6 | crc << 10 | inv << 11) << 16
+
 
 
 async def drive_chips(dut, host, pin, chips, period, idle):
@@ -39,12 +32,6 @@ async def drive_chips(dut, host, pin, chips, period, idle):
     host.set_ui(pin, chips[-1])                        # hold the last level
 
 
-def to_bits(data):
-    return [(b >> k) & 1 for b in data for k in range(8)]
-
-
-def to_words(data):
-    return [int.from_bytes(bytes(data[i:i + 4]), "little") for i in range(0, len(data), 4)]
 
 
 RX_CASES = [
@@ -109,12 +96,56 @@ async def test_tx_to_rx_same_table(dut):
     assert got == to_words(data), f"got {[hex(w) for w in got]}"
 
 
+@cocotb.test()
+async def test_new_line_code_from_a_table(dut):
+    """Reprogrammability: a line coding the chip was not built for (inverted Manchester, the
+    G. E. Thomas convention: 1 = high-to-low, 0 = low-to-high), defined here as a 16-bit table.
+    Engine 0 transmits through it, engine 1 receives with the same table: no RTL change.
+    The TX pin is checked against a reference encoder written from the definition."""
+    host = await reset(dut)
+    UO3, UI4 = 11, 4
+    thomas = (line_table({(p, b): ([1, 0] if b else [0, 1]) for p in (0, 1) for b in (0, 1)}), 2, 0)
+    data = list(b"\x55\x55\xd5\x12" + b"new!")      # preamble, start delimiter, payload
+    pin = []
+
+    async def wire():
+        while True:
+            await RisingEdge(dut.clk)
+            v = (int(dut.uo_out.value) >> 3) & 1
+            pin.append(v)
+            host.set_ui(UI4, v)
+    cocotb.start_soon(wire())
+
+    await host.load(1, prog("rx/frame_rx.tas"))
+    await host.config(1, shift=shiftcfg(in_right=1), lc=lccfg(thomas, 31),
+                      lcdiv=3 | rxcfg(UI4, align=0, eof_n=2))
+    await host.load(0, prog("line/stream.tas"))
+    await host.config(0, shift=shiftcfg(out_right=1, autopull=1, pull_th=32),
+                      lc=lccfg(thomas, UO3), lcdiv=3, mask=1 << UO3)
+    await host.start(0b0010)
+    for w in to_words(data):
+        await host.push(0, w)
+    await host.start(0b0011, restart_mask=0b0001)
+    got = await host.drain(1, 2)
+    assert got == to_words(data), f"got {[hex(w) for w in got]}"
+    ref = [c for b in to_bits(data) for c in ([1, 0] if b else [0, 1])]   # independent encoder
+    assert contains(pin, [c for c in ref for _ in range(3)]), "TX waveform differs from the definition"
+
+
 @cocotb.test(skip=os.environ.get("FLOP") == "yes")   # program > 16 words: needs the SRAM build
 async def test_i2c_write_with_target(dut):
-    """I2C host write on open-drain SDA/SCL, checked by a modelled I2C target that ACKs."""
+    """I2C host write at 400 kHz and 100 kHz on open-drain SDA/SCL, checked by a modelled
+    I2C target that ACKs and by an independent decoder; SCL period exact on the clock grid."""
+    for hz in (400_000, 100_000):
+        await i2c_write_case(dut, hz)
+
+
+async def i2c_write_case(dut, hz):
     host = await reset(dut)
     SDA, SCL = 16, 17                                  # uio[0], uio[1]
+    H = round(60_000_000 / (2 * hz))
     target = {"bits": [], "bytes": [], "start": 0, "stop": 0, "ack": False, "addr": 0x50}
+    trace = {"sda": [], "scl": []}
 
     async def bus():
         prev_sda = prev_scl = 1
@@ -125,6 +156,8 @@ async def test_i2c_write_with_target(dut):
             sda = 0 if ((oe & 1) and not (out & 1)) or target["ack"] else 1
             scl = 0 if ((oe & 2) and not (out & 2)) else 1
             dut.uio_in.value = sda | scl << 1
+            trace["sda"].append(sda)
+            trace["scl"].append(scl)
             if scl and prev_scl and prev_sda and not sda:
                 target["start"] += 1
                 count = 0
@@ -144,18 +177,25 @@ async def test_i2c_write_with_target(dut):
                     target["ack"] = False
                     count = 0
             prev_sda, prev_scl = sda, scl
-    cocotb.start_soon(bus())
+    bus_task = cocotb.start_soon(bus())
 
-    await host.load(0, prog("i2c/host_write.tas", Q=7))
+    await host.load(0, prog("i2c/host_write.tas", H=H))
     await host.config(0, pin=pincfg(out_base=SDA, out_count=1, set_base=SDA, set_count=2, in_base=SDA),
                       side=sidecfg(base=SCL, bits=1), shift=shiftcfg(in_right=0, out_right=0),
                       mask=(1 << SDA) | (1 << SCL), od=(1 << SDA) | (1 << SCL))
     await host.start(0b0001)
     await host.push(0, (0xA0 << 24) | (0x5C << 16))   # address 0x50, write; data 0x5C
     acks = (await host.drain(0, 1))[0]
+    bus_task.cancel()
     assert target["bytes"] == [0xA0, 0x5C], f"target saw {[hex(b) for b in target['bytes']]}"
     assert target["start"] == 1 and target["stop"] == 1, f"start/stop {target['start']}/{target['stop']}"
     assert acks & 3 == 0, f"ACK bits {acks & 3:02b} (expected both acknowledged)"
+    assert i2c_decode(trace["sda"], trace["scl"]) == [[(0xA0, True), (0x5C, True)]]
+    scl = trace["scl"]
+    rises = [i for i in range(1, len(scl)) if scl[i] and not scl[i - 1]]
+    periods = {b - a for a, b in zip(rises[1:], rises[2:9])}
+    assert periods == {2 * H}, f"{hz} Hz: SCL periods {periods}, expected {2 * H}"
+    dut._log.info(f"I2C {hz // 1000} kHz: address and data ACKed, SCL period {2 * H} clocks")
 
 
 @cocotb.test(skip=os.environ.get("FLOP") == "yes")   # program > 16 words: needs the SRAM build

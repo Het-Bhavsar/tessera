@@ -10,65 +10,29 @@ import sys
 from cocotb.clock import Clock
 from cocotb.triggers import ClockCycles, RisingEdge
 
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "model"))
-from tas import assemble  # noqa: E402
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "sdk"))
+from tessera.asm import assemble  # noqa: E402
+from tessera.regs import (E_CCFG, E_CINIT, E_CPOLY, E_CRC, E_CXOR, E_LC, E_LCDIV, E_MASK,  # noqa: E402,F401
+                          E_OD, E_PIN, E_RX, E_SHIFT, E_SIDE, E_STATUS, E_TX, E_X, LINE_CODES,
+                          R_CAPS, R_CTRL, R_EVT, R_GPIO_IN, R_GPIO_OE, R_GPIO_OUT, R_ID,
+                          R_IMEM_ADDR, R_IMEM_DATA, R_SCRATCH, R_TIME, R_VERSION, ereg, lccfg,
+                          line_table, pincfg, rxcfg, shiftcfg, sidecfg)
+# independent reference decoders/encoders, shared with the SDK's own tests
+from tessera.decode import (contains, crc_bits, edge_times, i2c_decode, ref_line,  # noqa: E402,F401
+                            spi_decode, stuff, to_bits, to_words, uart_decode)
+
+PROGRAMS = os.path.join(os.path.dirname(__file__), "..", "sdk", "tessera", "programs")
 
 CLK_NS = 16          # ~60 MHz (integer period for the simulator)
 SCK_HALF = 8         # system clocks per SCK half period (SCK = clk/16)
 SCK, CS_N, MOSI = 0, 1, 2
 
-# global registers
-R_ID, R_VERSION, R_TIME, R_SCRATCH = 0x00, 0x01, 0x02, 0x03
-R_GPIO_OUT, R_GPIO_OE, R_GPIO_IN, R_CTRL = 0x04, 0x05, 0x06, 0x07
-R_IMEM_ADDR, R_IMEM_DATA, R_EVT, R_CAPS = 0x08, 0x09, 0x0A, 0x0B
-# per-engine register offsets
-E_TX, E_RX, E_STATUS, E_PIN, E_SIDE, E_SHIFT, E_MASK, E_OD = range(8)
-E_LC, E_LCDIV, E_CPOLY, E_CINIT, E_CCFG, E_CXOR, E_CRC, E_X = range(8, 16)
 
-
-def ereg(eng, off):
-    return 0x10 * (eng + 1) + off
-
-
-def pincfg(out_base=0, out_count=0, in_base=0, set_base=0, set_count=0, jmp_pin=0):
-    return (out_base | out_count << 5 | in_base << 10 | set_base << 15
-            | set_count << 20 | jmp_pin << 23)
-
-
-def sidecfg(base=0, bits=0, edge_pin=0):
-    return base | bits << 5 | edge_pin << 8
-
-
-def shiftcfg(in_right=1, out_right=1, autopush=0, autopull=0, push_th=32, pull_th=32):
-    return (in_right | out_right << 1 | autopush << 2 | autopull << 3
-            | (push_th & 63) << 4 | (pull_th & 63) << 10)
-
-
-# Line-coder tables: entry {prev, bit} -> 4 chip bits (bit i = chip i).
-def _table(entries):
-    t = 0
-    for (prev, bit), chips in entries.items():
-        e = prev << 1 | bit
-        for i, c in enumerate(chips):
-            t |= c << (4 * e + i)
-    return t
-
-
-LINE_CODES = {
-    #               table                                                        K  toggle
-    "nrz":        (_table({(p, b): [b] for p in (0, 1) for b in (0, 1)}),         1, 0),
-    "nrzi":       (_table({(p, b): [1 - b] for p in (0, 1) for b in (0, 1)}),     1, 1),
-    "manchester": (_table({(p, b): ([0, 1] if b else [1, 0]) for p in (0, 1) for b in (0, 1)}), 2, 0),
-    "diffman":    (_table({(p, b): ([0, 1] if b else [1, 1]) for p in (0, 1) for b in (0, 1)}), 2, 1),
-    "bmc":        (_table({(p, b): ([1, 1] if b else [1, 0]) for p in (0, 1) for b in (0, 1)}), 2, 1),
-    "miller":     (_table({(0, 1): [0, 1], (1, 1): [0, 1], (0, 0): [1, 0], (1, 0): [0, 0]}), 2, 1),
-}
-
-
-def lccfg(code, pin, idle=0, diff=0, crc_tap=0, stuff_n=0, stuff_mode=0):
-    table, k, toggle = LINE_CODES[code]
-    return (table | (k - 1) << 16 | toggle << 18 | idle << 19 | diff << 20 | pin << 21
-            | crc_tap << 26 | stuff_n << 27 | stuff_mode << 31)
+def prog(name, **defines):
+    """Source text of a bundled program with constants prepended."""
+    with open(os.path.join(PROGRAMS, name)) as f:
+        text = f.read()
+    return "".join(f".define {k} {v}\n" for k, v in defines.items()) + text
 
 
 class Host:
@@ -195,107 +159,3 @@ class PinRecorder:
         while self.running:
             await RisingEdge(self.dut.clk)
             self.samples.append(self._read())
-
-
-# ---------------- independent reference decoders / encoders ----------------
-
-def uart_decode(samples, bit, nbits=8):
-    """Decode 8N1 UART from per-clock samples. Returns (bytes, falling-edge indices)."""
-    out, starts, i, n = [], [], 1, len(samples)
-    while i < n:
-        if samples[i - 1] == 1 and samples[i] == 0:
-            mid = i + bit // 2
-            if mid + bit * (nbits + 1) >= n:
-                break
-            if samples[mid] != 0:
-                i += 1
-                continue
-            v = 0
-            for k in range(nbits):
-                v |= samples[mid + bit * (k + 1)] << k
-            assert samples[mid + bit * (nbits + 1)] == 1, "missing stop bit"
-            out.append(v)
-            starts.append(i)
-            i = mid + bit * (nbits + 1)
-        else:
-            i += 1
-    return out, starts
-
-
-def edge_times(samples):
-    return [i for i in range(1, len(samples)) if samples[i] != samples[i - 1]]
-
-
-def ref_line(bits, code, start_level=0):
-    """Reference line coder written from the protocol definitions (not from the tables)."""
-    lvl, prev, chips = start_level, 0, []
-    for b in bits:
-        if code == "nrz":
-            chips.append(b)
-        elif code == "nrzi":            # USB: 0 = transition, 1 = no transition
-            if b == 0:
-                lvl ^= 1
-            chips.append(lvl)
-        elif code == "manchester":      # IEEE 802.3: 1 = low-to-high, 0 = high-to-low
-            chips += [0, 1] if b else [1, 0]
-        elif code == "diffman":         # always mid transition, 0 adds a start transition
-            if b == 0:
-                lvl ^= 1
-            chips.append(lvl)
-            lvl ^= 1
-            chips.append(lvl)
-        elif code == "bmc":             # biphase mark: start transition, 1 adds mid transition
-            lvl ^= 1
-            chips.append(lvl)
-            if b:
-                lvl ^= 1
-            chips.append(lvl)
-        elif code == "miller":          # 1 = mid transition; 0 after 0 = start transition
-            if b == 0 and prev == 0:
-                lvl ^= 1
-            chips.append(lvl)
-            if b:
-                lvl ^= 1
-            chips.append(lvl)
-        prev = b
-    return chips
-
-
-def stuff(bits, n, mode):
-    """mode 0: insert 0 after n ones (USB/HDLC). mode 1: insert complement after n equal bits (CAN)."""
-    out, run, last = [], 0, None
-    for b in bits:
-        out.append(b)
-        if mode == 0:
-            run = run + 1 if b else 0
-            if run == n:
-                out.append(0)
-                run = 0
-        else:
-            run = run + 1 if b == last else 1
-            last = b
-            if run == n:
-                s = 1 - b
-                out.append(s)
-                run, last = 1, s
-    return out
-
-
-def crc_bits(bits, width, poly, init, refout=False, xorout=0):
-    """Bit-serial CRC over bits in wire order (MSB-first LFSR)."""
-    mask = (1 << width) - 1
-    crc = init & mask
-    for b in bits:
-        fb = ((crc >> (width - 1)) & 1) ^ b
-        crc = (crc << 1) & mask
-        if fb:
-            crc ^= poly & mask
-    if refout:
-        crc = int(f"{crc:0{width}b}"[::-1], 2)
-    return (crc ^ xorout) & mask
-
-
-def contains(haystack, needle):
-    h = "".join(map(str, haystack))
-    nd = "".join(map(str, needle))
-    return nd in h

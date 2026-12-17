@@ -1,0 +1,35 @@
+; I2C host write: START, address+W, data, STOP, on open-drain SDA/SCL.
+; Absolute-time I/O: every SCL edge sits on a grid of H clocks (half a bit), so the bus runs
+; at exactly clk / (2*H) whatever the instruction timing: H = 300 is 100 kHz and H = 75 is
+; 400 kHz at 60 MHz. Host pushes (addr_w << 24) | (data << 16); the engine pushes the two
+; ACK bits (0 = acknowledged).
+; Needs: H (clocks per half bit, 4-65535).
+; Config: OUT base = SDA (count 1), SET base = SDA (count 2: SDA, SCL), IN base = SDA,
+; side-set base = SCL (1 bit), OUT shift left, IN shift left, ODMASK = SDA|SCL.
+
+.side_set 1
+        set pins, 3         side 1          ; both released (pulled up) BEFORE enabling outputs,
+        set pindirs, 3      side 1          ; otherwise both lines glitch low (a false START)
+idle:   pull block          side 1
+        set x, 1            side 1          ; two bytes
+        set t, 1            side 1          ; T = now + 1: start the bit grid
+        waitt H             side 1          ; (passes at once, T += H)
+        set pins, 2         side 1          ; START: SDA falls while SCL is high
+        waitt H             side 1
+nextb:  set y, 7            side 0          ; SCL low
+bitl:   out pins, 1         side 0          ; SDA changes while SCL is low
+        waitt H             side 0
+        waitt H             side 1          ; SCL high for H: the target samples
+        jmp y--, bitl       side 1
+        set pins, 1         side 0          ; release SDA for the ACK
+        waitt H             side 0
+        waitt H             side 1          ; SCL high
+        in pins, 1          side 1          ; sample ACK
+        jmp x--, nextb      side 1
+        set pins, 0         side 0          ; SDA low, ready for STOP
+        waitt H             side 0
+        waitt H             side 1          ; SCL high
+        set pins, 1         side 1          ; STOP: SDA rises while SCL is high
+        waitt H             side 1
+        push block          side 1
+        jmp idle            side 1

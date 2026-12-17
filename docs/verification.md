@@ -2,7 +2,7 @@
 
 ## Method
 
-1. **Golden model** (`model/`, Python): instruction-accurate, cycle-accurate for pins. It is the spec.
+1. **Golden model** (`sdk/tessera/engine_model.py` and `chip_model.py`, Python): instruction-accurate, cycle-accurate for pins. It is the spec.
 2. **Lockstep**: cocotb runs RTL and model side by side and compares pins and FIFOs every cycle.
 3. **Directed tests** per instruction and block; **random tests** (random programs, random data).
 4. **Formal** (SymbiYosys): FIFO never over/underflows, crossbar has no two drivers, line coder
@@ -15,10 +15,10 @@
 ## Results so far
 
 All tests drive the chip only through its pins and the host SPI port, so the same tests run at gate level.
-Protocol outputs are checked by decoders/encoders in `test/tessera_host.py` written from the protocol
-definitions, not from our RTL or tables.
+Protocol outputs are checked by decoders/encoders in `sdk/tessera/decode.py` (shared by the cocotb and SDK tests)
+written from the protocol definitions, not from our RTL or tables.
 
-| Test | What it proves | Level | Result (15 Dec 2026) |
+| Test | What it proves | Level | Result |
 |---|---|---|---|
 | ID, VERSION, CAPS, SCRATCH, TIMEBASE, GPIO, MISO idle | host interface | RTL | pass |
 | `uart_tx_exact_timing` | UART 8N1 TX; every edge on an exact BIT-clock grid (absolute-time I/O) | RTL | pass |
@@ -40,11 +40,18 @@ definitions, not from our RTL or tables.
 | All functional tests on the 60 MHz post-layout netlist: IR pipeline, one-hot decode, per-engine pin sync (17 Dec, `w60f`) | gate level | GL (post-layout) | **17/17 pass** |
 | Tiny Tapeout CI on GitHub (commit a196c7d): harden from scratch, precheck, gate-level tests | flow + GL | GL (post-layout) | **gds, precheck, gl_test all pass**; 60 MHz met at every corner |
 | Lockstep after the IR pipeline: model updated to the new cycle rules; IR, pre-decoded WAIT index and opcode one-hot compared every clock | RTL vs model | RTL | 30 programs, 44/44 sub-ops, 0 mismatches |
+| `spi_modes_1_2_3` | SPI modes 1, 2, 3 (`CPOL` define, `host_cpha1.tas`); independent decoder samples on the right edge | RTL, GL | pass |
+| `i2c_write_with_target` (rewritten) | I2C write at 400 kHz and 100 kHz on absolute time; SCL period exact; independent bus decoder | RTL, GL | pass |
+| `new_line_code_from_a_table` | inverted Manchester (not a built-in coding) defined as a table in the test: TX waveform equals a reference encoder written from the definition; engine 1 decodes it with the same table. A mutated reference makes it fail | RTL, GL | pass |
+| `chip_model_matches_rtl` | SDK whole-chip model (`chip_model.py`) vs the chip's pins, clock for clock: 6 line codings, USB stuffing, UART TX, SPI modes 0-3 | RTL, GL | identical |
+| All tests on CI's post-layout netlist (commit a196c7d, `tt_submission/tt_um_tessera_het.v`, IHP PDK cell models), run locally on 17 Dec with the new programs | gate level | GL (post-layout) | **20/20 pass** (lockstep skipped: reads internal signals) |
+| SDK pytest (`sdk/tests`): assembler round trip on every program, UART at 3M/1M/115200, UART RX, SPI 0-3, I2C 100k/400k + NACK, 6 CRC presets, 6 line codings, USB stuffing + CRC tap, Manchester TX→RX, 3 engines | SDK on the chip model | model | 36/36 pass |
 | `formal/*.sby` (4 proofs) | FIFO occupancy/flags; CRC bound; coder and decoder buffers never overfill and keep unused bits zero; USB stuffing run counter < N — for all inputs | formal (SymbiYosys) | PASS |
 | Verilator `-Wall` | lint | RTL | clean |
 
 The default build uses the IHP SRAM (behavioural model in simulation); `make FLOP=yes` runs the flip-flop
-fallback. Gate-level: `make GATES=yes` with `PDK_ROOT` set and Icarus 13 (TinyTapeout's build; Icarus 12
+fallback (the 44-sub-operation coverage goal applies to the SRAM build: the directed coverage program
+does not fit in 16 words; the every-clock comparison still runs). Gate-level: `make GATES=yes` with `PDK_ROOT` set and Icarus 13 (TinyTapeout's build; Icarus 12
 leaves the cell models' delayed clock/data undriven, so everything reads X).
 
 ## Bugs found by verification (15-16 Dec 2026)
@@ -63,5 +70,6 @@ Simulators: Icarus Verilog 12.0, cocotb 2.1.0, Verilator 5.020.
 
 ## Not yet verified
 
-- Clock stretching (I2C), full CAN frame with stuffing during arbitration, USB EOP
+- I2C read and clock stretching, SPI target, full CAN frame with stuffing during arbitration, USB packets (SYNC, PID, EOP), 10BASE-T frames
+- SDK hardware path (`SerialTransport` and the Pico 2 bridge): not written / not run
 - FPGA (Vaaman) and blind test

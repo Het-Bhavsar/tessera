@@ -31,8 +31,8 @@ A Raspberry Pi Pico 2 loads programs over SPI. Details: `docs/architecture.md`, 
 |---|---|---|
 | UART 8N1 TX, every edge on an exact BIT grid | `uart/tx.tas` | RTL, gate level (measured) |
 | UART 8N1 RX | `uart/rx.tas` | RTL, gate level |
-| SPI mode 0 host, full duplex | `spi/host.tas` | RTL, gate level |
-| I2C write to a modelled target (START, ACKs, STOP) | `i2c/host_write.tas` | RTL, gate level |
+| SPI host, modes 0-3, full duplex | `spi/host.tas`, `spi/host_cpha1.tas` | RTL, gate level |
+| I2C write to a modelled target at 100 and 400 kHz (START, ACKs, STOP) | `i2c/host_write.tas` | RTL, gate level |
 | CAN bitwise arbitration between two engines on a wired-AND bus | `can/arbitrate.tas` | RTL, gate level |
 | CRC-32, CRC-16/IBM-3740, CRC-15/CAN, CRC-5/USB catalogue check values | `crc/crc_bytes.tas` | RTL, gate level |
 | 6 line codings from one table-driven block | `line/stream.tas` | RTL, gate level |
@@ -40,10 +40,11 @@ A Raspberry Pi Pico 2 loads programs over SPI. Details: `docs/architecture.md`, 
 | Receive USB-style NRZI, 10BASE-T-style Manchester, CAN-style NRZ with the far end's clock ±0.5% off | `rx/frame_rx.tas` | RTL, gate level |
 | TX on one engine, RX on another with the same table | both | RTL, gate level |
 | UART TX + SPI + UART RX at the same time | three programs | RTL, gate level |
+| A coding the chip was not built for (inverted Manchester), defined as a table; TX and RX | `line/stream.tas`, `rx/frame_rx.tas` | RTL, gate level |
 
 ## 4. Verification
 
-- **Golden model** (`model/engine_model.py`): cycle-accurate Python twin of the engine, coder,
+- **Golden model** (`sdk/tessera/engine_model.py`; whole chip: `sdk/tessera/chip_model.py`): cycle-accurate Python twin of the engine, coder,
   decoder, CRC and FIFOs. The lockstep test compares 23 pieces of state with the RTL every clock:
   30 programs (1 directed + 29 random), 120,933 instructions, all 44 sub-operations (measured).
   A deliberately planted model bug is caught (measured).
@@ -51,7 +52,8 @@ A Raspberry Pi Pico 2 loads programs over SPI. Details: `docs/architecture.md`, 
   standards, a modelled I2C target, a wired-AND CAN bus, a transmitter with a ±0.5% clock error.
 - **Formal** (SymbiYosys): FIFO, CRC, line coder and line decoder invariants proved for all inputs
   (measured). The decoder proof found a real configuration bug, now fixed.
-- **Gate level**: all functional tests on the synthesized IHP netlist with the PDK cell models.
+- **Gate level**: all 20 functional tests on CI's post-layout netlist with the PDK cell models (measured),
+  including the whole-chip model compared with the netlist's pins clock for clock.
 - **Bugs found by this flow**: 7, listed in `docs/verification.md` — including one real RTL bug the
   golden model caught that no directed test had hit.
 

@@ -1,6 +1,6 @@
 # Tessera ISA v0 and register map
 
-**Status: frozen 15 Dec 2026; receiver added the same day without new opcodes** (implemented in `src/engine.v` + `src/linedec.v`, assembled by `model/tas.py`, specified by `model/engine_model.py`).
+**Status: frozen 15 Dec 2026; receiver added the same day without new opcodes** (implemented in `src/engine.v` + `src/linedec.v`, assembled by `sdk/tessera/asm.py`, specified by `sdk/tessera/engine_model.py`).
 Changes after the freeze go in `docs/decisions.md` with a reason.
 
 ## Engine model

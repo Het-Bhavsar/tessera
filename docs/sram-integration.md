@@ -13,7 +13,7 @@ Source of this recipe: the Tiny Tapeout [ttihp-cmos5l-sram-example](https://gith
 ## Steps
 
 1. Already in this repo: `librelane_plugin_sram_pdn.py`, `odb_stripes.py` (root), behavioural models in `test/sram_model/`.
-2. Copy `docs/notes/pdn_cfg.tcl.example` to `src/pdn_cfg.tcl`; add a blackbox `src/sram_bb.v` for the 256×32 port list.
+2. `src/pdn_cfg.tcl` (the PDN script with the SRAM hooks) is already in place; add a blackbox `src/sram_bb.v` for the 256×32 port list.
 3. In `src/config.json` add, from the example: `meta.substituting_steps` (`+OpenROAD.GeneratePDN` → `Project.ExtendPowerStripes`),
    `MACROS` (gds/lef/lib from `pdk_dir::libs.ref/sg13cmos5l_sram/...`, 256x32 names), `PDN_MACRO_CONNECTIONS`
    (two lines per instance: `VDD!` and `VDDARRAY!`), `PDN_CFG`, `EXTEND_STRIPES_SRAM_ARRAY_EVERY_OTHER`,

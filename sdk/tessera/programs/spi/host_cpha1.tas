@@ -1,0 +1,13 @@
+; SPI host, modes 1 and 3 (CPHA = 1), MSB first, 8-bit frames (autopull/autopush at 8).
+; Needs: HALF (clocks per SCK half period, 4-16), CPOL (0 or 1: SCK idle level).
+; Config: as spi/host.tas. CPHA = 1: MOSI changes on the leading edge, MISO is sampled on
+; the trailing edge. The bit goes through X so the engine stalls (waiting for data) with SCK
+; idle, not mid-pulse.
+
+.side_set 1
+.define IDLE CPOL
+.define ACT 1 - CPOL
+loop:   out x, 1        side IDLE               ; next bit (stalls here with SCK idle)
+        mov pins, x     side ACT  [HALF - 1]    ; leading edge, MOSI = bit
+        in pins, 1      side IDLE [HALF - 4]    ; trailing edge: sample MISO
+        jmp loop        side IDLE               ; (2 clocks + out: SCK idle for HALF)

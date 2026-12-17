@@ -17,3 +17,6 @@ runs/
 tt/
 test/sim_build/
 test/*.fst
+__pycache__/
+*.egg-info/
+.pytest_cache/

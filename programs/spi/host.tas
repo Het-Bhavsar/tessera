@@ -1,9 +1,0 @@
-; SPI host, mode 0, MSB first, 8-bit frames (autopull/autopush at 8).
-; Needs: HALF (clocks per SCK half period, 2-16). Side-set drives SCK.
-; Config: out = MOSI, in_base = MISO, side-set base = SCK (1 bit),
-; shifts left, autopull 8, autopush 8. Host writes bytes as byte << 24.
-
-.side_set 1
-loop:   out pins, 1     side 0 [HALF - 1]   ; MOSI changes while SCK is low
-        in pins, 1      side 1 [HALF - 2]   ; sample MISO on the rising edge
-        jmp loop        side 1

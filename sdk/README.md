@@ -1,0 +1,72 @@
+# Tessera SDK
+
+Everything a user of the chip needs, in pure Python (3.9+, no dependencies):
+
+| Module | What it is |
+|---|---|
+| `tessera.asm` | Assembler and disassembler for Tessera assembly (`.tas`) |
+| `tessera.engine_model` | Golden model of one engine, cycle-exact with `src/engine.v` (checked every clock by `test/test_lockstep.py`) |
+| `tessera.chip_model` | Golden model of the whole chip: 3 engines, pin crossbar, open drain, sync stages, events, host registers. Matches the RTL clock for clock on 12 scenarios (`test/test_model_vs_rtl.py`) |
+| `tessera.device` | `Tessera`: the host API. Same calls on the model and on hardware |
+| `tessera.transport` | `ModelTransport` (simulated chip, default) and `SerialTransport` (a Pico 2 bridge, see below) |
+| `tessera.protocols` | Drivers: `UartTx`, `UartRx`, `SpiHost` (modes 0-3), `I2cHost` (100/400 kHz), `Crc` (presets), `LineTx` / `LineRx` (any line coding, stuffing, CRC tap) |
+| `tessera.regs` | Register map, line-code tables, CRC presets, config-word builders |
+| `tessera.decode` | Independent reference decoders (UART, SPI, I2C, CRC, stuffing) used to check the chip, never the chip's own encoder |
+| `tessera.sim` | Simulation helpers: pin recorder with VCD export, wires, UART source, I2C target |
+| `tessera/programs/` | Protocol firmware in Tessera assembly |
+
+## Install and try
+
+```sh
+pip install -e sdk            # from the repo root
+tessera programs              # list the bundled programs
+tessera asm uart/tx.tas -D BIT=20 --list
+tessera demo uart --text hello --vcd uart.vcd
+tessera demo spi --mode 3
+tessera demo i2c --hz 100000
+tessera demo crc              # six catalogue CRCs on "123456789"
+python sdk/examples/new_line_code.py    # a line coding the chip was not built for, as a table
+```
+
+## Use
+
+```python
+from tessera import Tessera
+from tessera.protocols import UartTx, SpiHost, I2cHost
+from tessera.regs import uo, ui, uio
+
+dev = Tessera()                                   # simulated chip at 60 MHz
+UartTx(dev, eng=0, tx=uo(1), baud=115_200).write(b"hello")
+spi = SpiHost(dev, eng=1, mosi=uo(2), sck=uo(3), miso=ui(4), hz=1_000_000, mode=3)
+i2c = I2cHost(dev, eng=2, sda=uio(0), scl=uio(1), hz=400_000)
+```
+
+A new protocol is a program plus configuration:
+
+```python
+words = dev.load(0, "line/stream.tas")            # or your own .tas text / path
+dev.configure(0, lc=lccfg(MY_TABLE, uo(3)), lcdiv=16, mask=1 << uo(3))
+dev.start(1 << 0)
+dev.push(0, 0xA5)
+```
+
+## Hardware
+
+`Tessera.serial("/dev/ttyACM0")` talks to a Pico 2 that bridges USB serial to the chip's host SPI
+with a line protocol (`W aa dddddddd`, `R aa`, `B`). **The bridge firmware is not written yet and
+nothing here has run on hardware** (evidence level: model + RTL). The same calls run on the
+Vaaman FPGA build once the bridge exists.
+
+## Limits that matter
+
+- Each register access costs ~700 chip clocks over the host SPI (`ModelTransport(access_clocks=700)`
+  models this). The FIFOs are 2 deep, so a host cannot keep a fast line coder fed for long frames:
+  `LineTx` sends 3 words per frame at most at high chip rates. Streaming needs firmware that
+  generates the data on the engine.
+- `SpiHost` half period is 3-16 clocks (up to 10 MHz SCK at 60 MHz).
+
+## Tests
+
+```sh
+cd sdk && python -m pytest tests -q     # 36 tests, about 30 s
+```

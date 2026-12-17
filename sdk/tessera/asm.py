@@ -1,7 +1,11 @@
-"""tas - the Tessera assembler (ISA v0, docs/isa.md).
+"""tessera.asm - the Tessera assembler and disassembler (ISA v0, docs/isa.md).
 
-    from tas import assemble
-    words = assemble(source_text)
+    from tessera.asm import assemble, assemble_file, disassemble
+    words = assemble(source_text, defines={"BIT": 521})
+    words = assemble_file("uart/tx.tas", BIT=521)        # bundled program, or any path
+    print(disassemble(words[0]))
+
+Command line:  tessera asm FILE.tas [-D NAME=VALUE ...] [--list]
 
 Syntax (one instruction per line, ';' comments; expressions are Python integer expressions):
 
@@ -31,6 +35,7 @@ Instructions:
     nop
 """
 
+import os
 import re
 
 OPS = {
@@ -56,9 +61,10 @@ def _strip(line):
     return line.split(";")[0].strip()
 
 
-def assemble(src):
-    """Return a list of 32-bit instruction words."""
-    defines = {}
+def assemble(src, defines=None):
+    """Return a list of 32-bit instruction words. `defines` are constants available to
+    expressions, like `.define` lines at the top of the file."""
+    defines = dict(defines or {})
     labels = {}
     sideset = 0
     body = []
@@ -208,9 +214,107 @@ def _encode(line, lineno, defines, labels, sideset):
     raise AsmError(f"line {lineno}: unknown instruction '{mnem}'")
 
 
-if __name__ == "__main__":
-    import sys
+def assemble_file(path, **defines):
+    """Assemble a file. A relative path that does not exist is looked up among the
+    programs bundled with the SDK (tessera/programs), e.g. "uart/tx.tas"."""
+    import os
+    if not os.path.exists(path):
+        bundled = os.path.join(os.path.dirname(os.path.abspath(__file__)), "programs", path)
+        if os.path.exists(bundled):
+            path = bundled
+    with open(path) as f:
+        return assemble(f.read(), defines)
 
-    text = open(sys.argv[1]).read() if len(sys.argv) > 1 else sys.stdin.read()
-    for i, w in enumerate(assemble(text)):
-        print(f"{i:3d}: {w:08x}")
+
+_NAMES = {v: k for k, v in OPS.items()}
+
+
+def _rev(table):
+    return {v: k for k, v in table.items()}
+
+
+def disassemble(word, sideset=0):
+    """One instruction word back to assembly text (labels become numbers)."""
+    op = (word >> 27) & 0x1F
+    ds = (word >> 22) & 0x1F
+    f3 = (word >> 19) & 7
+    n = word & 0x1F or 32
+    imm = word & 0xFFFF
+    dbits = 5 - sideset
+    delay = ds & ((1 << dbits) - 1)
+    side = ds >> dbits
+    name = _NAMES.get(op)
+    if name == "jmp":
+        cond = _rev(JMP_COND)[f3]
+        text = f"jmp {cond + ', ' if cond else ''}{word & 0xFF}"
+    elif name == "wait":
+        src = _rev(WAIT_SRC).get((word >> 18) & 7, "?")
+        text = f"wait {(word >> 21) & 1} {src} {word & 0x1F}"
+    elif name == "waitt":
+        text = f"waitt {imm}"
+    elif name == "in":
+        text = f"in {_rev(IN_SRC)[f3]}, {n}"
+    elif name == "out":
+        text = f"out {_rev(OUT_DST)[f3]}, {n}"
+    elif name in ("push", "pull"):
+        cond = ("iffull" if name == "push" else "ifempty") if (word >> 21) & 1 else ""
+        block = "block" if (word >> 20) & 1 else "noblock"
+        text = " ".join(t for t in (name, cond, block) if t)
+    elif name == "mov":
+        dst, mop, src = _rev(MOV_DST)[f3], (word >> 17) & 3, _rev(MOV_SRC)[(word >> 14) & 7]
+        if dst == "x" and src == "x" and mop == 0:
+            text = "nop"
+        else:
+            text = f"mov {dst}, {('', '~', '::', '?')[mop]}{src}"
+    elif name == "set":
+        text = f"set {_rev(SET_DST)[f3]}, {imm}"
+    elif name == "alu":
+        text = f"{_rev(ALU_OPS).get(f3, 'alu?')} {'y' if (word >> 18) & 1 else 'x'}, {imm}"
+    elif name in ("stamp", "crcinit"):
+        text = name
+    elif name == "lc":
+        text = "lc " + {0: "off", 1: "on", 2: "flush", 3: "flush on", 0x10: "rxoff", 0x13: "rxon",
+                        0x12: "rxclr", 0x11: "rxon-noclr"}.get(word & 0x13, f"0x{word & 0x13:x}")
+    elif name == "evt":
+        text = f"evt {'set' if (word >> 21) & 1 else 'clr'} {word & 7}"
+    else:
+        text = f".word 0x{word:08x}   ; reserved opcode {op} (no-op)"
+    if sideset:
+        text += f" side {side}"
+    if delay:
+        text += f" [{delay}]"
+    return text
+
+
+def main(argv=None):
+    import argparse
+    ap = argparse.ArgumentParser(prog="tessera asm", description="Assemble a Tessera program.")
+    ap.add_argument("file")
+    ap.add_argument("-D", dest="defines", action="append", default=[], metavar="NAME=VALUE",
+                    help="constant, like a .define line (repeatable)")
+    ap.add_argument("--list", action="store_true", help="also print a disassembly listing")
+    ap.add_argument("--hex", action="store_true", help="print only one hex word per line")
+    a = ap.parse_args(argv)
+    defs = {}
+    for d in a.defines:
+        k, _, v = d.partition("=")
+        defs[k] = int(v, 0)
+    words = assemble_file(a.file, **defs)
+    sideset = 0
+    path = a.file if os.path.exists(a.file) else os.path.join(os.path.dirname(__file__), "programs", a.file)
+    with open(path) as f:
+        for line in f:
+            if line.strip().startswith(".side_set"):
+                sideset = int(line.split()[1], 0)
+    for i, w in enumerate(words):
+        if a.hex:
+            print(f"{w:08x}")
+        elif a.list:
+            print(f"{i:3d}: {w:08x}   {disassemble(w, sideset)}")
+        else:
+            print(f"{i:3d}: {w:08x}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

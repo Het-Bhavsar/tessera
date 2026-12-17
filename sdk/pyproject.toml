@@ -1,0 +1,25 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "tessera-sdk"
+version = "0.2.0"
+description = "Assembler, golden model, chip simulator, host API and protocol drivers for the Tessera protocol-emulator ASIC"
+readme = "README.md"
+license = { text = "Apache-2.0" }
+requires-python = ">=3.9"
+dependencies = []
+
+[project.optional-dependencies]
+hardware = ["pyserial"]
+test = ["pytest"]
+
+[project.scripts]
+tessera = "tessera.cli:main"
+
+[tool.setuptools]
+packages = ["tessera", "tessera.protocols"]
+
+[tool.setuptools.package-data]
+tessera = ["programs/*/*.tas", "programs/README.md"]

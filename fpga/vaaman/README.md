@@ -30,6 +30,6 @@ Use 3.3 V I/O banks. Pull-ups for I2C (4.7 kΩ) go on the board, not in the FPGA
 ## First bring-up
 
 1. Pico 2 reads ID (0x00) = 0x54455331 and CAPS (0x0B) = 0x803 (256-word memory, 3 engines).
-2. Load `programs/uart/tx.tas` (BIT = 521 for 115200 baud at 60 MHz) and watch uo[1] with the
+2. Load `sdk/tessera/programs/uart/tx.tas` (BIT = 521 for 115200 baud at 60 MHz) and watch uo[1] with the
    logic analyzer / CP2102.
 3. Then SPI loopback, I2C to a real sensor, CAN between two transceivers, and RX at real baud rates.

@@ -1,0 +1,144 @@
+# SPDX-FileCopyrightText: 2026 Tessera authors
+# SPDX-License-Identifier: Apache-2.0
+"""The host-side API: load programs, configure engines, move data.
+
+    from tessera import Tessera
+    dev = Tessera()                         # simulated chip (golden model)
+    dev = Tessera.serial("/dev/ttyACM0")    # real chip through the USB bridge
+    dev.load(0, "uart/tx.tas", BIT=521)
+    dev.configure(0, pin=pincfg(out_base=uo(1), out_count=1, set_base=uo(1), set_count=1),
+                  shift=shiftcfg(out_right=1), mask=1 << uo(1))
+    dev.start(0b001)
+    dev.push(0, ord("H"))
+"""
+
+from .asm import assemble, assemble_file
+from .regs import (CONFIG_REGS, E_RX, E_STATUS, E_TX, ID_VALUE, R_CAPS, R_CTRL, R_EVT,
+                   R_GPIO_IN, R_GPIO_OE, R_GPIO_OUT, R_ID, R_IMEM_ADDR, R_IMEM_DATA, R_VERSION,
+                   decode_status, ereg)
+from .transport import ModelTransport, SerialTransport
+
+
+class TesseraError(Exception):
+    pass
+
+
+class Tessera:
+    def __init__(self, transport=None):
+        self.t = transport or ModelTransport()
+        self.enabled = 0
+
+    @classmethod
+    def serial(cls, port, **kw):
+        return cls(SerialTransport(port, **kw))
+
+    @property
+    def model(self):
+        """The ChipModel when simulating (pins, recorders), else None."""
+        return getattr(self.t, "model", None)
+
+    @property
+    def clock_hz(self):
+        return self.t.clock_hz
+
+    def clocks(self, hz):
+        """Clocks per period of a frequency, e.g. dev.clocks(115200) bit time for UART."""
+        return round(self.clock_hz / hz)
+
+    # ---------------- chip ----------------
+    def info(self):
+        ident, ver, caps = self.t.read(R_ID), self.t.read(R_VERSION), self.t.read(R_CAPS)
+        if ident != ID_VALUE:
+            raise TesseraError(f"no Tessera found (ID {ident:#010x})")
+        return dict(id="TES1", version=ver, engines=caps & 0xF, program_words=1 << ((caps >> 8) & 0xF))
+
+    def time(self):
+        return self.t.read(0x02)
+
+    # ---------------- programs ----------------
+    def load(self, eng, program, **defines):
+        """Load a program into engine `eng`: a bundled name ("uart/tx.tas"), a path, source
+        text, or a list of words. Returns the words written."""
+        if isinstance(program, (list, tuple)):
+            words = list(program)
+        elif "\n" in program:
+            words = assemble(program, defines)
+        else:
+            words = assemble_file(program, **defines)
+        self.t.write(R_IMEM_ADDR, eng << 8)
+        burst = getattr(self.t, "burst", None)
+        if burst:
+            burst(R_IMEM_DATA, words)
+        else:
+            for w in words:
+                self.t.write(R_IMEM_DATA, w)
+        return words
+
+    def configure(self, eng, **regs):
+        """Write engine configuration registers: pin side shift mask od lc lcdiv cpoly cinit
+        ccfg cxor (see tessera.regs for the encoders). Registers are write-only on chip."""
+        for k, v in regs.items():
+            if k not in CONFIG_REGS:
+                raise TesseraError(f"unknown engine register '{k}'")
+            self.t.write(ereg(eng, CONFIG_REGS[k]), v)
+
+    def start(self, enable_mask, restart_mask=None):
+        """Enable engines; engines in restart_mask (default: the same) restart from PC 0."""
+        if restart_mask is None:
+            restart_mask = enable_mask
+        self.enabled = enable_mask
+        self.t.write(R_CTRL, (restart_mask << 8) | enable_mask)
+
+    def stop(self, mask=None):
+        self.enabled &= ~(mask if mask is not None else 0xF)
+        self.t.write(R_CTRL, self.enabled)
+
+    # ---------------- data ----------------
+    def status(self, eng):
+        return decode_status(self.t.read(ereg(eng, E_STATUS)))
+
+    def push(self, eng, word, tries=1000):
+        """Write a word to the engine's TX FIFO (2 deep), waiting for space."""
+        for _ in range(tries):
+            if self.status(eng)["tx_count"] < 2:
+                self.t.write(ereg(eng, E_TX), word)
+                return
+        raise TesseraError(f"engine {eng}: TX FIFO stayed full")
+
+    def pop(self, eng):
+        return self.t.read(ereg(eng, E_RX))
+
+    def drain(self, eng, n, tries=None):
+        """Read n words from the engine's RX FIFO, polling as they arrive."""
+        got, tries = [], tries or 100 * n + 100
+        for _ in range(tries):
+            if len(got) == n:
+                break
+            if self.status(eng)["rx_count"]:
+                got.append(self.pop(eng))
+        if len(got) != n:
+            raise TesseraError(f"engine {eng}: only {len(got)} of {n} words arrived")
+        return got
+
+    def crc(self, eng):
+        return self.t.read(ereg(eng, 0xE))
+
+    def x(self, eng):
+        return self.t.read(ereg(eng, 0xF))
+
+    # ---------------- pins and events ----------------
+    def gpio(self, out=None, oe=None):
+        if oe is not None:
+            self.t.write(R_GPIO_OE, oe)
+        if out is not None:
+            self.t.write(R_GPIO_OUT, out)
+        return self.t.read(R_GPIO_IN)
+
+    def events(self, value):
+        self.t.write(R_EVT, value)
+
+    def wait(self, clocks):
+        self.t.wait_clocks(clocks)
+
+    def close(self):
+        self.t.close()

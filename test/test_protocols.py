@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Tessera authors
 # SPDX-License-Identifier: Apache-2.0
 #
-# Protocol tests. Every protocol is a program (programs/*.tas) plus configuration;
+# Protocol tests. Every protocol is a program (sdk/tessera/programs/*.tas) plus configuration;
 # nothing here is hard-wired in RTL. Outputs are checked with independent
 # Python decoders/encoders written from the protocol definitions.
 
@@ -11,16 +11,10 @@ import random
 import cocotb
 from cocotb.triggers import ClockCycles, RisingEdge
 
-from tessera_host import (PinRecorder, contains, crc_bits, edge_times, lccfg, pincfg, ref_line,
+from tessera_host import (PinRecorder, contains, crc_bits, edge_times, lccfg, pincfg, prog, ref_line, spi_decode,
                           reset, shiftcfg, sidecfg, stuff, uart_decode)
 
-PROG_DIR = os.path.join(os.path.dirname(__file__), "..", "programs")
 
-
-def prog(name, **defines):
-    text = open(os.path.join(PROG_DIR, name)).read()
-    head = "".join(f".define {k} {v}\n" for k, v in defines.items())
-    return head + text
 
 
 # pin numbers in the 24-bit pin vector
@@ -39,8 +33,9 @@ async def setup_uart_rx(host, eng, pin, bit):
     await host.config(eng, pin=pincfg(in_base=pin), shift=shiftcfg(in_right=1))
 
 
-async def setup_spi(host, eng, mosi, sck, miso, half):
-    await host.load(eng, prog("spi/host.tas", HALF=half))
+async def setup_spi(host, eng, mosi, sck, miso, half, mode=0):
+    cpol, cpha = mode >> 1, mode & 1
+    await host.load(eng, prog("spi/host_cpha1.tas" if cpha else "spi/host.tas", HALF=half, CPOL=cpol))
     await host.config(eng, pin=pincfg(out_base=mosi, out_count=1, in_base=miso),
                       side=sidecfg(base=sck, bits=1),
                       shift=shiftcfg(in_right=0, out_right=0, autopush=1, autopull=1,
@@ -56,11 +51,6 @@ async def uart_drive(dut, host, pin, data, bit):
             host.set_ui(pin, b)
             await ClockCycles(dut.clk, bit)
 
-
-def spi_decode(mosi, sck):
-    """Sample MOSI on SCK rising edges, MSB first."""
-    bits = [mosi[i] for i in range(1, len(sck)) if sck[i - 1] == 0 and sck[i] == 1]
-    return [int("".join(map(str, bits[i:i + 8])), 2) for i in range(0, len(bits) - 7, 8)]
 
 
 @cocotb.test()
@@ -123,6 +113,39 @@ async def test_spi_host_loopback(dut):
     mosi_rec.running = sck_rec.running = False
     assert spi_decode(mosi_rec.samples, sck_rec.samples) == data
     assert got == data, f"looped back {[hex(v) for v in got]}"
+
+
+@cocotb.test()
+async def test_spi_modes_1_2_3(dut):
+    """CPOL/CPHA are firmware: mode 0 above, modes 1-3 here (two programs, one constant)."""
+    for mode in (1, 2, 3):
+        host = await reset(dut)
+        data = [0xA5, 0x3C]
+        mosi_rec, sck_rec = PinRecorder(dut, UO1), PinRecorder(dut, UO2)
+        cocotb.start_soon(mosi_rec.run())
+        cocotb.start_soon(sck_rec.run())
+
+        async def loopback():
+            while True:
+                await RisingEdge(dut.clk)
+                host.set_ui(UI4, (int(dut.uo_out.value) >> 1) & 1)
+        lb = cocotb.start_soon(loopback())
+        await setup_spi(host, 1, UO1, UO2, UI4, half=8, mode=mode)
+        await host.start(0b0010)
+        got = []
+        for d in data:
+            await host.push(1, d << 24)
+            got += [v & 0xFF for v in await host.drain(1, 1)]
+        await ClockCycles(dut.clk, 100)
+        mosi_rec.running = sck_rec.running = False
+        lb.cancel()
+        cpol = mode >> 1
+        sck, mosi = sck_rec.samples, mosi_rec.samples
+        t0 = sck.index(cpol) if cpol else 0            # SCK reaches its idle level first
+        assert sck[-1] == cpol, f"mode {mode}: SCK idles at {sck[-1]}"
+        assert spi_decode(mosi[t0:], sck[t0:], cpol=cpol, cpha=mode & 1) == data, f"mode {mode}"
+        assert got == data, f"mode {mode}: looped back {[hex(v) for v in got]}"
+        dut._log.info(f"SPI mode {mode}: {len(data)} bytes, decoded on the right edge")
 
 
 # (name, width, poly, init, refin, refout, xorout, check) - check values from the CRC catalogue
