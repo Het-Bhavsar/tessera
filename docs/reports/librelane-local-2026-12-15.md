@@ -120,3 +120,13 @@ they are reported, not fatal, in the Tiny Tapeout IHP config.
 Dead ends, recorded so nobody repeats them: `PNR_CORNERS` with all three corners crashes STAMidPNR
 (OpenROAD STA-0103, multi-scene); resizer margins 7.0/6.5 ran for hours for +0.4 ns; cell padding 2
 lengthened wires and raised Metal3 overflow to 2338.
+
+## 17 Dec 2026: antenna and precheck
+
+- GitHub CI (commit a9c56e8, same config, full flow from scratch): setup +0.77 ns slow / +6.40 typ,
+  hold +0.07/+0.30/+0.63 ns, 0 routing violations, **0 antenna violations** (DRT antenna repair
+  6 iterations, margin 20 %), LVS clean, gate-level tests pass.
+- Precheck failed on one KLayout M2.b at (1283.62, 592.8): a 5 nm step where a Via1 pad and a Via2
+  pad of net `cfg_pin[2][0]` stack. Fixed by the post-routing step `Project.FixViaNotches`
+  (819 same-net patches on stacked Via1/Via2 pads). Local re-run from that step: LVS 0, timing
+  unchanged, **Tiny Tapeout precheck passed** (all checks, KLayout SG13CMOS5L DRC clean).

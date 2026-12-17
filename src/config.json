@@ -72,7 +72,7 @@
   "//": "Recipe from TinyTapeout/ttihp-cmos5l-sram-example. See docs/sram-integration.md.",
   "meta": {
     "flow": "Classic",
-    "substituting_steps": { "+OpenROAD.GeneratePDN": "Project.ExtendPowerStripes" }
+    "substituting_steps": { "+OpenROAD.GeneratePDN": "Project.ExtendPowerStripes", "+OpenROAD.DetailedRouting": "Project.FixViaNotches" }
   },
 
   "//": "One row along the bottom edge, spread out (left, centre, right) so logic can sit between them; flipped (FS) so the pins face up.",

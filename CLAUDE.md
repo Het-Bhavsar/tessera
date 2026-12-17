@@ -68,6 +68,7 @@ programs/       protocol programs (.tas assembly) + expected traces
 docs/           info.md (datasheet, required by CI), architecture, ISA, verification, decisions, AI use
 fpga/           Vaaman (Efinix Trion T120) wrapper, constraints, Pico 2 host firmware
 librelane_plugin_sram_pdn.py, odb_stripes.py   SRAM power-stripe LibreLane step (from Tiny Tapeout example, Apache-2.0)
+librelane_plugin_via_notch.py, odb_via_notch.py   post-routing fix for 5 nm Via1/Via2 pad notches (KLayout M2.b)
 ```
 
 ## 6. Commands
