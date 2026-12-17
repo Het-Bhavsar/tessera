@@ -1,0 +1,36 @@
+; NEC infrared receiver, fed by a demodulating IR receiver module (its output is low while
+; the carrier is present). A leader is a low phase still low 8 ms after it began; each bit is
+; read 0.85 ms after its burst ends (low again: 0, still high: 1). A repeat code (2.25 ms
+; space) is told from a frame (4.5 ms space) 2.5 ms after the leader burst ends.
+; Pushes the 32 bits (LSB first on the wire), or 0xFFFFFFFF for a repeat code.
+; Needs: Q8 = clocks per 1 ms, Q25 = clocks per 2.5 ms / 3, S = clocks per 0.85 ms.
+; Config: IN base = pin, IN shift right, JMP_PIN = pin.
+
+start:  wait 0 pin 0            ; carrier starts
+        set t, Q8
+        set y, 6
+l8:     waitt Q8
+        jmp y--, l8
+        waitt 0                 ; 8 ms after the burst began
+        jmp pin, start          ; already high: not a leader
+        wait 1 pin 0            ; leader burst ends
+        set t, Q25
+        waitt Q25
+        waitt Q25
+        waitt 0                 ; 2.5 ms into the space
+        jmp pin, frame
+        set x, 0                ; repeat code: burst already started
+        sub x, 1
+        mov isr, x
+        push block
+        wait 1 pin 0
+        jmp start
+frame:  set y, 31
+rbit:   wait 0 pin 0            ; burst
+        wait 1 pin 0            ; burst ends
+        set t, S
+        waitt 0
+        in pins, 1
+        jmp y--, rbit
+        push block
+        jmp start

@@ -28,7 +28,7 @@ indexed FIFO access, 4th engine, byte-compare instruction.
 | Item | Value |
 |---|---|
 | Process / flow | IHP SG13CMOS5L via Tiny Tapeout `ttihp27a` (GitHub Action `TinyTapeout/tt-gds-action@ttihp27a`, `pdk: ihp-sg13cmos5l`), LibreLane |
-| Area | 8x4 tiles = 1724.16 × 710.64 µm (1.225 mm²). LibreLane (AREA 0): 0.56 mm² of cells + 0.198 mm² SRAM. Keep SYNTH_STRATEGY AREA 0; DELAY 4 does not fit |
+| Area | 8x4 tiles = 1724.16 × 710.64 µm (1.225 mm²). LibreLane (AREA 0), CI 0c990ba: 0.568 mm² of standard cells + 0.148 mm² SRAM (3 macros), 59 % utilization. Keep SYNTH_STRATEGY AREA 0; DELAY 4 does not fit |
 | Core supply | 1.2 V only |
 | Pins | 8 in (`ui_in`), 8 out (`uo_out`), 8 bidir (`uio_in/uio_out/uio_oe`), plus `clk`, `rst_n`, `ena`. No analog pads |
 | I/O | 3.3 V on the demo board; ~10 ns pad round trip and ~66 MHz max toggle are **estimates** (no silicon yet) |
@@ -69,7 +69,8 @@ sdk/            Python SDK (pip install -e sdk): assembler (tessera/asm.py), gol
                 tessera/bench.py + devices.py (board and far-end device models, shared by SDK and cocotb tests),
                 tessera/frames.py (compiles a packet into a program)
 docs/           info.md (datasheet, required by CI), architecture, ISA, verification, decisions, AI use
-fpga/           Vaaman (Efinix Trion T120) wrapper, constraints, Pico 2 host firmware
+fpga/           Vaaman (Efinix Trion T120) wrapper, constraints
+host/           Pico 2 bridge firmware (USB serial -> host SPI), native tests
 librelane_plugin_sram_pdn.py, odb_stripes.py   SRAM power-stripe LibreLane step (from Tiny Tapeout example, Apache-2.0)
 librelane_plugin_via_notch.py, odb_via_notch.py   post-routing fix for 5 nm Via1/Via2 pad notches (KLayout M2.b)
 ```

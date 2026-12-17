@@ -99,6 +99,9 @@ class Tessera:
 
     def push(self, eng, word, tries=1000):
         """Write a word to the engine's TX FIFO (2 deep), waiting for space."""
+        if hasattr(self.t, "push_words"):        # the bridge does the flow control itself
+            self.t.push_words(eng, [word])
+            return
         for _ in range(tries):
             if self.status(eng)["tx_count"] < 2:
                 self.t.write(ereg(eng, E_TX), word)
@@ -111,6 +114,11 @@ class Tessera:
     def drain(self, eng, n, tries=None):
         """Read n words from the engine's RX FIFO, polling as they arrive."""
         got, tries = [], tries or 100 * n + 100
+        if hasattr(self.t, "drain_words"):
+            try:
+                return self.t.drain_words(eng, n, tries)
+            except IOError as e:
+                raise TesseraError(f"engine {eng}: {e}") from e
         for _ in range(tries):
             if len(got) == n:
                 break

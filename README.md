@@ -40,14 +40,21 @@ never Tessera's own tables.
 | **CAN 2.0A data frames** | 500 kbit/s: TX (CRC-15 on chip, stuffing, ACK sampled at 75 % of the slot), RX (destuffing, CRC residue, drives the ACK slot), chip to chip, node model to chip, and no-ACK. **Arbitration inside full frames**: two engines start on the same clock, the loser stops driving at the bit it loses and retries after the winner's frame; both frames acknowledged | model, RTL, GL |
 | **USB packets** | full speed (12 Mbit/s) and low speed (1.5 Mbit/s). Send: SETUP token (CRC5), DATA0 with a GET_DESCRIPTOR request (CRC16), ACK, DATA1 forcing stuff bits; SE0 EOP exactly 2 bit times. **Receive** (up to 8 data bytes per packet): tokens, data, handshakes from a USB host model, and chip to chip | model, RTL, GL |
 | **10BASE-T frames** | 10 Mbit/s. Send: 64-byte frame, preamble, SFD, FCS (CRC-32 on chip, checked with zlib), TP_IDL 2.5 bit times, 100 ns link pulses. **Receive**: Manchester clock recovery, SFD search, FCS checked on chip for frames of any length (64 and 618 bytes tested), a bad FCS caught; the first 8 bytes and the length reported; chip to chip | model, RTL, GL |
+| **WS2812 / NeoPixel LEDs** | the bit shape is **one more line-coder table entry** (3 chips per bit: 100 = 0, 110 = 1, 400 ns chips), added after the RTL was finished; 4 LEDs, two frames; an LED-chain model checks every high and low time against the datasheet windows and latches after 50 µs low | model, RTL |
+| **DMX512** | 250 kbit/s 8N2: BREAK 176 µs, MARK AFTER BREAK 12 µs, start code and slots; received by another engine on the same wire (a BREAK reads as a low stop bit); a DMX receiver model checks break, MAB and every slot | model, RTL |
+| **1-Wire** | standard speed, open drain with pull-up: reset and presence, READ ROM, SKIP ROM + READ SCRATCHPAD, no device; **CRC-8/MAXIM computed by the CRC unit** on chip (residue 0); a DS18B20-like device model checks slot timing | model, RTL |
+| **DALI** (IEC 62386-101, logic level) | 1200 bit/s: forward frames from the line coder (Manchester, idle high), **backward frames through the line decoder with clock recovery** (same table); a control-gear model checks every edge interval, answers queries; DAPC, broadcast, no answer | model (full speed and 1/20 time scale), RTL (1/20 time scale) |
+| **NEC infrared** | the engine makes the **38 kHz carrier** itself on its time grid; an IR receiver model measures every carrier period (36-40 kHz) and decodes the pulse-distance frame; receive side reads a remote through a demodulator model: frames and repeat codes | model (full speed and 1/20 time scale), RTL (1/20 time scale) |
 | CRC | CRC-32/ISO-HDLC, CRC-16/IBM-3740, CRC-15/CAN, CRC-5/USB (catalogue check values) | model, RTL, GL |
-| | CRC-16/USB, CRC-8/SMBUS | model |
+| | CRC-16/USB, CRC-8/SMBUS, CRC-8/MAXIM-DOW | model (CRC-8/MAXIM also RTL, inside 1-Wire) |
 | Line codings (TX) | NRZ, NRZI, Manchester, differential Manchester, biphase mark, Miller | model, RTL, GL |
 | Line decoding (RX) with clock recovery | NRZI + destuffing, Manchester, NRZ + destuffing, transmitter clock ±0.5% off | RTL, GL |
 | **A coding the chip was not built for** | inverted Manchester (G. E. Thomas), defined as a table in the test; TX checked against a reference encoder, RX with the same table | model, RTL, GL |
 | Three protocols at once | UART TX + SPI host + UART RX on three engines | model, RTL, GL |
 
-Bold rows were added as firmware after the RTL was finished: no Verilog changed. The far end of
+Bold rows were added as firmware after the RTL was finished: no Verilog changed. DALI and NEC run at
+1/20 of their real durations in the Verilog tests (every timing constant divided by 20, same programs) to keep
+simulation short; the Python chip model also runs them at full speed (`sdk/tests/full_scale_trial.py`). The far end of
 every new protocol is a device model written from the protocol's specification
 ([`sdk/tessera/devices.py`](sdk/tessera/devices.py)) that runs on the same board model beside
 the Python chip model and beside the Verilog; recorded wires are decoded again independently.
@@ -55,6 +62,10 @@ USB and 10BASE-T are logic level (no transceiver or magnetics on chip). Packet p
 compiled into a program per packet by the SDK because the host SPI link is slower than the wire;
 for the same reason a 10BASE-T receiver reports a frame's header, length and FCS check rather
 than every byte, and a USB receiver holds at most 8 data bytes per packet.
+
+**Host bridge:** [`host/pico2-bridge`](host/pico2-bridge) is the Pico 2 firmware between a PC and the chip's
+SPI port. Its command handler is tested in CI against a model of the SPI register port, the SDK runs through
+it against the chip model (`sdk/tests/test_bridge_e2e.py`), and CI builds the RP2350 image. Not yet run on hardware.
 
 **Not done yet:** FPGA bring-up on the Vicharak Vaaman has not started; there is no hardware
 evidence yet. Full-speed USB packets longer than 8 data bytes and full Ethernet payloads need
@@ -83,10 +94,10 @@ Protocols added later as firmware only, with the far end played by device models
 |---|---|
 | Golden model ([`sdk/tessera/engine_model.py`](sdk/tessera/engine_model.py)) vs RTL, every clock, 23 state items | 30 programs (1 directed + 29 random), ~120k instructions, all 44 sub-operations: 0 mismatches. A planted model bug is caught |
 | Whole-chip model ([`sdk/tessera/chip_model.py`](sdk/tessera/chip_model.py)) vs RTL pins, clock for clock | 12 scenarios (6 line codings, USB stuffing, UART, SPI modes 0-3): identical. Runs at gate level too |
-| cocotb tests (RTL) | 29/29 pass (SRAM build); flip-flop fallback 19 pass, 10 skipped (programs over 16 words) |
-| Gate level, on CI's post-layout netlist (commit a196c7d; the RTL has not changed since) with the PDK cell models | 28/28 functional tests pass, including the 8 new protocol tests and chip model == netlist (lockstep reads internal signals, so it is RTL only) |
+| cocotb tests (RTL) | 37/37 pass (SRAM build); flip-flop fallback 20 pass, 17 skipped (programs over 16 words) |
+| Gate level, on CI's post-layout netlist (commit 0c990ba; the RTL has not changed since a9c56e8) with the PDK cell models | 31/31 functional tests pass, including the 17 Dec protocol tests and chip model == netlist (lockstep reads internal signals, so it is RTL only). The 18 Dec tests (WS2812, DMX512, 1-Wire, DALI, NEC) run in CI's gate-level job from their first push |
 | Formal (SymbiYosys) | FIFOs, CRC unit, line coder, line decoder: 4 proofs pass |
-| SDK tests (pytest) | 51 pass |
+| SDK tests (pytest) | 73 pass, plus DALI and NEC at full speed (`sdk/tests/full_scale_trial.py`) |
 | Tiny Tapeout CI | harden from scratch, precheck, gate-level test: pass. 0 DRC, LVS and antenna errors |
 | Lint | `verilator --lint-only -Wall`: clean |
 

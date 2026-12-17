@@ -1,0 +1,84 @@
+// SPDX-FileCopyrightText: 2026 Tessera authors
+// SPDX-License-Identifier: Apache-2.0
+//
+// Runs the bridge's command handler on a PC against a software model of Tessera's SPI
+// register port (frame format from docs/isa.md): registers, IMEM auto-increment, one engine
+// whose TX FIFO (2 deep) drains into its RX FIFO (2 deep) as value + 1.
+// Build and run: cc -O2 -o test_bridge test_bridge.c bridge.c && ./test_bridge
+
+#include <assert.h>
+#include <stdio.h>
+#include <string.h>
+
+#include "bridge.h"
+
+static uint32_t regs[128], imem[256], txf[2], rxf[2];
+static unsigned imem_addr, ntx, nrx, frames, stall;
+
+static void engine_step(void) {          // the "engine": moves one word per frame when it can
+    if (stall) { stall--; return; }
+    if (ntx && nrx < 2) {
+        rxf[nrx++] = txf[0] + 1;
+        txf[0] = txf[1];
+        ntx--;
+    }
+}
+
+static uint32_t reg_read(uint8_t a) {
+    if (a == 0x00) return 0x54455331;
+    if (a == 0x12) return ntx << 12 | nrx << 15;
+    if (a == 0x11) {
+        uint32_t v = nrx ? rxf[0] : 0;
+        if (nrx) { rxf[0] = rxf[1]; nrx--; }
+        return v;
+    }
+    return regs[a];
+}
+
+static void reg_write(uint8_t a, uint32_t v) {
+    if (a == 0x08) imem_addr = v & 0xFF;
+    else if (a == 0x09) imem[imem_addr++ & 0xFF] = v;
+    else if (a == 0x10) { assert(ntx < 2 && "pushed into a full TX FIFO"); txf[ntx++] = v; }
+    else regs[a] = v;
+}
+
+void bridge_spi_frame(const uint8_t *tx, uint8_t *rx, size_t n) {
+    assert(n == 5);
+    frames++;
+    uint8_t a = tx[0] & 0x7F;
+    uint32_t v = (uint32_t)tx[1] << 24 | (uint32_t)tx[2] << 16 | (uint32_t)tx[3] << 8 | tx[4];
+    rx[0] = 0;
+    if (tx[0] & 0x80) {
+        reg_write(a, v);
+        memset(rx + 1, 0, 4);
+    } else {
+        uint32_t r = reg_read(a);
+        rx[1] = r >> 24; rx[2] = r >> 16; rx[3] = r >> 8; rx[4] = r;
+    }
+    engine_step();
+}
+
+static const char *cmd(const char *line) {
+    static char out[1600];
+    bridge_command(line, out, sizeof out);
+    return out;
+}
+
+int main(void) {
+    assert(!strcmp(cmd("V"), BRIDGE_VERSION));
+    assert(!strcmp(cmd("R 00"), "54455331"));
+    assert(!strcmp(cmd("W 03 deadbeef"), "K"));
+    assert(!strcmp(cmd("R 03"), "deadbeef"));
+    assert(!strcmp(cmd("W 08 00000010"), "K"));
+    assert(!strcmp(cmd("B 09 3 11111111 22222222 33333333"), "K"));
+    assert(imem[0x10] == 0x11111111 && imem[0x12] == 0x33333333 && imem_addr == 0x13);
+    stall = 20;                                   // engine busy: P must wait for FIFO space
+    assert(!strcmp(cmd("P 0 2 a b"), "K"));
+    assert(!strcmp(cmd("D 0 2"), "0000000b 0000000c"));
+    assert(!strcmp(cmd("D 0 1 50"), "E timeout"));
+    assert(!strcmp(cmd("B 09 2 1"), "E short burst at 1"));
+    assert(!strcmp(cmd("X"), "E bad command"));
+    assert(!strcmp(cmd("W 03"), "E bad command"));
+    printf("bridge command tests passed (%u SPI frames)\n", frames);
+    return 0;
+}

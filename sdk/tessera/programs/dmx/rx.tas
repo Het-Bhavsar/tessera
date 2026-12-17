@@ -1,0 +1,18 @@
+; DMX512 receiver: 250 kbit/s 8N2 frames sampled mid-bit on an absolute grid started by each
+; start bit. A BREAK reads as a frame of zeros whose stop bit is low (a framing error); the
+; engine reports it and waits for the MARK AFTER BREAK. Pushes one word per frame:
+; bits 7:0 the byte, bit 8 = the first stop bit (0 together with byte 0 = BREAK).
+; Needs: BIT. Config: IN base = RX pin, IN shift right.
+
+loop:   wait 0 pin 0            ; start bit (or BREAK) begins
+        set t, BIT + BIT / 2    ; middle of data bit 0
+        set x, 7
+bit:    waitt BIT
+        in pins, 1
+        jmp x--, bit
+        waitt BIT
+        in pins, 1              ; first stop bit, in the middle
+        in null, 23             ; byte in 7:0, stop bit in 8
+        push block
+        wait 1 pin 0            ; after a BREAK: wait for the MARK AFTER BREAK
+        jmp loop

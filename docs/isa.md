@@ -58,6 +58,8 @@ Side-set applies while the instruction is presented, including while it stalls.
 bad stuff bit or overflow), 26 RXACTIVE, 27 RXBITS (decoded bits waiting), 28 LCIDLE, 29 CRCBUSY,
 30 TXEMPTY, 31 always 0. The assembler knows these names.
 Bits for OUT/IN to `crc` and `line` travel in wire order: shift-right sends bit 0 first, shift-left sends bit 31 first.
+`in line, n` takes the n oldest received bits with the first one in bit 0 of the n (with IN shift left they
+land in ISR[n-1:0] in that order; reverse with `mov x, ::isr` when the wire is MSB first, as `dali/ctrl.tas` does).
 
 ## Host registers (SPI, 7-bit address)
 

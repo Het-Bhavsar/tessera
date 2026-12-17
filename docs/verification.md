@@ -55,9 +55,18 @@ written from the protocol definitions, not from our RTL or tables.
 | `can_arbitration_full_frames` | two engines start CAN frames on the same clock (0x123, 0x122); the loser checks every recessive bit of SOF/ID/RTR (stuff bits included) at 75 %, stops driving at the lost bit, waits for bus idle and retries; engine 2 acknowledges both; decoder sees two clean acknowledged frames in priority order | RTL, GL | pass |
 | `usb_receive` | full and low speed from a USB host model (SETUP, DATA0 with GET_DESCRIPTOR, ACK, empty DATA1) and chip to chip at full speed (OUT, 8-byte DATA0, NAK); PID check bits and CRC residuals checked | RTL, GL | pass |
 | `10base_t_receive` | 64-byte frame, the same with a flipped FCS bit (caught), a 618-byte frame, and chip to chip; FCS residue from the CRC unit, first 8 bytes and length reported | RTL, GL | pass |
+| `ws2812_led_chain` (test_more_firmware) | 4 LEDs, two frames through the `ws2812` table entry; LED-chain model checks every high/low time against the datasheet windows (T0H/T1H ±150 ns) and the 50 µs latch | RTL | pass |
+| `dmx512_send_and_receive` | engine 0 sends two packets (BREAK 176 µs, MAB 12 µs, start code, 8 slots), engine 1 receives them from the same wire; DMX receiver model checks break, MAB and both stop bits of every slot | RTL | pass |
+| `onewire_read_rom_crc` | reset/presence and READ ROM on an open-drain pin with pull-up; 8 ROM bytes equal the device model's; CRC-8/MAXIM residue 0 from the CRC unit; device model logs no timing errors | RTL | pass |
+| `dali_forward_and_backward_frames` | 1/20 time scale: QUERY CONTROL GEAR PRESENT (0xFF), DAPC 0x80, QUERY ACTUAL LEVEL (0x80), a query to an empty address (no answer); gear model checks every edge interval (TE or 2 TE ±10 %) | RTL | pass |
+| `nec_infrared_send_and_receive` | 1/20 time scale: a frame sent with the engine's own carrier (IR receiver model: every period 36-40 kHz, leader/space/bits within tolerance); a frame, a repeat code and a frame received from a remote model | RTL | pass |
 | `usb_packets` | full and low speed: SETUP (CRC5), DATA0 with a GET_DESCRIPTOR request (CRC16), ACK, DATA1 of 0xFF bytes (stuffing); decoder written from the USB spec (CRC residuals, PID check bits, NRZI, destuffing); EOP SE0 exactly 2 bit times; every J/K run inside a packet a whole number of bit times | RTL, GL | pass |
 | `10base_t_frame` | 64-byte frame: preamble, SFD, FCS from the CRC unit checked with zlib's CRC-32, TP_IDL 2.5 bit times, 100 ns link pulses | RTL, GL | pass |
 | SDK tests for the same protocols on the Python chip model (`sdk/tests/test_more_protocols.py`), same device models and decoders | model | model | 12/12 pass |
+| SDK tests for WS2812, DMX512, 1-Wire (with and without a device), DALI, NEC (`sdk/tests/test_more_firmware.py`) | model | model | 6/6 pass |
+| DALI and NEC at full speed on the chip model (`sdk/tests/full_scale_trial.py`, 18 Dec): DALI TE = 25,000 clocks (416.7 µs), DAPC then QUERY ACTUAL LEVEL answered 0x99, gear model saw no edge-interval errors; NEC carrier measured 38,023-38,047 Hz by the IR receiver model, frame (4, 8) decoded, remote frame (0x10, 0x5A) received | model | model | pass |
+| SDK through the Pico 2 bridge's command handler (C, built natively) to the chip model (`sdk/tests/test_bridge_e2e.py`) | model | model | pass |
+| Bridge command handler against a model of the SPI register port (`host/pico2-bridge/test_bridge.c`, CI `pico2-bridge`) | C | — | pass |
 | `formal/*.sby` (4 proofs) | FIFO occupancy/flags; CRC bound; coder and decoder buffers never overfill and keep unused bits zero; USB stuffing run counter < N — for all inputs | formal (SymbiYosys) | PASS |
 | Verilator `-Wall` | lint | RTL | clean |
 

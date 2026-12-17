@@ -1,11 +1,11 @@
 # SRAM integration (IHP RM_IHPSG13_1P_256x32_c2_bm_bist)
 
 Source of this recipe: the Tiny Tapeout [ttihp-cmos5l-sram-example](https://github.com/TinyTapeout/ttihp-cmos5l-sram-example)
-(commit 15ac9bc), which uses the 256×16 macro. **Status 15 Dec 2026: four macros placed and powered in a local LibreLane run (config in `src/config.json`); routing not yet closed. Not proven in silicon.**
+(commit 15ac9bc), which uses the 256×16 macro. **Status 18 Dec 2026: three macros (one per engine) placed, powered and routed in GitHub CI; LVS clean, Tiny Tapeout precheck passes, gate-level tests pass on the routed netlist (config in `src/config.json`). Not proven in silicon.** The design was cut from four engines to three on 15-16 Dec (area); sections below that mention four macros are the original plan, kept for the record.
 
 ## Facts
 
-- Macro 256×32: 416.64 × 118.78 µm (256×16: 236.8 × 118.78 µm). Four 256×32 ≈ 0.198 mm².
+- Macro 256×32: 416.64 × 118.78 µm (256×16: 236.8 × 118.78 µm). Three 256×32 ≈ 0.148 mm² (the first plan had four, ≈ 0.198 mm²).
 - Ports: `A_CLK, A_MEN, A_WEN, A_REN, A_ADDR[7:0], A_DIN[31:0], A_DLY, A_DOUT[31:0], A_BM[31:0]` plus BIST ports.
 - Supplies `VDD!`, `VDDARRAY!`, `VSS!` are vertical Metal4 columns at 11.24 µm pitch.
 - Tile PDN on CMOS5L is vertical Metal4 only; the `Project.ExtendPowerStripes` step powers the macro.
@@ -26,7 +26,7 @@ Source of this recipe: the Tiny Tapeout [ttihp-cmos5l-sram-example](https://gith
 7. After hardening, check: the extendpowerstripes step log lists stripes on each macro; LVS matches;
    `irdrop.rpt` says all VPWR/VGND shapes are connected.
 
-## Candidate placement (UNTESTED in the flow)
+## Candidate placement (first plan, four macros; superseded)
 
 Die: 1724.16 × 710.64 µm (TinyTapeout/tt-support-tools, `tech/ihp-sg13cmos5l/tile_sizes.yaml`, 8x4).
 
@@ -40,7 +40,8 @@ x on the 3.36 + n × 11.24 grid with each macro clear of the previous one (416.6
 | `eng[2].u_imem.sram` | 76 | 857.60 | 1274.24 |
 | `eng[3].u_imem.sram` | 114 | 1284.72 | 1701.36 |
 
-That leaves ~588 µm of height above the macros for logic. The hierarchical instance names after
+That leaves ~588 µm of height above the macros for logic. **Final placement (in the flow):** three
+macros at x = 3.36, 655.28 and 1284.72 µm, y = 3.78, orientation `FS` (`src/config.json`, `MACROS`). The hierarchical instance names after
 flattening must be checked in the synthesis log of the first run before writing `MACROS`.
 
 ## Order of work

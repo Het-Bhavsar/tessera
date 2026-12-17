@@ -1,0 +1,22 @@
+; WS2812 / NeoPixel LED chain: 24 bits per LED (green, red, blue), MSB first, sent by the
+; line coder with the "ws2812" table: 3 chips per bit, 0 = 100 (0.4 us high, 0.8 us low),
+; 1 = 110 (0.8 us high, 0.4 us low) with 400 ns chips (24 clocks at 60 MHz): 1.2 us per bit.
+; Nothing here is WS2812 hardware: the coding is a table entry.
+; The first LED of a burst is loaded into the coder before it is switched on, so the first
+; chip starts on a chip boundary. When the host has nothing queued (TX FIFO empty) the engine
+; lets the line go idle (low); the LEDs latch once it stays low for more than 50 us, which the
+; driver waits for after the last LED.
+; Host word: one LED per word, colour in bits 31:8 (G 31:24, R 23:16, B 15:8).
+; Config: OUT shift left; LC_CFG = ws2812 table, idle 0, pin = DATA; LC_DIV = chip clocks;
+; JMP_PIN = 30 (TXEMPTY).
+
+top:    pull block
+        out line, 24            ; coder still off: fills its buffer
+        lc on
+next:   jmp pin, drain          ; nothing queued: finish the burst
+        pull block
+        out line, 24
+        jmp next
+drain:  wait 1 lcidle
+        lc off
+        jmp top

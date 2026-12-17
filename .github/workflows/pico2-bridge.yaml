@@ -1,0 +1,37 @@
+name: pico2-bridge
+
+on:
+  push:
+    paths: ["host/pico2-bridge/**", ".github/workflows/pico2-bridge.yaml"]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Command handler tests (native, against a model of the SPI register port)
+        run: |
+          cd host/pico2-bridge
+          cc -Wall -Wextra -Werror -O2 -o test_bridge test_bridge.c bridge.c
+          ./test_bridge
+
+      - name: Toolchain
+        run: sudo apt-get update && sudo apt-get install -y cmake gcc-arm-none-eabi libnewlib-arm-none-eabi build-essential
+
+      - name: Pico SDK
+        run: |
+          git clone --depth 1 --branch 2.1.1 https://github.com/raspberrypi/pico-sdk.git $HOME/pico-sdk
+          cd $HOME/pico-sdk && git submodule update --init --depth 1 lib/tinyusb
+
+      - name: Build for the Pico 2 (RP2350)
+        run: |
+          export PICO_SDK_PATH=$HOME/pico-sdk
+          cmake -S host/pico2-bridge -B build -DPICO_BOARD=pico2
+          cmake --build build -j4
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tessera_bridge_uf2
+          path: build/tessera_bridge.uf2

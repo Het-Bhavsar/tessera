@@ -3,8 +3,8 @@
 """How the SDK reaches a chip. A transport only needs read(addr) and write(addr, value).
 
 ModelTransport   the golden chip model in Python (no simulator, no hardware)
-SerialTransport  a real chip through a USB-serial bridge (fpga/pico2/tessera_bridge.py on
-                 the demo board's RP2040/RP2350, or the same firmware next to the Vaaman FPGA)
+SerialTransport  a real chip through a USB-serial bridge (host/pico2-bridge firmware on a
+                 Pico 2 next to the Vaaman FPGA or the chip)
 """
 
 from .chip_model import ChipModel
@@ -57,11 +57,16 @@ class SerialTransport(Transport):
         W aa vvvvvvvv   ->  K
         R aa            ->  vvvvvvvv
         B aa n v1 v2 .. ->  K          (burst of writes to one address, e.g. IMEM_DATA)
-    Evidence level: written, not yet run on hardware (no silicon; FPGA bring-up pending)."""
+        P e n v1 ..     ->  K          (push into engine e's TX FIFO, flow control on the bridge)
+        D e n [tries]   ->  v1 .. vn   (pop from engine e's RX FIFO, polling on the bridge)
+    Firmware: host/pico2-bridge (command handler tested in CI against a model of the SPI port).
+    Evidence level: not yet run on hardware (no silicon; FPGA bring-up pending)."""
 
-    def __init__(self, port, baud=115200, timeout=1.0, clock_hz=60_000_000):
-        import serial  # pyserial, optional dependency: pip install pyserial
-        self.ser = serial.Serial(port, baud, timeout=timeout)
+    def __init__(self, port, baud=115200, timeout=1.0, clock_hz=60_000_000, ser=None):
+        if ser is None:
+            import serial  # pyserial, optional dependency: pip install pyserial
+            ser = serial.Serial(port, baud, timeout=timeout)
+        self.ser = ser                       # anything with write(bytes) and readline()
         self.clock_hz = clock_hz
 
     def _cmd(self, line):
@@ -79,6 +84,18 @@ class SerialTransport(Transport):
 
     def burst(self, addr, values):
         self._cmd(f"B {addr & 0x7F:02x} {len(values):x} " + " ".join(f"{v & 0xFFFFFFFF:08x}" for v in values))
+
+    def push_words(self, eng, words):
+        for i in range(0, len(words), 64):
+            chunk = words[i:i + 64]
+            self._cmd(f"P {eng:x} {len(chunk):x} " + " ".join(f"{w & 0xFFFFFFFF:08x}" for w in chunk))
+
+    def drain_words(self, eng, n, tries=100000):
+        out = []
+        while len(out) < n:
+            k = min(64, n - len(out))
+            out += [int(v, 16) for v in self._cmd(f"D {eng:x} {k:x} {tries:x}").split()]
+        return out
 
     def wait_clocks(self, n):
         import time

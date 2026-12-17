@@ -921,4 +921,288 @@ class LineRx(Driver):
         return self.dev.drain(self.eng, nwords)
 
 
-__all__ = ["UartTx", "UartRx", "SpiHost", "I2cHost", "I2cBus", "SpiTarget", "JtagHost", "SwdHost", "Ps2Device", "Ps2Host", "CanTx", "CanRx", "UsbTx", "UsbRx", "EthTx", "EthRx", "Crc", "LineTx", "LineRx"]
+# ---------------- added 18 Dec 2026, after the RTL was finished (firmware only) ----------------
+
+class Ws2812(Driver):
+    """WS2812 / NeoPixel LED chain. The coding is the `ws2812` entry of the line-coder table
+    (3 chips per bit: 100 = 0, 110 = 1), not a hardware block: the engine just streams 24-bit
+    words into the coder. `show` sends one colour per LED and waits for the latch time."""
+
+    program = "ws2812/tx.tas"
+
+    def __init__(self, dev, eng, pin, chip_ns=400, latch_us=300):
+        super().__init__(dev, eng)
+        self.chip = round(dev.clock_hz * chip_ns / 1e9)
+        self.latch = round(dev.clock_hz * latch_us / 1e6)
+        dev.load(eng, self.program)
+        dev.configure(eng, **self.regs(pin, self.chip))
+        self.started = False
+
+    @staticmethod
+    def regs(pin, chip):
+        return dict(pin=pincfg(jmp_pin=30), shift=shiftcfg(out_right=0),
+                    lc=lccfg("ws2812", pin, idle=0), lcdiv=chip, mask=1 << pin)
+
+    @staticmethod
+    def word(rgb):
+        r, g, b = rgb
+        return (g & 0xFF) << 24 | (r & 0xFF) << 16 | (b & 0xFF) << 8
+
+    def show(self, colors):
+        words = [self.word(c) for c in colors]
+        for w in words[:2]:                  # fill the FIFO first: no gap on the line
+            self.dev.push(self.eng, w)
+        if not self.started:
+            self._start()
+            self.started = True
+        for w in words[2:]:
+            self.dev.push(self.eng, w)
+        while True:
+            st = self.dev.status(self.eng)
+            if st["tx_count"] == 0 and st["lc_idle"] and st["stalled"]:
+                break
+            self.dev.wait(200)
+        self.dev.wait(self.latch)
+
+
+class DmxTx(Driver):
+    """DMX512 transmitter: BREAK, MARK AFTER BREAK, start code and slots, 250 kbit/s 8N2."""
+
+    program = "dmx/tx.tas"
+
+    def __init__(self, dev, eng, tx, break_us=176, mab_us=12):
+        super().__init__(dev, eng)
+        us = dev.clock_hz / 1e6
+        dev.load(eng, self.program, BIT=dev.clocks(250_000), BRK=round(break_us * us),
+                 MAB=round(mab_us * us))
+        dev.configure(eng, **self.regs(tx))
+        self._start()
+
+    @staticmethod
+    def regs(tx):
+        return dict(pin=pincfg(out_base=tx, out_count=1, set_base=tx, set_count=1),
+                    shift=shiftcfg(out_right=1), mask=1 << tx)
+
+    @staticmethod
+    def words(slots, start_code=0):
+        return [0x100 | start_code] + [v & 0xFF for v in slots]
+
+    def send(self, slots, start_code=0):
+        for w in self.words(slots, start_code):
+            self.dev.push(self.eng, w)
+
+
+class DmxRx(Driver):
+    """DMX512 receiver: a BREAK shows up as a zero frame with a low stop bit."""
+
+    program = "dmx/rx.tas"
+
+    def __init__(self, dev, eng, rx):
+        super().__init__(dev, eng)
+        dev.load(eng, self.program, BIT=dev.clocks(250_000))
+        dev.configure(eng, **self.regs(rx))
+        self._start()
+
+    @staticmethod
+    def regs(rx):
+        return dict(pin=pincfg(in_base=rx), shift=shiftcfg(in_right=1))
+
+    @staticmethod
+    def packets(words):
+        """[(start_code, slots, framing_errors)] from received words. A frame whose first
+        stop bit is low starts a packet: a BREAK, or the tail of one seen mid-frame."""
+        out = []
+        for w in words:
+            if not (w >> 8) & 1:                       # low stop bit: BREAK (as in any
+                out.append([None, bytearray(), 0])     # UART-based DMX receiver)
+            elif out:
+                if out[-1][0] is None:
+                    out[-1][0] = w & 0xFF
+                else:
+                    out[-1][1].append(w & 0xFF)
+                out[-1][2] += 0 if (w >> 8) & 1 else 1
+        return [(sc, bytes(sl), err) for sc, sl, err in out]
+
+    def receive(self, nslots):
+        return self.packets(self.dev.drain(self.eng, nslots + 2))[-1]
+
+
+class OneWire(Commands):
+    """1-Wire host, standard speed: reset/presence, byte writes and reads, CRC-8/MAXIM of the
+    bytes read computed by the engine's CRC unit."""
+
+    RESET, WRITE, READ, CRC = 0, 1, 2, 3
+    program = "onewire/host.tas"
+
+    def __init__(self, dev, eng, dq):
+        super().__init__(dev, eng)
+        dev.load(eng, self.program, US=round(dev.clock_hz / 1e6))
+        dev.configure(eng, **self.regs(dq))
+        self._start()
+
+    @staticmethod
+    def regs(dq):
+        c = crc_regs("CRC-8/MAXIM-DOW")
+        return dict(pin=pincfg(out_base=dq, out_count=1, set_base=dq, set_count=1, in_base=dq),
+                    shift=shiftcfg(in_right=1, out_right=1), mask=1 << dq, od=1 << dq,
+                    cpoly=c["cpoly"], cinit=c["cinit"], ccfg=c["ccfg"], cxor=c["cxor"])
+
+    @classmethod
+    def commands(cls, write=b"", read=0, reset=True, crc=False):
+        cmds = [(cls.RESET, 1)] if reset else []
+        cmds += [(cls.WRITE | (b & 0xFF) << 8, 0) for b in bytes(write)]
+        cmds += [(cls.READ, 1)] * read
+        if crc:
+            cmds.append((cls.CRC, 1))
+        return cmds
+
+    def transaction(self, write=b"", read=0, crc=False):
+        """Reset, write, read. Returns (presence, bytes read, CRC of them or None)."""
+        res = self._run(self.commands(write, read, crc=crc))
+        presence = (res[0] & 1) == 0
+        data = bytes(w & 0xFF for w in res[1:1 + read])
+        return presence, data, (res[-1] & 0xFF) if crc else None
+
+    def read_rom(self):
+        """(presence, 8 ROM bytes, CRC intact)."""
+        p, rom, c = self.transaction(b"\x33", 8, crc=True)
+        return p, rom, c == 0
+
+    def read_scratchpad(self):
+        """SKIP ROM, READ SCRATCHPAD: (presence, 9 bytes, CRC intact)."""
+        p, sp, c = self.transaction(b"\xcc\xbe", 9, crc=True)
+        return p, sp, c == 0
+
+
+class Dali(Commands):
+    """DALI control device (IEC 62386-101, logic level): Manchester forward frames from the
+    line coder, backward frames through the line decoder with clock recovery, same table.
+    `time_scale` > 1 runs every duration that many times faster (used in RTL simulation)."""
+
+    program = "dali/ctrl.tas"
+    NO_ANSWER = 0x200
+
+    def __init__(self, dev, eng, tx, rx, time_scale=1, window_te=30):
+        super().__init__(dev, eng)
+        self.te = round(dev.clock_hz / 2400 / time_scale)
+        dev.load(eng, self.program, TE=self.te, TMO=max(1, window_te * self.te // 66))
+        dev.configure(eng, **self.regs(tx, rx, self.te))
+        self._start()
+
+    @staticmethod
+    def regs(tx, rx, te):
+        return dict(pin=pincfg(set_base=tx, set_count=1, jmp_pin=26),
+                    shift=shiftcfg(in_right=0, out_right=0),
+                    lc=lccfg("manchester", tx, idle=1), lcdiv=te | rxcfg(rx, eof_n=4),
+                    mask=1 << tx)
+
+    @staticmethod
+    def word(addr_byte, data_byte, answer):
+        return 1 << 31 | ((addr_byte & 0xFF) << 8 | (data_byte & 0xFF)) << 15 | int(answer) << 14
+
+    @classmethod
+    def answer(cls, w):
+        """Backward frame byte, None for no answer; raises on a malformed frame."""
+        if w == cls.NO_ANSWER:
+            return None
+        if (w >> 8) & 1 != 1 or w >> 9:
+            raise TesseraError(f"DALI backward frame malformed: {w:#x}")
+        return w & 0xFF
+
+    def send(self, addr_byte, data_byte, answer=False):
+        while self.dev.status(self.eng)["tx_count"] >= 2:
+            self.dev.wait(self.te)
+        self.dev.push(self.eng, self.word(addr_byte, data_byte, answer))
+        if not answer:
+            return None
+        # a forward frame, the answer window and a backward frame last ~100 TE
+        return self.answer(self.dev.drain(self.eng, 1, tries=max(1000, self.te // 3))[0])
+
+    def dapc(self, short, level):
+        """Direct arc power control: short address 0-63, or None for broadcast."""
+        self.send(0xFE if short is None else short << 1, level)
+
+    def command(self, short, cmd):
+        self.send(0xFF if short is None else short << 1 | 1, cmd)
+
+    def query(self, short, cmd):
+        return self.send(0xFF if short is None else short << 1 | 1, cmd, answer=True)
+
+
+def _nec_timing(clock_hz, carrier_hz, time_scale):
+    clk = clock_hz / time_scale
+    c = round(clk / (2 * carrier_hz))
+    u = clk * 562.5e-6
+    nb, nl = round(u / (2 * c)), round(16 * u / (2 * c))
+    burst = nb * 2 * c
+    ls = round(24 * u) - nl * 2 * c
+    lsq = ls // 5
+    s1 = round(4 * u) - burst
+    return dict(C=c, NB=nb, NL=nl, LS1=ls - 4 * lsq, LSQ=lsq, S0=round(2 * u) - burst,
+                S1A=s1 // 2, S1B=s1 - s1 // 2)
+
+
+class NecTx(Driver):
+    """NEC infrared remote transmitter: the engine makes the 38 kHz carrier and the pulse
+    distance coding on its absolute time grid. Drive an IR LED (through a transistor)."""
+
+    program = "ir/nec_tx.tas"
+
+    def __init__(self, dev, eng, pin, carrier_hz=38_000, time_scale=1):
+        super().__init__(dev, eng)
+        self.timing = _nec_timing(dev.clock_hz, carrier_hz, time_scale)
+        dev.load(eng, self.program, **self.timing)
+        dev.configure(eng, **self.regs(pin))
+        self._start()
+
+    @staticmethod
+    def regs(pin):
+        return dict(pin=pincfg(set_base=pin, set_count=1), shift=shiftcfg(out_right=1),
+                    mask=1 << pin)
+
+    @staticmethod
+    def code(addr, cmd):
+        return (addr & 0xFF) | (~addr & 0xFF) << 8 | (cmd & 0xFF) << 16 | (~cmd & 0xFF) << 24
+
+    def send(self, addr, cmd):
+        self.dev.push(self.eng, self.code(addr, cmd))
+
+
+class NecRx(Driver):
+    """NEC infrared receiver behind a demodulating IR receiver module (active low)."""
+
+    program = "ir/nec_rx.tas"
+    REPEAT = 0xFFFFFFFF
+
+    def __init__(self, dev, eng, pin, time_scale=1):
+        super().__init__(dev, eng)
+        self.time_scale = time_scale
+        dev.load(eng, self.program, **self.defines(dev.clock_hz, time_scale))
+        dev.configure(eng, **self.regs(pin))
+        self._start()
+
+    @staticmethod
+    def defines(clock_hz, time_scale=1):
+        clk = clock_hz / time_scale
+        return dict(Q8=round(clk * 1e-3), Q25=round(clk * 2.5e-3 / 3), S=round(clk * 0.85e-3))
+
+    @staticmethod
+    def regs(pin):
+        return dict(pin=pincfg(in_base=pin, jmp_pin=pin), shift=shiftcfg(in_right=1))
+
+    @classmethod
+    def decode(cls, w):
+        """("repeat",) or (address, command, inverted copies correct)."""
+        if w == cls.REPEAT:
+            return ("repeat",)
+        a, na, c, nc = w & 0xFF, (w >> 8) & 0xFF, (w >> 16) & 0xFF, w >> 24
+        return (a, c, a ^ na == 0xFF and c ^ nc == 0xFF)
+
+    def receive(self, n=1, timeout_ms=150):
+        """n frames or repeat codes, waiting up to timeout_ms (at full time scale) for each."""
+        tries = n * round(self.dev.clock_hz / self.time_scale * timeout_ms / 1000) // 1000 + 200
+        return [self.decode(w) for w in self.dev.drain(self.eng, n, tries=tries)]
+
+
+__all__ = ["UartTx", "UartRx", "SpiHost", "I2cHost", "I2cBus", "SpiTarget", "JtagHost", "SwdHost", "Ps2Device", "Ps2Host", "CanTx", "CanRx", "UsbTx", "UsbRx", "EthTx", "EthRx", "Crc", "LineTx", "LineRx", "Ws2812", "DmxTx", "DmxRx", "OneWire", "Dali",
+           "NecTx", "NecRx"]

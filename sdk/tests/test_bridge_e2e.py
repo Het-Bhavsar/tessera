@@ -1,0 +1,83 @@
+# SPDX-FileCopyrightText: 2026 Tessera authors
+# SPDX-License-Identifier: Apache-2.0
+"""The SDK -> Pico 2 bridge -> SPI path, on a PC: SerialTransport sends its line protocol to
+the bridge firmware's own command handler (host/pico2-bridge/bridge.c, built natively with
+model_link.c), whose SPI frames are decoded here into register accesses on the Python chip
+model. Then a UART loopback runs through it: program loading (B), pushes (P), drains (D)."""
+
+import os
+import shutil
+import subprocess
+
+import pytest
+
+from tessera import Tessera
+from tessera.bench import Bench, attach_model
+from tessera.protocols import UartRx, UartTx
+from tessera.regs import ui, uo
+from tessera.transport import ModelTransport, SerialTransport
+
+BRIDGE = os.path.join(os.path.dirname(__file__), "..", "..", "host", "pico2-bridge")
+
+
+class BridgeLink:
+    """A serial port whose far end is the bridge's command handler; SPI frames it sends come
+    back here and go to the chip model, one 5-byte register frame at a time."""
+
+    def __init__(self, exe, model_t):
+        self.p = subprocess.Popen([exe], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+        self.m, self.frames = model_t, 0
+
+    def write(self, data):
+        self.p.stdin.write(data.decode())
+        self.p.stdin.flush()
+
+    def readline(self):
+        while True:
+            line = self.p.stdout.readline()
+            if line.startswith("= "):
+                return (line[2:]).encode()
+            assert line.startswith("F "), line
+            tx = bytes.fromhex(line[2:].strip())
+            self.frames += 1
+            addr, value = tx[0] & 0x7F, int.from_bytes(tx[1:5], "big")
+            if tx[0] & 0x80:
+                self.m.write(addr, value)
+                rx = bytes(5)
+            else:
+                rx = bytes(1) + self.m.read(addr).to_bytes(4, "big")
+            self.p.stdin.write("S " + rx.hex() + "\n")
+            self.p.stdin.flush()
+
+    def close(self):
+        self.p.stdin.close()
+        self.p.wait()
+
+
+class LinkedTransport(SerialTransport):
+    def __init__(self, link, model_t):
+        super().__init__(None, ser=link)
+        self.m = model_t
+
+    def wait_clocks(self, n):
+        self.m.model.tick(int(n))
+
+
+@pytest.mark.skipif(shutil.which("cc") is None, reason="needs a C compiler")
+def test_sdk_through_bridge_firmware(tmp_path):
+    exe = str(tmp_path / "model_link")
+    subprocess.check_call(["cc", "-O2", "-o", exe, os.path.join(BRIDGE, "model_link.c"),
+                           os.path.join(BRIDGE, "bridge.c")])
+    mt = ModelTransport()
+    link = BridgeLink(exe, mt)
+    dev = Tessera(LinkedTransport(link, mt))
+    assert dev.info()["id"] == "TES1"
+    b = attach_model(Bench(), mt.model)
+    b.net("line", [uo(1), ui(3)], push_pull=True)
+    tx = UartTx(dev, 0, uo(1), baud=1_000_000)          # first: the line idles high
+    rx = UartRx(dev, 1, ui(3), baud=1_000_000)
+    for chunk in (b"Tes", b"ser", b"a!"):                # 3 bytes fit the RX side (FIFO + ISR)
+        tx.write(chunk)
+        assert rx.read(len(chunk)) == chunk
+    assert link.frames > 50
+    link.close()

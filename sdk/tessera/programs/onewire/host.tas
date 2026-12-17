@@ -1,0 +1,75 @@
+; 1-Wire host (standard speed): reset/presence, write and read bytes, on one open-drain pin
+; with a pull-up. Every slot edge sits on the absolute time grid (US = clocks per us).
+; Command word (OUT shift right): bits 1:0 op, bits 15:8 byte for WRITE.
+;   op 0 RESET: 480 us low, release, sample presence 70 us later, 410 us recovery;
+;               pushes the presence bit (0 = a device answered) and clears the CRC.
+;   op 1 WRITE byte, LSB first: 1 = 6 us low + 64 us released, 0 = 60 us low + 10 us.
+;   op 2 READ byte: per bit 6 us low, release, sample at 15 us, slot 70 us; the byte also
+;               goes through the CRC unit (CRC-8/MAXIM); pushes the byte.
+;   op 3 CRC: pushes the CRC of the bytes read since the last reset (0 = intact).
+; Config: OUT, SET and IN base = DQ (count 1), OUT and IN shift right, ODMASK = PINMASK = DQ,
+; CRC-8/MAXIM-DOW. Needs: US.
+
+        set pins, 1             ; released
+        set pindirs, 1
+cmd:    pull block
+        out x, 2
+        out null, 6             ; OSR now holds the WRITE byte in 7:0
+        jmp !x, reset
+        sub x, 1
+        jmp !x, write
+        sub x, 1
+        jmp !x, read
+        mov isr, crc            ; op 3
+        push block
+        jmp cmd
+
+reset:  crcinit
+        set t, 1
+        waitt 480 * US
+        set pins, 0             ; reset pulse
+        waitt 70 * US
+        set pins, 1             ; release
+        waitt 410 * US
+        in pins, 1              ; presence: low if a device answers
+        in null, 31
+        push block
+        waitt 0                 ; end of the 410 us recovery
+        jmp cmd
+
+write:  set y, 7
+wbit:   set t, 1
+        out x, 1
+        jmp !x, w0
+        waitt 6 * US
+        set pins, 0
+        waitt 64 * US
+        set pins, 1
+        waitt 2 * US            ; end of slot + recovery
+        waitt 0
+        jmp y--, wbit
+        jmp cmd
+w0:     waitt 60 * US
+        set pins, 0
+        waitt 10 * US
+        set pins, 1
+        waitt 2 * US
+        waitt 0
+        jmp y--, wbit
+        jmp cmd
+
+read:   set y, 7
+rbit:   set t, 1
+        waitt 6 * US
+        set pins, 0             ; start the slot
+        waitt 9 * US
+        set pins, 1             ; release; the device holds the line low for a 0
+        waitt 57 * US
+        in pins, 1              ; sample 15 us into the slot
+        waitt 0                 ; end of slot + recovery
+        jmp y--, rbit
+        in null, 24             ; byte in 7:0
+        mov osr, isr
+        out crc, 8              ; LSB first, as on the wire
+        push block
+        jmp cmd

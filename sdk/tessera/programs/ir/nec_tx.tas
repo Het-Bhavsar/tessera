@@ -1,0 +1,38 @@
+; NEC infrared remote transmitter. The engine makes the carrier itself: every carrier edge
+; is placed on the absolute time grid (half period C clocks; 791 = 37.9 kHz at 60 MHz).
+; Frame: leader burst of NL carrier periods (9 ms), space (4.5 ms), 32 bits LSB first by
+; pulse distance (a burst of NB periods = 562.5 us, then a space so the bit lasts 1.125 ms
+; for 0 or 2.25 ms for 1), and a final burst. The pin is low between bursts.
+; Host word: the 32 bits (address, ~address, command, ~command, LSB first).
+; Needs: C, NL, NB, LS1 + 4 x LSQ (leader space), S0 (bit 0 space after the burst),
+; S1A + S1B (bit 1 space; waits are 16-bit). The driver computes them. Config: SET base = pin, OUT shift right.
+
+        set pins, 0
+next:   pull block
+        set t, 1
+        set y, NL - 1
+lead:   waitt C
+        set pins, 1
+        waitt C
+        set pins, 0
+        jmp y--, lead
+        waitt LS1               ; leader space: LS1 + 4 x LSQ
+        set x, 3
+lsp:    waitt LSQ
+        jmp x--, lsp
+bits:   set y, NB - 1
+burst:  waitt C
+        set pins, 1
+        waitt C
+        set pins, 0
+        jmp y--, burst
+        jmp !osre, data
+        waitt 0                 ; final burst done
+        jmp next
+data:   out x, 1
+        jmp !x, zero
+        waitt S1A
+        waitt S1B
+        jmp bits
+zero:   waitt S0
+        jmp bits

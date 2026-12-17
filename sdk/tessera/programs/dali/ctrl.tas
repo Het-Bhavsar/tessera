@@ -1,0 +1,43 @@
+; DALI control device (IEC 62386-101 physical/data link layer, logic level): sends a forward
+; frame and listens for a backward frame. Forward frame: start bit (1) and 16 bits (address
+; byte, data byte) MSB first, Manchester (1 = low then high), half-bit TE clocks, line idle
+; high. Sent by the line coder (manchester table, idle high). The backward frame (start bit
+; and 8 bits) is received by the line decoder with clock recovery, using the same table.
+; Host word: bit 31 = 1 (start bit), bits 30:15 the forward frame, bit 14 = 1: wait for an
+; answer. Result (when asked): bits 8:0 the received start bit and byte, or 0x200 when no
+; backward frame starts within the answer window (TMO loop passes of 66 clocks).
+; Config: SET base = DALI TX pin (count 1), OUT shift left, IN shift left,
+; LC_CFG = manchester, idle 1, pin = DALI TX pin;
+; LC_DIV = TE | rxcfg(RX pin, eof_n = 4); JMP_PIN = 26 (RXACTIVE). Needs: TE, TMO.
+
+        set pins, 1             ; bus idle (high) while the coder is off
+        jmp gap                 ; idle for 23 TE before the first frame too
+cmd:    pull block
+        out line, 17            ; start bit + 16 bits, into the coder while it is off
+        lc on                   ; so the first chip starts on a chip boundary
+        out x, 1                ; answer wanted?
+        wait 1 lcidle           ; frame sent, line back to idle (high)
+        lc off
+        jmp !x, gap
+        lc rxon
+        set y, TMO
+listen: jmp pin, got   [31]     ; RXACTIVE: a backward frame started
+        jmp y--, listen [31]
+        lc rxoff
+        set x, 0x200            ; no answer
+        mov isr, x
+        push block
+        jmp gap
+got:    in line, 9              ; start bit + 8 bits; the first one lands in bit 0
+        wait 1 gpio 24          ; end of frame
+        lc rxoff
+        mov x, ::isr            ; reverse: MSB-first frame, start bit in bit 8
+        shr x, 23
+        mov isr, x
+        push block
+gap:    set t, TE                   ; 23 TE before the next forward frame (stop condition
+        set y, 21                   ; plus settling time)
+gl:     waitt TE
+        jmp y--, gl
+        waitt 0
+        jmp cmd

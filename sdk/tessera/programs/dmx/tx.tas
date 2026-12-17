@@ -1,0 +1,28 @@
+; DMX512 transmitter (ANSI E1.11): 250 kbit/s, 8N2, LSB first. A packet starts with a BREAK
+; (line low for BRK clocks, >= 88 us) and a MARK AFTER BREAK (high for MAB clocks, >= 8 us),
+; then the start code and up to 512 slots. Every edge sits on an exact BIT grid.
+; Host word: bits 7:0 the slot value; bit 8 = 1: send BREAK + MAB first (the value is then
+; the start code). Needs: BIT (240 = 4 us), BRK, MAB.
+; Config: OUT and SET base = TX pin (count 1), OUT shift right.
+
+        set pins, 1             ; mark (idle)
+next:   pull block
+        mov x, osr
+        shr x, 8                ; x = new-packet flag
+        set t, 1
+        jmp !x, slot
+        waitt BRK               ; passes at once
+        set pins, 0             ; BREAK
+        waitt MAB
+        set pins, 1             ; MARK AFTER BREAK
+slot:   waitt BIT
+        set pins, 0             ; start bit
+        set y, 7
+bit:    waitt BIT
+        out pins, 1             ; data bit, LSB first
+        jmp y--, bit
+        waitt BIT
+        set pins, 1             ; stop bit 1
+        waitt BIT
+        waitt 0                 ; end of stop bit 2
+        jmp next

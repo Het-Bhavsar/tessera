@@ -78,6 +78,9 @@ LINE_CODES = {
     "diffman":    (line_table({(p, b): ([0, 1] if b else [1, 1]) for p in (0, 1) for b in (0, 1)}), 2, 1),
     "bmc":        (line_table({(p, b): ([1, 1] if b else [1, 0]) for p in (0, 1) for b in (0, 1)}), 2, 1),
     "miller":     (line_table({(0, 1): [0, 1], (1, 1): [0, 1], (0, 0): [1, 0], (1, 0): [0, 0]}), 2, 1),
+    # WS2812 LED data, added 18 Dec 2026 after the RTL was finished: 3 chips per bit,
+    # 0 = 100 (short high), 1 = 110 (long high). A table entry, not a hardware block.
+    "ws2812":     (line_table({(p, b): ([1, 1, 0] if b else [1, 0, 0]) for p in (0, 1) for b in (0, 1)}), 3, 0),
 }
 
 
@@ -102,6 +105,7 @@ CRC_PRESETS = {
     "CRC-15/CAN":      (15, 0x4599, 0x0000, 0, 0, 0x0000, 0x059E),
     "CRC-8/SMBUS":     (8, 0x07, 0x00, 0, 0, 0x00, 0xF4),
     "CRC-5/USB":       (5, 0x05, 0x1F, 1, 1, 0x1F, 0x19),
+    "CRC-8/MAXIM-DOW": (8, 0x31, 0x00, 1, 1, 0x00, 0xA1),
 }
 
 

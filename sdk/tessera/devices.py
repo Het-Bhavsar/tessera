@@ -571,3 +571,390 @@ class EthPhy(Device):
         else:
             self._chips = []
             self.drive[self.net] = 0
+
+
+# ---------------- added 18 Dec 2026 ----------------
+
+class Ws2812Chain(Device):
+    """WS2812B LEDs daisy-chained on one data net (datasheet timing: T0H 0.4 us, T1H 0.8 us,
+    T0L 0.85 us, T1L 0.45 us, each +-150 ns; reset/latch: low for more than 50 us). The first
+    LED keeps the first 24 bits (G, R, B, MSB first) after a latch and passes the rest on.
+    Timing outside the windows is recorded in `errors`; latched frames in `frames`."""
+
+    def __init__(self, net, n, clock_hz=60_000_000):
+        super().__init__()
+        us = clock_hz / 1e6
+        self.net, self.n = net, n
+        self.t0h, self.t1h = (0.25 * us, 0.55 * us), (0.65 * us, 0.95 * us)
+        self.tlow_min, self.latch = 0.3 * us, 50 * us
+        self.split = 0.625 * us
+        self.prev, self.edge = 0, 0
+        self.bits, self.frames, self.errors = [], [], []
+
+    def clock(self, lv, now):
+        v = lv[self.net]
+        if v != self.prev:
+            dur = now - self.edge
+            if v == 0:                                  # end of a high time: one bit
+                if self.t0h[0] <= dur <= self.t0h[1]:
+                    self.bits.append(0)
+                elif self.t1h[0] <= dur <= self.t1h[1]:
+                    self.bits.append(1)
+                else:
+                    self.errors.append(("high", now, dur))
+                    self.bits.append(int(dur > self.split))
+            elif self.bits and dur < self.tlow_min:
+                self.errors.append(("low", now, dur))
+            self.prev, self.edge = v, now
+        elif v == 0 and self.bits and now - self.edge > self.latch:
+            leds = []
+            for i in range(min(self.n, len(self.bits) // 24)):
+                w = 0
+                for b in self.bits[24 * i:24 * i + 24]:
+                    w = w << 1 | b
+                leds.append(((w >> 8) & 0xFF, w >> 16, w & 0xFF))   # (r, g, b)
+            self.frames.append(leds)
+            self.bits = []
+
+
+class DmxReceiver(Device):
+    """DMX512 receiver (ANSI E1.11): BREAK = line low for >= 88 us, MARK AFTER BREAK high for
+    >= 8 us, then 8N2 slots at 250 kbit/s sampled mid-bit (both stop bits must be high).
+    `packets` holds (start code, slot bytes); `errors` framing or timing errors."""
+
+    def __init__(self, net, clock_hz=60_000_000):
+        super().__init__()
+        self.net = net
+        self.bit = clock_hz / 250_000
+        self.brk, self.mab = 88e-6 * clock_hz, 8e-6 * clock_hz
+        self.prev, self.fall, self.rise = 1, 0, 0
+        self.samples, self.frame = [], []
+        self.packets, self.errors = [], []
+        self.after_break = False
+
+    def clock(self, lv, now):
+        v = lv[self.net]
+        if self.samples:
+            if now >= self.samples[0]:
+                self.samples.pop(0)
+                self.frame.append(v)
+                if not self.samples:
+                    self._frame_done()
+        if v != self.prev:
+            if v == 1:
+                if now - self.fall >= self.brk:
+                    self.packets.append([None, bytearray()])
+                    self.after_break = True
+                    self.samples, self.frame = [], []
+                self.rise = now
+            elif not self.samples:
+                if self.after_break and now - self.rise < self.mab:
+                    self.errors.append(("mab", now, now - self.rise))
+                self.after_break = False
+                self.fall = now
+                self.samples = [round(now + (k + 0.5) * self.bit) for k in range(1, 11)]
+                self.frame = []
+            self.prev = v
+
+    def _frame_done(self):
+        bits, stops = self.frame[:8], self.frame[8:]
+        if stops != [1, 1]:
+            if any(bits):
+                self.errors.append(("framing", bits, stops))
+            return                                      # zeros + low stop: a BREAK
+        b = sum(x << i for i, x in enumerate(bits))
+        if self.packets:
+            if self.packets[-1][0] is None:
+                self.packets[-1][0] = b
+            else:
+                self.packets[-1][1].append(b)
+
+
+def crc8_maxim(data):
+    """CRC-8/MAXIM-DOW (Dallas 1-Wire): poly x^8 + x^5 + x^4 + 1, reflected, init 0."""
+    c = 0
+    for byte in data:
+        c ^= byte
+        for _ in range(8):
+            c = (c >> 1) ^ 0x8C if c & 1 else c >> 1
+    return c
+
+
+class OneWireDevice(Device):
+    """1-Wire device at standard speed (Maxim timing), DS18B20-like: 64-bit ROM (family 0x28,
+    48-bit serial, CRC-8), scratchpad with a temperature. Reset = low for >= 480 us (accepted
+    from 440 us); presence pulse 30 us after the rising edge, 120 us long. Every slot starts at
+    the host's falling edge; written bits are sampled 30 us later; to send a 0 the device holds
+    the line low for 30 us. ROM commands READ ROM 0x33, SKIP ROM 0xCC, MATCH ROM 0x55; function
+    commands READ SCRATCHPAD 0xBE, CONVERT T 0x44. Records `log` of (command, bytes)."""
+
+    def __init__(self, net, serial=0x0000_0A1B_2C3D, temp_c16=0x0191, clock_hz=60_000_000):
+        super().__init__()
+        us = clock_hz / 1e6
+        self.net, self.us = net, us
+        rom = bytes([0x28]) + serial.to_bytes(6, "little")
+        self.rom = rom + bytes([crc8_maxim(rom)])
+        sp = bytes([temp_c16 & 0xFF, temp_c16 >> 8, 0x4B, 0x46, 0x7F, 0xFF, 0x0F, 0x10])
+        self.scratch = sp + bytes([crc8_maxim(sp)])
+        self.prev, self.fall, self.line_fall = 1, 0, 0
+        self.release_at = None
+        self.sample_at = None
+        self.presence_at = None
+        self.state, self.rx, self.tx = "idle", [], []
+        self.log, self.resets, self.errors = [], 0, []
+
+    def clock(self, lv, now):
+        v = lv[self.net]
+        if self.presence_at is not None and now >= self.presence_at:
+            self.drive[self.net] = 0
+            self.release_at, self.presence_at = now + round(120 * self.us), None
+        if self.release_at is not None and now >= self.release_at:
+            self.drive[self.net] = None
+            self.release_at = None
+        if self.sample_at is not None and now >= self.sample_at:
+            self.sample_at = None
+            self._bit_in(v)
+        if v != self.prev:
+            if v == 0:
+                self.line_fall = now
+            if v == 0 and self.drive.get(self.net) is None and self.release_at is None:
+                self.fall = now                          # host starts a slot (or a reset)
+                if self.state == "send" and self.tx:
+                    if self.tx.pop(0) == 0:
+                        self.drive[self.net] = 0
+                        self.release_at = now + round(30 * self.us)
+                    if not self.tx:
+                        self.state = "idle"
+                elif self.state in ("rom", "match", "func"):
+                    self.sample_at = now + round(30 * self.us)
+            elif v == 1 and now - self.line_fall >= 440 * self.us:
+                self.resets += 1
+                self.sample_at = None
+                self.state, self.rx, self.tx = "rom", [], []
+                self.presence_at = now + round(30 * self.us)
+            self.prev = v
+
+    def _bit_in(self, b):
+        self.rx.append(b)
+        if self.state == "match" and len(self.rx) == 64:
+            got = bytes(sum(self.rx[8 * i + k] << k for k in range(8)) for i in range(8))
+            self.rx = []
+            self.log.append(("match", got))
+            self.state = "func" if got == self.rom else "idle"
+            return
+        if self.state == "match" or len(self.rx) < 8:
+            return
+        byte = sum(x << i for i, x in enumerate(self.rx))
+        self.rx = []
+        if self.state == "rom":
+            self.log.append(("rom", byte))
+            if byte == 0x33:
+                self._send(self.rom)
+            elif byte == 0xCC:
+                self.state = "func"
+            elif byte == 0x55:
+                self.state = "match"
+            else:
+                self.errors.append(("rom command", byte))
+                self.state = "idle"
+        elif self.state == "func":
+            self.log.append(("func", byte))
+            if byte == 0xBE:
+                self._send(self.scratch)
+            elif byte != 0x44:
+                self.errors.append(("function command", byte))
+                self.state = "idle"
+
+    def _send(self, data):
+        self.tx = [(byte >> i) & 1 for byte in data for i in range(8)]
+        self.state = "send"
+
+
+class DaliGear(Device):
+    """DALI control gear (IEC 62386-101/102 subset, logic level, bus idle high) at a short
+    address. Forward frames: Manchester, 1 = low then high, half-bit TE; every edge interval
+    must be TE or 2 TE within +-10 %. Applies DAPC (S = 0) and commands OFF 0x00,
+    RECALL MAX 0x05; answers QUERY CONTROL GEAR PRESENT 0x91 (0xFF) and QUERY ACTUAL LEVEL 0xA0
+    with a backward frame (start bit + 8 bits) `reply_te` half-bits after the forward frame."""
+
+    def __init__(self, tx_net, rx_net, short, te, reply_te=16):
+        super().__init__()
+        self.tx, self.rx, self.short, self.te, self.reply_te = tx_net, rx_net, short, te, reply_te
+        self.level, self.frames, self.errors, self.answers = 0, [], [], []
+        self.prev, self.edges, self.start, self.rise = None, [], None, None
+        self.out, self.out_at = [], None
+        self.drive[rx_net] = 1
+
+    def clock(self, lv, now):
+        v = lv[self.tx]
+        if self.prev is None:
+            self.prev = v
+            if v == 1:
+                self.rise = now
+        if v != self.prev:
+            if v == 1 and self.start is None:
+                self.rise = now
+            if self.start is None and v == 0:
+                if self.rise is not None and now - self.rise >= 2 * self.te:   # bus was idle
+                    self.start, self.edges = now, [now]
+            elif self.start is not None:
+                self.edges.append(now)
+            self.prev = v
+        if self.start is not None and v == 1 and now - self.edges[-1] > 3 * self.te:
+            self._frame(self.edges)
+            self.start = None
+        if self.out_at is not None and now >= self.out_at:
+            if self.out:
+                self.drive[self.rx] = self.out.pop(0)
+            else:
+                self.drive[self.rx], self.out_at = 1, None
+
+    def _frame(self, edges):
+        te = self.te
+        for a, b in zip(edges, edges[1:]):
+            d = b - a
+            if not (0.9 * te <= d <= 1.1 * te or 1.8 * te <= d <= 2.2 * te):
+                self.errors.append(("edge interval", d))
+        t0, bits = edges[0], []
+        level = lambda t: 1 if sum(1 for e in edges if e <= t) % 2 == 0 else 0
+        for k in range(17):
+            a, b = level(t0 + (2 * k + 0.5) * te), level(t0 + (2 * k + 1.5) * te)
+            if (a, b) == (0, 1):
+                bits.append(1)
+            elif (a, b) == (1, 0):
+                bits.append(0)
+            else:
+                self.errors.append(("bit", k))
+                return
+        if bits[0] != 1:
+            self.errors.append(("start bit",))
+            return
+        a = sum(b << (7 - i) for i, b in enumerate(bits[1:9]))
+        d = sum(b << (7 - i) for i, b in enumerate(bits[9:17]))
+        self.frames.append((a, d))
+        if not (a in (0xFE, 0xFF) or (a >> 7 == 0 and (a >> 1) & 0x3F == self.short)):
+            return
+        if a & 1 == 0:
+            self.level = d
+            return
+        reply = None
+        if d == 0x00:
+            self.level = 0
+        elif d == 0x05:
+            self.level = 254
+        elif d == 0x91:
+            reply = 0xFF
+        elif d == 0xA0:
+            reply = self.level
+        if reply is not None:
+            self.answers.append(reply)
+            chips = [0, 1]
+            for i in range(8):
+                chips += [0, 1] if (reply >> (7 - i)) & 1 else [1, 0]
+            self.out = [c for c in chips for _ in range(te)]
+            self.out_at = t0 + 34 * te + self.reply_te * te
+
+
+class IrReceiver(Device):
+    """IR receiver module plus NEC decoder, watching the LED drive pin. The carrier is
+    present while rising edges keep coming within 1.5 nominal periods; every carrier period is
+    measured (36-40 kHz required). From the bursts and spaces: leader 9 ms and space 4.5 ms
+    (+-10 %), 32 bits LSB first by pulse distance (burst 562.5 us, space 562.5 / 1687.5 us,
+    +-15 %), final burst. `time_scale` > 1: all times that many times shorter."""
+
+    def __init__(self, net, clock_hz=60_000_000, time_scale=1):
+        super().__init__()
+        self.net = net
+        self.clk = clock_hz / time_scale
+        self.gap = 1.5 * self.clk / 38_000
+        self.prev, self.rises, self.falls = 0, [], []
+        self.marks = []                                   # (start, end) of bursts
+        self.codes, self.errors, self.periods = [], [], []
+
+    def clock(self, lv, now):
+        v = lv[self.net]
+        if v != self.prev:
+            (self.rises if v else self.falls).append(now)
+            self.prev = v
+        if self.rises and now - self.rises[-1] > self.gap and self.falls and \
+                self.falls[-1] >= self.rises[-1]:
+            r = self.rises
+            self.periods += [b - a for a, b in zip(r, r[1:])]
+            half = self.falls[-1] - r[-1]
+            self.marks.append((r[0], self.falls[-1] + half))
+            self.rises, self.falls = [], []
+            self._decode()
+
+    def _decode(self):
+        us = self.clk / 1e6
+        ok = lambda d, nom, tol: abs(d - nom * us) <= tol * nom * us
+        m = self.marks
+        if len(m) < 34:
+            return
+        (ls, le), (s1, _) = m[0], m[1]
+        if not (ok(le - ls, 9000, 0.1) and ok(s1 - le, 4500, 0.1)):
+            self.errors.append(("leader", le - ls, s1 - le))
+            self.marks = m[1:]
+            return
+        bits = []
+        for (a, b), (c, _) in zip(m[1:33], m[2:34]):
+            if not ok(b - a, 562.5, 0.15):
+                self.errors.append(("burst", b - a))
+            if ok(c - b, 562.5, 0.15):
+                bits.append(0)
+            elif ok(c - b, 1687.5, 0.15):
+                bits.append(1)
+            else:
+                self.errors.append(("space", c - b))
+                bits.append(None)
+        w = sum((b or 0) << i for i, b in enumerate(bits))
+        self.codes.append((w & 0xFF, (w >> 16) & 0xFF,
+                           (w & 0xFF) ^ ((w >> 8) & 0xFF) == 0xFF and (w >> 16 & 0xFF) ^ (w >> 24) == 0xFF))
+        self.marks = []
+
+    def carrier_hz(self):
+        return [self.clk / p for p in self.periods]
+
+
+class NecRemote(Device):
+    """An IR remote seen through a demodulating receiver module: drives the module's output
+    (low while the carrier is present). `send(address, command)` sends a NEC frame, `repeat()`
+    a repeat code. `time_scale` > 1: all times that many times shorter."""
+
+    def __init__(self, net, clock_hz=60_000_000, time_scale=1, gap_ms=10):
+        super().__init__()
+        self.net, self.u = net, clock_hz / time_scale * 562.5e-6
+        self.gap = round(clock_hz / time_scale * gap_ms / 1000)
+        self.queue, self.cur, self.t = [], [], 0
+        self.drive[net] = 1
+
+    def _seg(self, units, level):
+        return [(round(units * self.u), level)]
+
+    def send(self, addr, cmd):
+        w = (addr & 0xFF) | (~addr & 0xFF) << 8 | (cmd & 0xFF) << 16 | (~cmd & 0xFF) << 24
+        s = self._seg(16, 0) + self._seg(8, 1)
+        for i in range(32):
+            s += self._seg(1, 0) + self._seg(3 if (w >> i) & 1 else 1, 1)
+        s += self._seg(1, 0) + [(self.gap, 1)]
+        self.queue.append(s)
+
+    def repeat(self):
+        self.queue.append(self._seg(16, 0) + self._seg(4, 1) + self._seg(1, 0) + [(self.gap, 1)])
+
+    def busy(self):
+        return bool(self.queue or self.cur)
+
+    def clock(self, lv, now):
+        if not self.cur:
+            if not self.queue:
+                self.drive[self.net] = 1
+                return
+            self.cur = list(self.queue.pop(0))
+            self.t = 0
+        n, level = self.cur[0]
+        self.drive[self.net] = level
+        self.t += 1
+        if self.t >= n:
+            self.cur.pop(0)
+            self.t = 0
