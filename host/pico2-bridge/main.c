@@ -3,7 +3,8 @@
 //
 // Raspberry Pi Pico 2 (RP2350) firmware: USB serial line protocol -> Tessera host SPI.
 // Wiring (3.3 V): GP18 -> ui[0] SCK, GP17 -> ui[1] CS_N, GP19 -> ui[2] MOSI,
-// GP16 <- uo[0] MISO, GND. SPI mode 0 at 3 MHz (the chip allows up to clk/16 = 3.75 MHz).
+// GP16 <- uo[0] MISO, GP20 -> rst_n (optional), GND. SPI mode 0 at 7.5 MHz: host SPI v2
+// allows SCK up to clk/8 (7.5 MHz at 60 MHz); `S <hz>` lowers it for long wires.
 // Optional: build with -DTESSERA_CLK_OUT=1 to output a 60 MHz chip clock on GP21 (GPOUT0,
 // system clock set to 120 MHz and divided by 2).
 
@@ -19,11 +20,16 @@
 #define PIN_CS 17
 #define PIN_SCK 18
 #define PIN_MOSI 19
-#define SPI_HZ 3000000
+#define SPI_HZ 7500000
+
+uint32_t bridge_set_spi_hz(uint32_t hz) {
+    if (hz > SPI_HZ) hz = SPI_HZ;
+    return spi_set_baudrate(spi0, hz);
+}
 
 void bridge_spi_frame(const uint8_t *tx, uint8_t *rx, size_t n) {
     gpio_put(PIN_CS, 0);
-    sleep_us(1);
+    sleep_us(1);                // >= 8 chip clocks before the first SCK edge
     spi_write_read_blocking(spi0, tx, rx, n);
     sleep_us(1);
     gpio_put(PIN_CS, 1);

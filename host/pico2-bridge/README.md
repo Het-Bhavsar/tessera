@@ -17,23 +17,28 @@ hardware yet (FPGA bring-up pending).
 | GP17 (CS, GPIO) | ui[1] CS_N |
 | GP19 (SPI0 TX) | ui[2] MOSI |
 | GP16 (SPI0 RX) | uo[0] MISO |
+| GP20 (optional) | rst_n (Vaaman: `rst_n_pin`) |
 | GND | GND |
 | GP21 (optional) | clk, 60 MHz, when built with `-DTESSERA_CLK_OUT=1` |
 
-SPI mode 0 at 3 MHz; the chip samples SCK with its own clock and allows up to clk/16 (3.75 MHz).
+SPI mode 0 at 7.5 MHz (host SPI v2 allows up to clk/8); `S <hz>` sets a lower rate for long wires.
 
 ## Commands
 
 | Command | Reply | |
 |---|---|---|
-| `V` | `tessera-bridge 1` | version |
+| `V` | `tessera-bridge 2` | version |
+| `S hz` | `hz` | set the SPI clock (hex), returns the rate set |
 | `W aa vvvvvvvv` | `K` | register write |
 | `R aa` | `vvvvvvvv` | register read |
 | `B aa n v1 .. vn` | `K` | n writes to one address (program loading through IMEM_DATA) |
-| `P e n v1 .. vn` | `K` | push n words into engine e's TX FIFO, waiting for space on the bridge |
-| `D e n [tries]` | `v1 .. vn` | pop n words from engine e's RX FIFO, polling on the bridge |
+| `P e n v1 .. vn` | `K` | push n words into engine e's TX FIFO, one frame per try |
+| `D e n [tries]` | `v1 .. vn` | pop n words from engine e's RX FIFO, one frame per try |
 
-`P` and `D` keep the 2-deep FIFOs fed at SPI speed instead of USB round-trip speed.
+`P` and `D` keep the 2-deep FIFOs fed at SPI speed instead of USB round-trip speed. Each try is a single
+frame: the status byte the chip returns in that frame says whether the push or pop happened (host SPI
+v2, `docs/isa.md`), so no STATUS reads are needed. A status byte without the `01` marker is reported as
+`E no link`.
 
 ## Build
 

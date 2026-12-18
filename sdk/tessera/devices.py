@@ -627,13 +627,16 @@ class DmxReceiver(Device):
         self.net = net
         self.bit = clock_hz / 250_000
         self.brk, self.mab = 88e-6 * clock_hz, 8e-6 * clock_hz
-        self.prev, self.fall, self.rise = 1, 0, 0
+        self.prev, self.fall, self.rise = None, 0, 0
         self.samples, self.frame = [], []
         self.packets, self.errors = [], []
         self.after_break = False
 
     def clock(self, lv, now):
         v = lv[self.net]
+        if self.prev is None:          # the level at power-up is not an edge
+            self.prev = v
+            return
         if self.samples:
             if now >= self.samples[0]:
                 self.samples.pop(0)

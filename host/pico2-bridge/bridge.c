@@ -2,17 +2,20 @@
 // SPDX-License-Identifier: Apache-2.0
 //
 // Commands (one per line, hex numbers, replies end with a newline):
-//   V                    -> tessera-bridge 1
+//   V                    -> tessera-bridge 2
+//   S hz                 -> actual hz (hex)              set the SPI clock (chip limit: clk/8)
 //   W aa vvvvvvvv        -> K                      register write
 //   R aa                 -> vvvvvvvv               register read
 //   B aa n v1 .. vn      -> K                      n writes to one address (IMEM_DATA bursts)
-//   P e n v1 .. vn       -> K                      push n words into engine e's TX FIFO, waiting
-//                                                  for space (STATUS[14:12] < 2) on the bridge
-//   D e n [t]            -> v1 .. vn               pop n words from engine e's RX FIFO, polling
-//                                                  STATUS[17:15]; gives up after t polls
+//   P e n v1 .. vn       -> K                      push n words into engine e's TX FIFO: one
+//                                                  frame per try; the frame's status byte says
+//                                                  whether the FIFO had room (else retried)
+//   D e n [t]            -> v1 .. vn               pop n words from engine e's RX FIFO: one frame
+//                                                  per try, kept when its status byte says the
+//                                                  FIFO had data; gives up after t frames
 //                                                  (default 100000) -> E timeout v1 .. vk
 // Errors: E <reason>. Register frame on SPI: byte 0 = {write, addr[6:0]}, bytes 1-4 = data,
-// MSB first (docs/isa.md, host registers).
+// MSB first; MISO returns the status byte during byte 0 (docs/isa.md, host interface).
 
 #include "bridge.h"
 
@@ -20,17 +23,21 @@
 #include <stdlib.h>
 #include <string.h>
 
+uint8_t bridge_last_status;
+
 uint32_t bridge_read(uint8_t addr) {
     uint8_t tx[5] = {(uint8_t)(addr & 0x7F), 0, 0, 0, 0}, rx[5] = {0};
     bridge_spi_frame(tx, rx, 5);
+    bridge_last_status = rx[0];
     return (uint32_t)rx[1] << 24 | (uint32_t)rx[2] << 16 | (uint32_t)rx[3] << 8 | rx[4];
 }
 
 void bridge_write(uint8_t addr, uint32_t v) {
     uint8_t tx[5] = {(uint8_t)(0x80 | (addr & 0x7F)), (uint8_t)(v >> 24), (uint8_t)(v >> 16),
                      (uint8_t)(v >> 8), (uint8_t)v};
-    uint8_t rx[5];
+    uint8_t rx[5] = {0};
     bridge_spi_frame(tx, rx, 5);
+    bridge_last_status = rx[0];
 }
 
 static uint8_t eng_reg(unsigned e, unsigned off) { return (uint8_t)(0x10 * (e + 1) + off); }
@@ -66,24 +73,31 @@ size_t bridge_command(const char *line, char *out, size_t n) {
             bridge_write((uint8_t)a, c);
         }
         return (size_t)snprintf(out, n, "K");
+    case 'S':
+        if (!parse(&p, &a)) break;
+        return (size_t)snprintf(out, n, "%lx", (unsigned long)bridge_set_spi_hz(a));
     case 'P':
-        if (!parse(&p, &a) || !parse(&p, &b) || a > 3 || b > BRIDGE_MAX_WORDS) break;
+        if (!parse(&p, &a) || !parse(&p, &b) || a > 2 || b > BRIDGE_MAX_WORDS) break;
         for (uint32_t i = 0; i < b; i++) {
             if (!parse(&p, &c)) return (size_t)snprintf(out, n, "E short push at %lu", (unsigned long)i);
-            unsigned polls = 0;
-            while (((bridge_read(eng_reg(a, 2)) >> 12) & 7) >= 2)
-                if (++polls > 1000000) return (size_t)snprintf(out, n, "E tx full");
-            bridge_write(eng_reg(a, 0), c);
+            unsigned tries = 0;
+            for (;;) {
+                bridge_write(eng_reg(a, 0), c);
+                if ((bridge_last_status & 3) != 1) return (size_t)snprintf(out, n, "E no link (status %02x)", bridge_last_status);
+                if ((bridge_last_status >> (7 - 2 * a)) & 1) break;          // it had room: accepted
+                if (++tries > 1000000) return (size_t)snprintf(out, n, "E tx full");
+            }
         }
         return (size_t)snprintf(out, n, "K");
     case 'D': {
-        if (!parse(&p, &a) || !parse(&p, &b) || a > 3 || b > BRIDGE_MAX_WORDS) break;
+        if (!parse(&p, &a) || !parse(&p, &b) || a > 2 || b > BRIDGE_MAX_WORDS) break;
         uint32_t tries = 100000, vals[BRIDGE_MAX_WORDS];
         parse(&p, &tries);
         uint32_t got = 0;
         for (uint32_t t = 0; t < tries && got < b; t++) {
-            unsigned cnt = (bridge_read(eng_reg(a, 2)) >> 15) & 7;
-            while (cnt-- && got < b) vals[got++] = bridge_read(eng_reg(a, 1));
+            uint32_t v = bridge_read(eng_reg(a, 1));
+            if ((bridge_last_status & 3) != 1) return (size_t)snprintf(out, n, "E no link (status %02x)", bridge_last_status);
+            if ((bridge_last_status >> (6 - 2 * a)) & 1) vals[got++] = v;     // it had data
         }
         size_t len = got < b ? (size_t)snprintf(out, n, "E timeout") : 0;
         for (uint32_t i = 0; i < got && len + 10 < n; i++)

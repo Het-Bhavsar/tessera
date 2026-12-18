@@ -61,8 +61,9 @@ Vaaman FPGA build once the bridge exists.
 
 ## Limits that matter
 
-- Each register access costs ~700 chip clocks over the host SPI (`ModelTransport(access_clocks=700)`
-  models this). The FIFOs are 2 deep, so a host cannot keep a fast line coder fed for long frames:
+- Each register access costs ~344 chip clocks over host SPI v2 at SCK = clk/8
+  (`ModelTransport(access_clocks=344)` models this); a push or pop is one access, flow-controlled by the
+  status byte that comes back in the same frame (v1 needed a STATUS read too: ~1,400 clocks per word). The FIFOs are 2 deep, so a host cannot keep a fast line coder fed for long frames:
   `LineTx` sends 3 words per frame at most at high chip rates. Streaming needs firmware that
   generates the data on the engine.
 - `SpiHost` half period is 3-16 clocks (up to 10 MHz SCK at 60 MHz). `SpiTarget` follows an

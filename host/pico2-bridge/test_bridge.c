@@ -13,7 +13,7 @@
 #include "bridge.h"
 
 static uint32_t regs[128], imem[256], txf[2], rxf[2];
-static unsigned imem_addr, ntx, nrx, frames, stall;
+static unsigned imem_addr, ntx, nrx, frames, stall, dropped;
 
 static void engine_step(void) {          // the "engine": moves one word per frame when it can
     if (stall) { stall--; return; }
@@ -22,6 +22,12 @@ static void engine_step(void) {          // the "engine": moves one word per fra
         txf[0] = txf[1];
         ntx--;
     }
+}
+
+uint32_t bridge_set_spi_hz(uint32_t hz) { return hz; }
+
+static uint8_t status_byte(void) {           // engine 0 only in this model
+    return (uint8_t)((ntx < 2) << 7 | (nrx > 0) << 6 | 0x28 | 0x01);   // engines 1, 2 idle
 }
 
 static uint32_t reg_read(uint8_t a) {
@@ -38,7 +44,7 @@ static uint32_t reg_read(uint8_t a) {
 static void reg_write(uint8_t a, uint32_t v) {
     if (a == 0x08) imem_addr = v & 0xFF;
     else if (a == 0x09) imem[imem_addr++ & 0xFF] = v;
-    else if (a == 0x10) { assert(ntx < 2 && "pushed into a full TX FIFO"); txf[ntx++] = v; }
+    else if (a == 0x10) { if (ntx < 2) txf[ntx++] = v; else dropped++; }   // full: dropped, as in RTL
     else regs[a] = v;
 }
 
@@ -47,7 +53,7 @@ void bridge_spi_frame(const uint8_t *tx, uint8_t *rx, size_t n) {
     frames++;
     uint8_t a = tx[0] & 0x7F;
     uint32_t v = (uint32_t)tx[1] << 24 | (uint32_t)tx[2] << 16 | (uint32_t)tx[3] << 8 | tx[4];
-    rx[0] = 0;
+    rx[0] = status_byte();                  // captured when CS_N falls, before this frame acts
     if (tx[0] & 0x80) {
         reg_write(a, v);
         memset(rx + 1, 0, 4);
@@ -72,9 +78,12 @@ int main(void) {
     assert(!strcmp(cmd("W 08 00000010"), "K"));
     assert(!strcmp(cmd("B 09 3 11111111 22222222 33333333"), "K"));
     assert(imem[0x10] == 0x11111111 && imem[0x12] == 0x33333333 && imem_addr == 0x13);
-    stall = 20;                                   // engine busy: P must wait for FIFO space
-    assert(!strcmp(cmd("P 0 2 a b"), "K"));
+    assert(!strcmp(cmd("S 7270e0"), "7270e0"));
+    stall = 20;                                   // engine busy: P must retry until there is room
+    assert(!strcmp(cmd("P 0 3 a b c"), "K"));
+    assert(dropped > 0 && "some tries hit a full FIFO and were retried");
     assert(!strcmp(cmd("D 0 2"), "0000000b 0000000c"));
+    assert(!strcmp(cmd("D 0 1"), "0000000d"));
     assert(!strcmp(cmd("D 0 1 50"), "E timeout"));
     assert(!strcmp(cmd("B 09 2 1"), "E short burst at 1"));
     assert(!strcmp(cmd("X"), "E bad command"));

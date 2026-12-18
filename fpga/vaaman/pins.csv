@@ -1,0 +1,32 @@
+# Tessera on the Vicharak Vaaman FPGA header. GPIO resource names come from Vicharak's Vaaman
+# pinout guide (FPGA 40-pin header) and their Efinity demos (clock GPIOR_188, LEDs GPIOT_RX*).
+# Header pin numbers: read them next to each GPIO name in the pinout guide
+# (https://docs.vicharak.in/_static/files/Vaaman0.3_Pinout_Guide_Rev0.3.pdf); set the bank
+# voltage jumpers for banks 1B/1C/2F to 3.3 V. All signals 3.3 V LVCMOS.
+signal,resource,mode,pull,connects_to,note
+clk_ref,GPIOR_188,pll_clkin,none,board 10 MHz oscillator,PLL_BR2 reference (as in Vicharak's demos)
+rst_n_pin,GPIOT_RXN29,input,weak_pullup,Pico 2 GP20 (optional),low = reset
+ui_in[0],GPIOL_72,input,none,Pico 2 GP18 SPI0 SCK,host SPI SCK (up to 7.5 MHz)
+ui_in[1],GPIOL_73,input,none,Pico 2 GP17 CS,host SPI CS_N
+ui_in[2],GPIOL_75,input,none,Pico 2 GP19 SPI0 TX,host SPI MOSI
+ui_in[3],GPIOR_168,input,none,loopback from uo_out[1],protocol input
+ui_in[4],GPIOR_173,input,none,loopback from uo_out[2],protocol input
+ui_in[5],GPIOR_174,input,none,,protocol input
+ui_in[6],GPIOR_178,input,none,,protocol input
+ui_in[7],GPIOR_183,input,none,,protocol input
+uo_out[0],GPIOR_187,output,none,Pico 2 GP16 SPI0 RX,host SPI MISO
+uo_out[1],GPIOT_RXP28,output,none,loopback to ui_in[3],protocol output
+uo_out[2],GPIOT_RXN28,output,none,loopback to ui_in[4],protocol output
+uo_out[3],GPIOT_RXP29,output,none,,protocol output
+uo_out[4],GPIOT_RXN27,output,none,user LED,protocol output
+uo_out[5],GPIOT_RXP27,output,none,user LED,protocol output
+uo_out[6],GPIOT_RXP24,output,none,user LED,protocol output
+uo_out[7],GPIOT_RXN24,output,none,user LED,protocol output
+uio[0],GPIOL_17,inout,weak_pullup,,bidirectional (open drain buses use the pull-up)
+uio[1],GPIOL_18,inout,weak_pullup,,bidirectional
+uio[2],GPIOL_20,inout,weak_pullup,,bidirectional
+uio[3],GPIOL_22,inout,weak_pullup,,bidirectional
+uio[4],GPIOL_24,inout,weak_pullup,,bidirectional
+uio[5],GPIOL_62,inout,weak_pullup,,bidirectional
+uio[6],GPIOL_63,inout,weak_pullup,,bidirectional
+uio[7],GPIOL_66,inout,weak_pullup,,bidirectional

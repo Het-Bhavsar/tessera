@@ -3,7 +3,8 @@
 """The SDK -> Pico 2 bridge -> SPI path, on a PC: SerialTransport sends its line protocol to
 the bridge firmware's own command handler (host/pico2-bridge/bridge.c, built natively with
 model_link.c), whose SPI frames are decoded here into register accesses on the Python chip
-model. Then a UART loopback runs through it: program loading (B), pushes (P), drains (D)."""
+model, status byte included. Then a UART loopback runs through it: program loading (B), pushes
+(P) and drains (D) that rely on the status byte for flow control."""
 
 import os
 import shutil
@@ -41,11 +42,12 @@ class BridgeLink:
             tx = bytes.fromhex(line[2:].strip())
             self.frames += 1
             addr, value = tx[0] & 0x7F, int.from_bytes(tx[1:5], "big")
+            st = bytes([self.m.model.status_byte()])     # host SPI v2: on MISO during byte 0
             if tx[0] & 0x80:
                 self.m.write(addr, value)
-                rx = bytes(5)
+                rx = st + bytes(4)
             else:
-                rx = bytes(1) + self.m.read(addr).to_bytes(4, "big")
+                rx = st + self.m.read(addr).to_bytes(4, "big")
             self.p.stdin.write("S " + rx.hex() + "\n")
             self.p.stdin.flush()
 

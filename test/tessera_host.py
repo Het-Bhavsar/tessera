@@ -24,7 +24,9 @@ from tessera.decode import (contains, crc_bits, edge_times, i2c_decode, ref_line
 PROGRAMS = os.path.join(os.path.dirname(__file__), "..", "sdk", "tessera", "programs")
 
 CLK_NS = 16          # ~60 MHz (integer period for the simulator)
-SCK_HALF = 8         # system clocks per SCK half period (SCK = clk/16)
+# System clocks per SCK half period. Host SPI v2 allows SCK up to clk/8 (SCK_HALF = 4, the
+# default here, 7.5 MHz at 60 MHz); TESSERA_SCK_HALF=8 runs the old clk/16 rate.
+SCK_HALF = int(os.environ.get("TESSERA_SCK_HALF", "4"))
 SCK, CS_N, MOSI = 0, 1, 2
 
 
@@ -60,10 +62,14 @@ class Host:
         return in_bit
 
     async def frame(self, cmd, data_out=0):
+        """One 40-bit frame. Returns the 32 data bits; the status byte that came back on MISO
+        during the command byte is left in self.last_status (host SPI v2)."""
         self.set_ui(CS_N, 0)
         await ClockCycles(self.dut.clk, SCK_HALF)
+        st = 0
         for i in range(7, -1, -1):
-            await self._xfer_bit((cmd >> i) & 1)
+            st = (st << 1) | await self._xfer_bit((cmd >> i) & 1)
+        self.last_status = st
         value = 0
         for i in range(31, -1, -1):
             value = (value << 1) | await self._xfer_bit((data_out >> i) & 1)
@@ -98,14 +104,30 @@ class Host:
             restart_mask = enable_mask
         await self.write(R_CTRL, (restart_mask << 8) | enable_mask)
 
+    # The status byte of every frame (host SPI v2): engine e's {TX space, RX data} flags are
+    # bits 7-2e and 6-2e, captured when CS_N fell; bits 1:0 are always 0b01.
+    @staticmethod
+    def tx_space(st, eng):
+        return (st >> (7 - 2 * eng)) & 1
+
+    @staticmethod
+    def rx_ready(st, eng):
+        return (st >> (6 - 2 * eng)) & 1
+
     async def push(self, eng, value):
-        """Push to an engine's TX FIFO, waiting for space (the FIFOs are 2 deep)."""
-        for _ in range(500):
-            if (await self.status(eng) >> 12) & 7 < 2:
-                break
-        else:
-            raise AssertionError(f"engine {eng} TX FIFO stayed full")
-        await self.write(ereg(eng, E_TX), value)
+        """Push to an engine's TX FIFO (2 deep) in one frame per try: the status byte of the
+        same frame says whether there was room; a push into a full FIFO is dropped, so retry."""
+        for _ in range(2000):
+            await self.write(ereg(eng, E_TX), value)
+            assert self.last_status & 3 == 1, f"status byte marker wrong: {self.last_status:#x}"
+            if self.tx_space(self.last_status, eng):
+                return
+        raise AssertionError(f"engine {eng} TX FIFO stayed full")
+
+    async def try_pop(self, eng):
+        """One frame: (True, word) if the RX FIFO had data, else (False, None)."""
+        v = await self.read(ereg(eng, E_RX))
+        return (True, v) if self.rx_ready(self.last_status, eng) else (False, None)
 
     async def pop(self, eng):
         return await self.read(ereg(eng, E_RX))
@@ -117,13 +139,17 @@ class Host:
         return (await self.status(eng) >> 15) & 7
 
     async def drain(self, eng, n):
-        """Read n words from an engine's RX FIFO, polling as data arrives."""
+        """Read n words from an engine's RX FIFO: one frame per try, valid when the frame's
+        status byte says the FIFO had data (a pop from an empty FIFO changes nothing)."""
         got = []
-        for _ in range(50 * n + 50):
+        # time budget, not a try count: ~(50 n + 50) x 1,400 clocks whatever the SCK rate
+        frame_clocks = 86 * SCK_HALF
+        for _ in range((50 * n + 50) * 1400 // frame_clocks):
             if len(got) == n:
                 break
-            if await self.rx_count(eng):
-                got.append(await self.pop(eng))
+            ok, v = await self.try_pop(eng)
+            if ok:
+                got.append(v)
         assert len(got) == n, f"engine {eng}: only {len(got)} of {n} words arrived"
         return got
 

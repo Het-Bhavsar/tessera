@@ -11,7 +11,9 @@ from .chip_model import ChipModel
 
 # One SPI register frame: 8 command + 32 data bits at SCK = clk/16, plus framing
 # (test/tessera_host.py drives exactly this): ~700 system clocks.
-SPI_ACCESS_CLOCKS = 700
+# One host SPI v2 frame at SCK = clk/8: CS_N setup 4 + 40 bits x 8 + hold 4 + CS_N high 16.
+# (v1 needed SCK <= clk/16 and a STATUS read before every push or pop: ~1,400 clocks per word.)
+SPI_ACCESS_CLOCKS = 344
 
 
 class Transport:
@@ -26,6 +28,9 @@ class Transport:
     def wait_clocks(self, n):
         """Let n chip clocks pass (simulation: run them; hardware: sleep)."""
         raise NotImplementedError
+
+    # Optional (host SPI v2): frame(addr, value=None) -> (status byte, data). A transport with
+    # it lets the SDK push or pop in one frame and read the FIFO flags from the same frame.
 
     def close(self):
         pass
@@ -44,6 +49,13 @@ class ModelTransport(Transport):
         self.model.tick(self.access_clocks - 1)
         return v
 
+    def frame(self, addr, value=None):
+        st = self.model.status_byte()                # captured when CS_N falls
+        if value is None:
+            return st, self.read(addr)
+        self.write(addr, value)
+        return st, 0
+
     def write(self, addr, value):
         self.model.write(addr, value)
         self.model.tick(self.access_clocks - 1)
@@ -54,20 +66,29 @@ class ModelTransport(Transport):
 
 class SerialTransport(Transport):
     """Line protocol to the bridge firmware (one command per line, hex):
+        V               ->  tessera-bridge 2
+        S hz            ->  hz         (SPI clock; the chip allows up to clk/8)
         W aa vvvvvvvv   ->  K
         R aa            ->  vvvvvvvv
         B aa n v1 v2 .. ->  K          (burst of writes to one address, e.g. IMEM_DATA)
-        P e n v1 ..     ->  K          (push into engine e's TX FIFO, flow control on the bridge)
-        D e n [tries]   ->  v1 .. vn   (pop from engine e's RX FIFO, polling on the bridge)
+        P e n v1 ..     ->  K          (push into engine e's TX FIFO; flow control on the bridge
+                                        from the host SPI v2 status byte, one frame per try)
+        D e n [tries]   ->  v1 .. vn   (pop from engine e's RX FIFO, same)
     Firmware: host/pico2-bridge (command handler tested in CI against a model of the SPI port).
     Evidence level: not yet run on hardware (no silicon; FPGA bring-up pending)."""
 
-    def __init__(self, port, baud=115200, timeout=1.0, clock_hz=60_000_000, ser=None):
+    def __init__(self, port, baud=115200, timeout=1.0, clock_hz=60_000_000, ser=None, spi_hz=None):
         if ser is None:
             import serial  # pyserial, optional dependency: pip install pyserial
             ser = serial.Serial(port, baud, timeout=timeout)
         self.ser = ser                       # anything with write(bytes) and readline()
         self.clock_hz = clock_hz
+        if spi_hz:
+            self.set_spi_hz(spi_hz)
+
+    def set_spi_hz(self, hz):
+        """Set the bridge's SCK; returns the rate it actually set."""
+        return int(self._cmd(f"S {int(hz):x}"), 16)
 
     def _cmd(self, line):
         self.ser.write((line + "\n").encode())

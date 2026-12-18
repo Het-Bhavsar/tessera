@@ -14,14 +14,20 @@
 // Provided by the platform: one SPI frame with CS held low for all n bytes (mode 0, MSB first).
 void bridge_spi_frame(const uint8_t *tx, uint8_t *rx, size_t n);
 
+// Host SPI v2: every frame also returns the chip's status byte (captured when CS_N fell):
+// engine e has TX space if bit 7-2e is set, RX data if bit 6-2e is set; bits 1:0 = 0b01.
+extern uint8_t bridge_last_status;
 uint32_t bridge_read(uint8_t addr);
 void bridge_write(uint8_t addr, uint32_t value);
+
+// Platform hook for the S command (SPI clock); returns the rate actually set, 0 if unsupported.
+uint32_t bridge_set_spi_hz(uint32_t hz);
 
 // Executes one command line (without the newline) and writes the reply (without newline)
 // into out (out_len bytes). Returns the reply length.
 size_t bridge_command(const char *line, char *out, size_t out_len);
 
-#define BRIDGE_VERSION "tessera-bridge 1"
+#define BRIDGE_VERSION "tessera-bridge 2"
 #define BRIDGE_MAX_WORDS 128
 
 #endif

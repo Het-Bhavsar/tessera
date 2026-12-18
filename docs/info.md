@@ -16,8 +16,10 @@ CAN 2.0A frames with arbitration and ACK, USB low/full-speed packets and 10BASE-
 and received (logic level), CRC-5/8/15/16/32. Also WS2812 LEDs, DMX512,
 1-Wire, DALI and NEC infrared (DALI and NEC at 1/20 time scale in RTL and gate level).
 
-Host SPI: mode 0, SCK at most clk/16, MSB first, 40-bit frames: `{rw, addr[6:0]}` then 32 data bits
-(rw = 1 for write; on a read the chip returns data on MISO). Full ISA and register map: `docs/isa.md`.
+Host SPI (v2): mode 0, SCK at most clk/8 (7.5 MHz), MSB first, 40-bit frames: `{rw, addr[6:0]}` then
+32 data bits (rw = 1 for write; on a read the chip returns data on MISO). During the command byte MISO
+carries a status byte: per engine {TX FIFO space, RX FIFO data}, then `01`; a FIFO push or pop only
+happens if that byte allowed it. Full ISA and register map: `docs/isa.md`.
 
 ## How to test
 

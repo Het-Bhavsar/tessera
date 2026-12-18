@@ -21,6 +21,8 @@ written from the protocol definitions, not from our RTL or tables.
 | Test | What it proves | Level | Result |
 |---|---|---|---|
 | ID, VERSION, CAPS, SCRATCH, TIMEBASE, GPIO, MISO idle | host interface | RTL | pass |
+| `host_status_byte` | host SPI v2: status byte on every frame (`10101001` at idle), a push into a full TX FIFO is refused and reported in the same frame, a pop of an empty RX FIFO likewise, words then flow through an echo engine | RTL | pass |
+| `host_spi_fastest_sck` | 1,000 random scratch write/read pairs at SCK = clk/8, the v2 limit; every other test also runs at clk/8 | RTL | pass |
 | `uart_tx_exact_timing` | UART 8N1 TX; every edge on an exact BIT-clock grid (absolute-time I/O) | RTL | pass |
 | `uart_rx` | UART RX with mid-bit sampling via WAITT | RTL | pass |
 | `spi_host_loopback` | SPI mode 0 host, side-set SCK, autopull/autopush, full duplex | RTL | pass |
@@ -100,11 +102,17 @@ CRC checks use the specifications' residuals or zlib, never Tessera's CRC unit.
 | lockstep after new tests (17 Dec) | the SRAM keeps programs across reset, so a long program from an earlier test sat past the end of the lockstep's program and the prefetch read it; the model starts from an empty memory (a test bug, not a chip bug) | the lockstep test clears engine 0's memory and resets again before starting |
 | CAN receiver design (17 Dec) | pushing data words during a frame could stall the engine on a full FIFO and make it miss the ACK slot | at most two words are pushed before the ACK; the rest after it |
 | formal proof (linedec) | `align` = 1 with a 1-chip code started the chip index out of range: 3 chips skipped | align only applies when K >= 2 |
+| host SPI v2 draft, RTL tests (18 Dec) | 9 protocol tests lost or duplicated FIFO words: the status byte is captured when CS_N falls, and a FIFO that filled during the command byte was popped although the host had already read "empty" from that frame | the push / pop is gated by the captured byte, so the host's view and the chip's action are the same by construction |
+| FPGA bring-up script on the model (18 Dec) | leftover RX words and a stale output level from one check corrupted the next (script bugs) | each check stops and clears its engines first |
 
 Simulators: Icarus Verilog 12.0, cocotb 2.1.0, Verilator 5.020.
 
 ## Not yet verified
 
 - USB packets above 8 data bytes and 10BASE-T payload delivery (limited by the host SPI link, not by the engines)
-- SDK hardware path (`SerialTransport` and the Pico 2 bridge): not written / not run
-- FPGA (Vaaman) and blind test
+- SDK hardware path on hardware: the Pico 2 bridge is tested natively and through the SDK against the chip
+  model (CI), not on a board
+- FPGA: simulated and synthesized for Trion in CI (`fpga/vaaman`); Efinity place and route, timing and the board
+  are not done. Blind test not done
+- Host SPI v2 pad timing at 7.5 MHz: from the RTL latency (MISO 3-6 clocks after a rising edge) and an
+  estimated pad delay, not measured; the bring-up script sweeps SCK up to 7.5 MHz and keeps the fastest clean rate

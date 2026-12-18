@@ -1,19 +1,50 @@
 name: fpga
 
+# The Vaaman FPGA build: simulation of the FPGA RTL configuration, Yosys synthesis for Efinix
+# Trion with a fit check, and the bring-up script run on the Python chip model.
+# (Efinity place and route needs the vendor tools and is run by hand: fpga/vaaman/README.md.)
 on:
   push:
-    # Comment out (or remove) the following line to run the FPGA workflow on every push:
-    branches: none
+    paths: ["src/**", "fpga/**", "sdk/**", "test/tessera_host.py", ".github/workflows/fpga.yaml"]
   workflow_dispatch:
 
 jobs:
-  fpga:
+  vaaman:
     runs-on: ubuntu-26.04
     steps:
-      - name: checkout repo
-        uses: actions/checkout@v7
-        with:
-          submodules: recursive
+      - uses: actions/checkout@v7
 
-      - name: FPGA bitstream for TT ASIC Sim (ICE40UP5K)
-        uses: TinyTapeout/tt-gds-action/fpga/ice40up5k@ttihp27a
+      - name: Tools
+        run: sudo apt-get update && sudo apt-get install -y iverilog yosys
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+
+      - name: Python packages
+        run: pip install -r test/requirements.txt
+
+      - name: Simulate the FPGA build
+        run: |
+          cd fpga/vaaman/sim
+          make
+          python -m cocotb_tools.check_results results.xml
+
+      - name: Synthesize for Trion (Yosys synth_efinix) and check the fit
+        run: |
+          cd fpga/vaaman/synth
+          yosys -q synth_efinix.ys
+          python3 check_fit.py | tee -a $GITHUB_STEP_SUMMARY
+
+      - name: Bring-up script on the chip model
+        run: |
+          python3 fpga/vaaman/bringup/smoke.py --model --jumper --report bringup_model.md
+          cat bringup_model.md >> $GITHUB_STEP_SUMMARY
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: fpga_vaaman
+          path: |
+            fpga/vaaman/synth/utilization.txt
+            bringup_model.md

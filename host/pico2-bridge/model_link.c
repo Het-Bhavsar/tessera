@@ -13,6 +13,8 @@
 
 #include "bridge.h"
 
+uint32_t bridge_set_spi_hz(uint32_t hz) { return hz; }
+
 void bridge_spi_frame(const uint8_t *tx, uint8_t *rx, size_t n) {
     printf("F ");
     for (size_t i = 0; i < n; i++) printf("%02x", tx[i]);

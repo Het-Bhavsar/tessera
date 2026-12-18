@@ -1,29 +1,63 @@
-![](../../workflows/gds/badge.svg) ![](../../workflows/test/badge.svg) ![](../../workflows/formal/badge.svg) ![](../../workflows/docs/badge.svg) ![](../../workflows/fpga/badge.svg)
+<div align="center">
 
-# Tessera: a programmable protocol emulator chip
+# Tessera
 
-Entry to Jane Street's [protocol emulator ASIC competition](https://blog.janestreet.com/protocol-emulator-asic-competition/),
-built through Tiny Tapeout on IHP 130 nm SG13CMOS5L (8x4 tiles, 3 engines, 3 SRAMs, 60 MHz signed off at every corner).
+**A programmable protocol emulator chip. Every layer of a wire protocol is software.**
 
-**The idea:** every layer of a wire protocol is programmable.
+IHP SG13CMOS5L 130 nm · Tiny Tapeout 8×4 tiles · 3 protocol engines · 60 MHz at every corner
 
-| Layer | How Tessera makes it programmable |
+[![gds](../../workflows/gds/badge.svg)](../../actions/workflows/gds.yaml)
+[![test](../../workflows/test/badge.svg)](../../actions/workflows/test.yaml)
+[![formal](../../workflows/formal/badge.svg)](../../actions/workflows/formal.yaml)
+[![fpga](../../workflows/fpga/badge.svg)](../../actions/workflows/fpga.yaml)
+[![pico2-bridge](../../workflows/pico2-bridge/badge.svg)](../../actions/workflows/pico2-bridge.yaml)
+[![docs](../../workflows/docs/badge.svg)](../../actions/workflows/docs.yaml)
+
+[Architecture](docs/architecture.md) · [ISA](docs/isa.md) · [Verification](docs/verification.md) ·
+[Write-up](docs/writeup.md) · [Decisions](docs/decisions.md) · [FPGA](fpga/vaaman/README.md) · [SDK](sdk/README.md)
+
+</div>
+
+---
+
+Tessera is our entry to Jane Street's
+[protocol emulator ASIC competition](https://blog.janestreet.com/protocol-emulator-asic-competition/).
+Nothing in it knows what UART, SPI, I2C, CAN or USB is: every protocol below is a program plus
+table entries and configuration, and the ones in **bold** were written *after* the engines' Verilog was
+finished.
+
+## At a glance
+
+| | |
 |---|---|
-| *When* bits move | absolute-time I/O: `waitt` waits for a timestamp on a shared 32-bit timebase, so edges land on an exact clock grid whatever path the code took |
-| *How* bits look on the wire | a line coder/decoder driven by a **16-bit table**: NRZ, NRZI, Manchester, differential Manchester, biphase mark and Miller are just entries, and a new coding is a new table, not new silicon. Bit stuffing (USB/HDLC or CAN style) and clock recovery are built in |
-| *Whether* bits are intact | a CRC of any width 1-32 with programmable polynomial, init, reflection and xor-out, fed from firmware or tapped from the line |
-| *What* bits mean | firmware on three small engines (14 opcodes, 256 instructions each in SRAM), with events to synchronize them |
+| **Engines** | 3, each with 256 × 32 program SRAM, 2+2-deep FIFOs, X/Y/ISR/OSR, side-set, events |
+| **Timing** | absolute-time I/O: `waitt` lands every edge on an exact clock grid, whatever path the code took |
+| **Line coding** | a table-driven coder *and* decoder (clock recovery, stuffing): a new coding is 16 bits of data |
+| **Integrity** | CRC of any width 1-32: polynomial, init, reflection, xor-out; fed by firmware or tapped from the wire |
+| **Host link** | SPI v2, up to 7.5 MHz, a FIFO status byte in every frame: **~344 clocks per word, 4× v1** |
+| **Silicon** | 60 MHz signed off at the slow corner (1.08 V, 125 °C, 62.9 MHz max); 0 DRC / LVS / antenna errors; 59 % utilization |
+| **Verification** | golden model in lockstep with the RTL every clock; 39 cocotb tests; 4 formal proofs; gate level on the routed netlist; 73 SDK tests |
+| **Hardware path** | Vaaman FPGA build (Trion T120) and Pico 2 bridge firmware, both built and simulated in CI |
 
-No UART, SPI or I2C block is hard-wired. Every protocol below is a program plus configuration.
+## Every layer is programmable
+
+| Layer | How |
+|---|---|
+| *When* bits move | `waitt` waits for a timestamp on a 32-bit timebase. Jitter-free by construction: a UART at 3 Mbaud and a 38 kHz IR carrier come from the same instruction |
+| *How* bits look | a 16-bit table maps (previous bit, bit) to 1-4 chips. NRZ, NRZI, Manchester, differential Manchester, biphase mark, Miller, WS2812 are entries. The receiver uses the **same table**, so anything Tessera sends it can also decode |
+| *Whether* bits survive | the CRC unit: CRC-5/USB, CRC-8/MAXIM, CRC-15/CAN, CRC-16, CRC-32 and any other, residue checks on receive |
+| *What* bits mean | firmware: 14 opcodes, 2-clock branches, deterministic cycle counts |
+
+No UART, SPI or I2C block exists in the RTL. That is the competition's rule, and it is also the point.
 
 ![Block diagram](docs/images/architecture.png)
 
-## What works, and how we know
+## Protocols, and how we know they work
 
-Evidence levels: `model` (golden model) → `RTL` (cocotb on the Verilog) → `formal` → `GL` (gate level, the
-post-layout netlist from CI) → `FPGA` → `silicon`. Nothing is claimed beyond its level.
-Every protocol check uses an independent decoder or reference encoder written from the protocol's definition,
-never Tessera's own tables.
+Evidence levels: `model` (golden model) → `RTL` (cocotb on the Verilog) → `formal` → `GL` (gate level on the
+post-layout netlist from CI) → `FPGA` → `silicon`. **Nothing is claimed beyond its level.** Every check
+uses an independent decoder or a device model written from the protocol's own specification, never
+Tessera's tables.
 
 | Protocol / feature | Settings tested | Evidence |
 |---|---|---|
@@ -52,24 +86,14 @@ never Tessera's own tables.
 | **A coding the chip was not built for** | inverted Manchester (G. E. Thomas), defined as a table in the test; TX checked against a reference encoder, RX with the same table | model, RTL, GL |
 | Three protocols at once | UART TX + SPI host + UART RX on three engines | model, RTL, GL |
 
-Bold rows were added as firmware after the RTL was finished: no Verilog changed. DALI and NEC run at
-1/20 of their real durations in the Verilog tests (every timing constant divided by 20, same programs) to keep
-simulation short; the Python chip model also runs them at full speed (`sdk/tests/full_scale_trial.py`). The far end of
-every new protocol is a device model written from the protocol's specification
-([`sdk/tessera/devices.py`](sdk/tessera/devices.py)) that runs on the same board model beside
-the Python chip model and beside the Verilog; recorded wires are decoded again independently.
-USB and 10BASE-T are logic level (no transceiver or magnetics on chip). Packet protocols are
-compiled into a program per packet by the SDK because the host SPI link is slower than the wire;
-for the same reason a 10BASE-T receiver reports a frame's header, length and FCS check rather
-than every byte, and a USB receiver holds at most 8 data bytes per packet.
 
-**Host bridge:** [`host/pico2-bridge`](host/pico2-bridge) is the Pico 2 firmware between a PC and the chip's
-SPI port. Its command handler is tested in CI against a model of the SPI register port, the SDK runs through
-it against the chip model (`sdk/tests/test_bridge_e2e.py`), and CI builds the RP2350 image. Not yet run on hardware.
-
-**Not done yet:** FPGA bring-up on the Vicharak Vaaman has not started; there is no hardware
-evidence yet. Full-speed USB packets longer than 8 data bytes and full Ethernet payloads need
-a faster host link than the SPI register port.
+**Bold rows** were added as firmware after the engines' Verilog was finished (17 Dec, commit `a9c56e8`).
+The one RTL change since is the host link (SPI v2, 18 Dec: [decisions](docs/decisions.md)); it touches the
+host port, not the engines. Gate level for the bold rows ran on CI's netlist of commit `4d7016e`; the SPI v2
+netlist is re-checked by the `gds` workflow on every push. DALI and NEC run at 1/20 of their real
+durations in the Verilog tests (every timing constant divided by 20, same programs); the Python chip model
+also runs them at full speed. USB and 10BASE-T are logic level (no transceiver or magnetics on chip), and
+a USB receiver keeps up to 8 data bytes per packet; a 10BASE-T receiver reports header, length and FCS.
 
 ### Waveforms from RTL simulation
 
@@ -88,62 +112,84 @@ Protocols added later as firmware only, with the far end played by device models
 
 ![CAN frame, USB packet, SWD read, I2C clock stretching](docs/images/more_protocols.png)
 
+## Host link: SPI v2
+
+| | v1 (until 17 Dec) | **v2 (18 Dec)** |
+|---|---|---|
+| SCK | ≤ clk/16 (3.75 MHz) | **≤ clk/8 (7.5 MHz)**: MISO launched after rising edges |
+| Push or pop one FIFO word | read STATUS, then access: ~1,400 clocks | **one frame, ~344 clocks** |
+| Flow control | separate STATUS reads | **status byte on MISO in every frame**, captured when CS_N falls |
+| Races | host's STATUS can go stale | **none by construction**: the push or pop happens only if that same captured byte allowed it |
+
+The first v2 draft lost words in our own tests (a FIFO that filled during the command byte was popped while
+the host had already seen "empty"); gating the action on the captured byte fixed the class of bug, and a
+dedicated test now checks it. Old clk/16 hosts still work. Spec: [ISA, host interface](docs/isa.md).
+
 ## Verification
 
 | What | Result |
 |---|---|
-| Golden model ([`sdk/tessera/engine_model.py`](sdk/tessera/engine_model.py)) vs RTL, every clock, 23 state items | 30 programs (1 directed + 29 random), ~120k instructions, all 44 sub-operations: 0 mismatches. A planted model bug is caught |
-| Whole-chip model ([`sdk/tessera/chip_model.py`](sdk/tessera/chip_model.py)) vs RTL pins, clock for clock | 12 scenarios (6 line codings, USB stuffing, UART, SPI modes 0-3): identical. Runs at gate level too |
-| cocotb tests (RTL) | 37/37 pass (SRAM build); flip-flop fallback 20 pass, 17 skipped (programs over 16 words) |
-| Gate level, on CI's post-layout netlist (commit 4d7016e; the RTL has not changed since a9c56e8) with the PDK cell models | 36/36 functional tests pass, including every protocol added after the RTL was finished and chip model == netlist (lockstep reads internal signals, so it is RTL only) |
+| Golden model ([`engine_model.py`](sdk/tessera/engine_model.py)) vs RTL, every clock, 23 state items | 30 programs (1 directed + 29 random), ~120k instructions, all 44 sub-operations: 0 mismatches. A planted model bug is caught |
+| Whole-chip model ([`chip_model.py`](sdk/tessera/chip_model.py)) vs RTL pins, clock for clock | 12 scenarios (6 line codings, USB stuffing, UART, SPI modes 0-3): identical |
+| cocotb tests (RTL, host at the v2 maximum SCK = clk/8) | 39/39 pass; flip-flop program memory fallback 22 pass, 17 skip (programs over 16 words); the old clk/16 host rate still passes |
+| Gate level on CI's post-layout netlist, PDK cell models | 36/36 on commit `4d7016e`; re-run by `gds` on every push |
 | Formal (SymbiYosys) | FIFOs, CRC unit, line coder, line decoder: 4 proofs pass |
-| SDK tests (pytest) | 73 pass, plus DALI and NEC at full speed (`sdk/tests/full_scale_trial.py`) |
-| Tiny Tapeout CI | harden from scratch, precheck, gate-level test: pass. 0 DRC, LVS and antenna errors |
+| SDK tests (pytest) | 73 pass, plus DALI and NEC at full speed |
+| FPGA build | cocotb simulation of the Vaaman build; Yosys `synth_efinix` fit (~12 % of a T120, 6 block RAMs) |
+| Host bridge | C command handler against a model of the SPI port; the SDK through it to the chip model |
+| Tiny Tapeout CI | harden from scratch, precheck, gate-level test: pass; 0 DRC, LVS and antenna errors |
 | Lint | `verilator --lint-only -Wall`: clean |
 
-Details, the bugs verification found, and what is still unverified: [docs/verification.md](docs/verification.md).
+The bugs verification found, and what is still unverified: [docs/verification.md](docs/verification.md).
 
 ## Physical design
 
 ![Layout](docs/images/layout.jpg)
 
-*The routed 8x4-tile layout from CI: three IHP 256×32 SRAM macros along the bottom, standard cells above.*
+*The routed 8×4-tile layout from CI: three IHP 256×32 SRAM macros along the bottom, standard cells above.*
 
-60 MHz at the slow corner (1.08 V, 125 °C) took five design changes (instruction-register pipeline,
-pre-decoded opcodes, per-engine pin sync, a slew limit, routing headroom) and a post-routing fix for a
-5 nm Via1/Via2 pad notch the router does not see. Worst-case max clock 62.9 MHz, typical 98 MHz;
-utilisation 59%. Full story: [docs/decisions.md](docs/decisions.md).
+60 MHz at the slow corner took five design changes (instruction-register pipeline, pre-decoded opcodes,
+per-engine pin sync, a slew limit, routing headroom) and a post-routing fix for a 5 nm Via1/Via2 pad
+notch the router does not see. Worst case 62.9 MHz, typical 98 MHz; 0.568 mm² of standard cells and
+0.148 mm² of SRAM on 1.225 mm². Story and numbers: [docs/decisions.md](docs/decisions.md).
 
 ![Timing closure](docs/images/timing_closure.png)
+
+## Hardware path
+
+```
+PC ──USB── Pico 2 (host/pico2-bridge) ──SPI 7.5 MHz── Vaaman FPGA (fpga/vaaman) ── protocol pins
+```
+
+| Piece | Status |
+|---|---|
+| [`fpga/vaaman`](fpga/vaaman/README.md): top level, pin plan from Vicharak's pinout guide, Efinity project, SDC, Interface Designer script, bring-up script | simulated and synthesized in CI; Efinity place and route and the board: **not yet** |
+| [`host/pico2-bridge`](host/pico2-bridge/README.md): USB serial to SPI v2, push/drain with on-Pico flow control | tested natively and through the SDK in CI; RP2350 image built in CI; **not yet on hardware** |
+
+**There is no hardware evidence yet.** Bring-up is a script: [fpga/vaaman/README.md](fpga/vaaman/README.md#bring-up-in-order).
 
 ## Quick start
 
 ```sh
 pip install -e sdk                       # assembler, golden models, host API, drivers (pure Python)
-tessera demo uart --text hello           # runs on the simulated chip
+tessera demo uart --text hello           # on the simulated chip
 tessera demo spi --mode 3
-tessera demo i2c --hz 400000
-tessera demo crc
 tessera asm uart/tx.tas -D BIT=20 --list
 python sdk/examples/new_line_code.py     # a new line coding, defined as a table
 
-# RTL and gate level (Icarus 12+, cocotb 2.x)
-pip install -r test/requirements.txt
-cd test && make                          # RTL
-make GATES=yes                           # gate level: PDK_ROOT set, Icarus 13, netlist from the gds action
-verilator --lint-only -Wall src/*.v --top-module tt_um_tessera_het
+pip install -r test/requirements.txt     # Icarus 12+, cocotb 2.x
+cd test && make                          # RTL, host at SCK = clk/8
+make GATES=yes                           # gate level (PDK_ROOT, Icarus 13, netlist from the gds action)
+cd ../fpga/vaaman/sim && make            # the FPGA build in simulation
 ```
-
-A protocol in Python:
 
 ```python
 from tessera import Tessera
-from tessera.protocols import SpiHost
-from tessera.regs import uo, ui
+from tessera.protocols import Ws2812
+from tessera.regs import uo
 
-dev = Tessera()                          # simulated chip; Tessera.serial(port) for hardware
-spi = SpiHost(dev, eng=0, mosi=uo(1), sck=uo(2), miso=ui(4), hz=1_000_000, mode=3)
-print(spi.transfer(b"hi"))
+dev = Tessera()                          # simulated chip; Tessera.serial("/dev/ttyACM0") for hardware
+Ws2812(dev, eng=0, pin=uo(1)).show([(255, 0, 0), (0, 255, 0), (0, 0, 255)])
 ```
 
 ## Jane Street deliverables
@@ -151,12 +197,12 @@ print(spi.transfer(b"hi"))
 | Required | Where |
 |---|---|
 | RTL | [`src/`](src/) (Verilog-2005) |
-| Tests | [`test/`](test/) (cocotb), [`sdk/tests/`](sdk/tests/) (pytest), [`formal/`](formal/) (SymbiYosys) |
+| Tests | [`test/`](test/) (cocotb), [`sdk/tests/`](sdk/tests/) (pytest), [`formal/`](formal/) (SymbiYosys), [`fpga/vaaman/sim`](fpga/vaaman/sim) |
 | Passing GDS and precheck | the `gds` action on every push ([info.yaml](info.yaml), [src/config.json](src/config.json)) |
 | Gate-level simulation | `gl_test` in the `gds` action, same tests as RTL |
 | Architecture and ISA | [docs/architecture.md](docs/architecture.md), [docs/isa.md](docs/isa.md) |
 | Assembler / toolchain with example programs | [`sdk/`](sdk/) (`tessera asm`), [programs](sdk/tessera/programs/), [examples](sdk/examples/) |
-| Golden model | [`sdk/tessera/engine_model.py`](sdk/tessera/engine_model.py), [`sdk/tessera/chip_model.py`](sdk/tessera/chip_model.py) |
+| Golden model | [`engine_model.py`](sdk/tessera/engine_model.py), [`chip_model.py`](sdk/tessera/chip_model.py) |
 | Verification write-up | [docs/verification.md](docs/verification.md), [docs/writeup.md](docs/writeup.md) |
 | How AI was used | [docs/ai-use.md](docs/ai-use.md), and the agent rules in [CLAUDE.md](CLAUDE.md) |
 | Datasheet | [docs/info.md](docs/info.md) |
@@ -164,19 +210,21 @@ print(spi.transfer(b"hi"))
 ## Repository layout
 
 ```
-src/        RTL: top, engine, line coder, line decoder, CRC, FIFO, program memory, host SPI, timebase
-test/       cocotb tests and testbench; test/sram_model/ holds IHP's SRAM models (unchanged)
-sdk/        Python SDK: assembler, golden models, host API, drivers, decoders, programs, examples, tests
-formal/     SymbiYosys proofs
-fpga/       Vicharak Vaaman (Efinix Trion T120) wrapper
-docs/       architecture, ISA, verification, decisions, AI use, datasheet, figures, layout reports
+src/            RTL: top, engine, line coder, line decoder, CRC, FIFO, program memory, host SPI, timebase
+test/           cocotb tests and testbench; test/sram_model/ holds IHP's SRAM models (unchanged)
+sdk/            Python SDK: assembler, golden models, host API, drivers, device models, decoders, programs
+formal/         SymbiYosys proofs
+fpga/vaaman/    Vaaman FPGA build: rtl, pin plan, Efinity project, simulation, synthesis, bring-up
+host/           Pico 2 bridge firmware (USB serial -> host SPI v2) and its tests
+docs/           architecture, ISA, verification, decisions, write-up, AI use, datasheet, figures, reports
 librelane_plugin_*.py, odb_*.py
-            LibreLane steps the gds action loads from the repo root: SRAM power stripes
-            (from the Tiny Tapeout SRAM example) and the Via1/Via2 notch fix
+                LibreLane steps for the gds action: SRAM power stripes (from the Tiny Tapeout SRAM
+                example) and the Via1/Via2 notch fix
 ```
 
 ## Credits
 
 Built on the [Tiny Tapeout IHP Verilog template](https://github.com/TinyTapeout/ttihp-verilog-template)
 and the [CMOS5L SRAM example](https://github.com/TinyTapeout/ttihp-cmos5l-sram-example)
-(SRAM power step adapted there from Ken Pettit's PRISM design). Team: Het Bhavsar, Krupal. Apache-2.0.
+(SRAM power step adapted there from Ken Pettit's PRISM design). FPGA pin names and PLL settings from
+Vicharak's Vaaman documentation and demo projects. Team: Het Bhavsar, Krupal. Apache-2.0.

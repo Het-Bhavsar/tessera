@@ -36,8 +36,8 @@ module tt_um_tessera_het (
 `endif
 
   localparam [31:0] ID_VALUE      = 32'h5445_5331;  // "TES1"
-  localparam [31:0] VERSION_VALUE = 32'h0000_0002;
-  localparam [31:0] CAPS_VALUE    = (IMEM_AW << 8) | NENG;  // [11:8] program address bits, [3:0] engines
+  localparam [31:0] VERSION_VALUE = 32'h0000_0003;   // 3: host SPI v2 (status byte, SCK up to clk/8)
+  localparam [31:0] CAPS_VALUE    = (32'd1 << 16) | (IMEM_AW << 8) | NENG;  // [16] host status byte, [11:8] program address bits, [3:0] engines
 
   // ---------------- inputs ----------------
   wire [7:0] ui_s, uio_s, ui_s1, uio_s1;
@@ -63,8 +63,20 @@ module tt_um_tessera_het (
   wire        reg_we, reg_re;
   reg  [31:0] reg_rdata;
 
+  // Status byte sent on MISO during every frame's command byte: per engine {TX space, RX data},
+  // engine 0 in bits 7:6, then a fixed 2'b01 so the host can tell a live link from a stuck MISO.
+  // (engines 0-2 only: with a 4th engine its flags stay in its STATUS register)
+  wire [2*NENG-1:0] fifo_flags_all;
+  /* verilator lint_off UNUSEDSIGNAL */  // low bits: padding so NENG can change without a zero-width replication
+  wire [15:0] flags_wide = {fifo_flags_all, {(16-2*NENG){1'b0}}};
+  /* verilator lint_on UNUSEDSIGNAL */
+  wire [7:0]  host_status = {flags_wide[15:10], 2'b01};
+  /* verilator lint_off UNUSEDSIGNAL */  // bits 1:0 are the constant 0b01 marker
+  wire [7:0]  host_status_q;                 // as sampled for the current frame
+  /* verilator lint_on UNUSEDSIGNAL */
+
   host_spi u_host (
-      .clk(clk), .rst_n(rst_n),
+      .clk(clk), .rst_n(rst_n), .status(host_status), .status_q(host_status_q),
       .sck(ui_s[0]), .cs_n(ui_s[1]), .mosi(ui_s[2]), .miso(host_miso),
       .reg_addr(reg_addr), .reg_wdata(reg_wdata), .reg_we(reg_we), .reg_re(reg_re),
       .reg_rdata(reg_rdata));
@@ -185,8 +197,12 @@ module tt_um_tessera_het (
       wire [31:0]        instr;
       wire imem_we  = g_we && reg_addr == 7'h09 && imem_sel == g;
       wire restart  = g_we && reg_addr == 7'h07 && reg_wdata[8+g];
-      wire tx_push  = reg_we && is_eng && eidx == g && ereg == 4'h0;
-      wire rx_pop   = reg_re && is_eng && eidx == g && ereg == 4'h1;
+      // A push or pop happens only if this frame's status byte said the FIFO had room / data
+      // (engines 0-2; see host_spi.v), so the host's view and the chip's action always agree.
+      wire may_push = (g > 2) || host_status_q[7 - 2*(g % 3)];
+      wire may_pop  = (g > 2) || host_status_q[6 - 2*(g % 3)];
+      wire tx_push  = reg_we && is_eng && eidx == g && ereg == 4'h0 && may_push;
+      wire rx_pop   = reg_re && is_eng && eidx == g && ereg == 4'h1 && may_pop;
       wire [31:0] rd_data;
       wire [23:0] pout, poe;
       wire [23:0] mask = cfg_mask[g];
@@ -211,7 +227,8 @@ module tt_um_tessera_het (
           .cfg_crc_init(cfg_cinit[g]), .cfg_crc_cfg(cfg_ccfg[g]), .cfg_crc_xor(cfg_cxor[g]),
           .tx_push(tx_push), .tx_wdata(reg_wdata), .rx_pop(rx_pop),
           .rd_reg(ereg), .rd_data(rd_data),
-          .pins_out(pout), .pins_oe(poe));
+          .pins_out(pout), .pins_oe(poe),
+          .fifo_flags(fifo_flags_all[2*(NENG-1-g) +: 2]));
     end
   endgenerate
 

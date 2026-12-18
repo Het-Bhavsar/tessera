@@ -6,11 +6,12 @@
 import cocotb
 from cocotb.triggers import ClockCycles
 
-from tessera_host import (R_ID, R_VERSION, R_TIME, R_SCRATCH, R_GPIO_OUT, R_GPIO_OE, R_GPIO_IN,
+from tessera_host import (E_RX, E_STATUS, E_TX, R_CTRL, R_IMEM_ADDR, R_IMEM_DATA, ereg, prog,
+                          R_ID, R_VERSION, R_TIME, R_SCRATCH, R_GPIO_OUT, R_GPIO_OE, R_GPIO_IN,
                           R_CAPS, SCK_HALF, reset)
 
 ID_VALUE = 0x54455331
-VERSION_VALUE = 0x00000002
+VERSION_VALUE = 0x00000003
 
 
 @cocotb.test()
@@ -21,6 +22,7 @@ async def test_id_and_version(dut):
     caps = await host.read(R_CAPS)
     assert caps & 0xF == 3, "expected 3 engines"
     assert (caps >> 8) & 0xF in (4, 8), "program address bits"
+    assert (caps >> 16) & 1 == 1, "host SPI v2 status byte"
 
 
 @cocotb.test()
@@ -62,3 +64,62 @@ async def test_gpio_bringup(dut):
 async def test_miso_idle_low(dut):
     await reset(dut)
     assert int(dut.uo_out.value) & 1 == 0, "MISO must be low while CS_N is high"
+
+
+@cocotb.test()
+async def test_host_status_byte(dut):
+    """Host SPI v2: every frame returns a status byte on MISO during the command byte:
+    per engine {TX space, RX data}, then 0b01. It is captured when CS_N falls, so a push or pop
+    learns from its own frame whether the FIFO had room or data."""
+    host = await reset(dut)
+    await host.read(R_ID)
+    assert host.last_status == 0b10_10_10_01, f"{host.last_status:#010b}"
+    # an engine that echoes TX words to RX: pull, mov isr osr, push
+    await host.write(R_IMEM_ADDR, 0 << 8)
+    from tessera.asm import assemble
+    for w in assemble("top: pull block\n mov isr, osr\n push block\n jmp top"):
+        await host.write(R_IMEM_DATA, w)
+    for v in (0x11, 0x22):                         # engine stopped: the 2-deep TX FIFO fills
+        await host.write(ereg(0, E_TX), v)
+        assert Host_tx(host.last_status), "TX FIFO had room"
+    await host.write(ereg(0, E_TX), 0x33)
+    assert not Host_tx(host.last_status), "TX FIFO full: this push was dropped, and the host knows"
+    ok, _ = await host.try_pop(0)
+    assert not ok, "RX FIFO empty: the pop frame says so"
+    await host.write(R_CTRL, 0x101)                # start engine 0
+    await ClockCycles(dut.clk, 40)
+    got = []
+    for _ in range(6):
+        ok, v = await host.try_pop(0)
+        if ok:
+            got.append(v)
+    assert got == [0x11, 0x22], [hex(g) for g in got]
+    assert await host.read(ereg(0, E_STATUS)) >> 15 & 7 == 0
+    assert host.last_status & 0b01000000 == 0, "RX now empty"
+
+
+def Host_tx(st):
+    return (st >> 7) & 1
+
+
+@cocotb.test()
+async def test_host_spi_fastest_sck(dut):
+    """1000 scratch write/read pairs with random data at SCK = clk/8 (7.5 MHz at 60 MHz),
+    the v2 limit, whatever TESSERA_SCK_HALF the rest of the run uses."""
+    import random
+
+    import tessera_host
+    host = await reset(dut)
+    old = tessera_host.SCK_HALF
+    tessera_host.SCK_HALF = 4
+    try:
+        rng = random.Random(7)
+        for _ in range(1000):
+            v = rng.getrandbits(32)
+            await host.write(R_SCRATCH, v)
+            assert host.last_status & 3 == 1
+            got = await host.read(R_SCRATCH)
+            assert got == v, f"{v:#010x} -> {got:#010x}"
+        assert await host.read(R_ID) == ID_VALUE
+    finally:
+        tessera_host.SCK_HALF = old

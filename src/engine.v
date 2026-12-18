@@ -53,7 +53,8 @@ module engine #(
     output reg  [31:0]   rd_data,     // read-back mux is local: 32 wires leave the engine, not 128
     // pins
     output reg  [23:0]   pins_out,
-    output reg  [23:0]   pins_oe
+    output reg  [23:0]   pins_oe,
+    output wire [1:0]    fifo_flags   // {TX FIFO has space, RX FIFO has data}: host status byte
 );
 
   // ---------------- opcodes ----------------
@@ -178,6 +179,8 @@ module engine #(
   fifo #(.WIDTH(32), .AW(1)) u_rxf (
       .clk(clk), .rst_n(rst_n), .push(rx_push_c & commit), .din(rx_din_c), .pop(rx_pop),
       .dout(rx_rdata), .full(rx_full), .empty(rx_empty), .count(rx_count));
+
+  assign fifo_flags = {~tx_full, ~rx_empty};
 
   // ---------------- CRC and line coder ----------------
   // bit count of the current instruction (OUT/IN n field, 0 means 32)

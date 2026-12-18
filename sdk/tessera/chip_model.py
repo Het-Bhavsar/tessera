@@ -122,7 +122,7 @@ class ChipModel:
                          R_SCRATCH: self.scratch, R_GPIO_OUT: self.gpio_out,
                          R_GPIO_OE: self.gpio_oe, R_GPIO_IN: pins_in, R_CTRL: self.eng_en,
                          R_IMEM_ADDR: self.imem_sel << 8 | self.imem_addr, R_EVT: self.evt,
-                         R_CAPS: (self.aw << 8) | self.neng}.get(addr, 0)
+                         R_CAPS: 1 << 16 | (self.aw << 8) | self.neng}.get(addr, 0)
 
         out = oe = own = 0
         for e, (pout, poe) in enumerate(pouts):
@@ -191,6 +191,14 @@ class ChipModel:
 
     def read(self, addr):
         return self.tick(read=addr)
+
+    def status_byte(self):
+        """The byte host SPI v2 returns during every frame's command byte (sampled when CS_N
+        falls): per engine 0-2 {TX FIFO has space, RX FIFO has data}, then 0b01."""
+        st = 0
+        for m in self.engines[:3]:
+            st = st << 2 | int(not m.txf.full) << 1 | int(not m.rxf.empty)
+        return (st << (2 * (3 - min(3, self.neng)))) << 2 | 1
 
     # ---------------- pins ----------------
     def set_ui(self, bit, val):

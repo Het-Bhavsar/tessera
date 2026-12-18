@@ -1,0 +1,8 @@
+# SPDX-FileCopyrightText: 2026 Tessera authors
+# SPDX-License-Identifier: Apache-2.0
+# Open-source synthesis of the Vaaman build for Efinix Trion (Yosys synth_efinix): checks that
+# the RTL maps to Trion primitives (LUT4, FF, adders, EFX_RAM_5K block RAM) and how much of the
+# T120 it uses. Efinity does the real place, route, timing and bitstream.
+read_verilog -I../../../src ../rtl/fpga_defines.v ../../../src/sync2.v ../../../src/timebase.v ../../../src/fifo.v ../../../src/crc_unit.v ../../../src/linecoder.v ../../../src/linedec.v ../../../src/imem.v ../../../src/host_spi.v ../../../src/engine.v ../../../src/tt_um_tessera_het.v ../rtl/tessera_vaaman_top.v
+synth_efinix -top tessera_vaaman_top
+tee -o utilization.txt stat

@@ -11,7 +11,7 @@ R_GPIO_OUT, R_GPIO_OE, R_GPIO_IN, R_CTRL = 0x04, 0x05, 0x06, 0x07
 R_IMEM_ADDR, R_IMEM_DATA, R_EVT, R_CAPS = 0x08, 0x09, 0x0A, 0x0B
 
 ID_VALUE = 0x54455331        # "TES1"
-VERSION_VALUE = 0x00000002
+VERSION_VALUE = 0x00000003      # 3: host SPI v2 (status byte, SCK up to clk/8)
 
 # ---------------- per-engine registers (offset within the engine's 16) ----------------
 E_TX, E_RX, E_STATUS, E_PIN, E_SIDE, E_SHIFT, E_MASK, E_OD = range(8)

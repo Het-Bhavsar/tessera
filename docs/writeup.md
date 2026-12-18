@@ -25,6 +25,11 @@ A protocol the chip was never designed for is a new program plus new table value
 share 24 pins (per-engine ownership mask, open-drain mask), a 32-bit timebase and 8 event lines.
 A Raspberry Pi Pico 2 loads programs over SPI. Details: `docs/architecture.md`, ISA: `docs/isa.md`.
 
+Host link (SPI v2, 18 Dec): SCK up to clk/8, and every 40-bit frame returns a status byte with each
+engine's FIFO flags, captured when CS_N falls. The push or pop in that frame happens only if the byte
+allowed it, so one frame moves a word and reports whether it moved, with no race between the host's
+view and the chip's action: ~344 clocks per FIFO word instead of ~1,400.
+
 ## 3. Protocols demonstrated (evidence)
 
 | Protocol / function | Program | Evidence |
@@ -100,9 +105,10 @@ Full numbers: `docs/reports/librelane-local-2026-12-15.md`.
 - New line coding = new 16-bit table, same RTL, same program (`line/stream.tas` runs all six).
 - New CRC = new configuration, same program (four catalogue CRCs from `crc/crc_bytes.tas`).
 - Receive path reuses the transmit table: anything Tessera can send, it can decode.
-- **Protocols written after the RTL was finished.** The Verilog last changed in commit `a9c56e8`
-  (17 Dec 2026, the 60 MHz timing work). Everything below came later as programs, table entries and
-  configuration only (`git diff a9c56e8 -- src/*.v` is empty):
+- **Protocols written after the RTL was finished.** The engines' Verilog last changed in commit
+  `a9c56e8` (17 Dec 2026, the 60 MHz timing work). Everything below came later as programs, table entries
+  and configuration only. (The one later RTL change, 18 Dec, is the host link: SPI v2 in `host_spi.v`,
+  a status port on each engine's FIFOs and the gating in the top level. No protocol needed it.)
 
   | Added | Protocols | What it needed |
   |---|---|---|
@@ -125,7 +131,7 @@ the golden model, gate-level simulation and the real layout flow.
 - 3 engines, not 4 (routing). Pin groups do not wrap past pin 23.
 - Receiver: edge-resynchronized clock recovery (USB-style), not a filtered DPLL; K = 1 codings decode
   idle bits until end-of-frame (firmware frames by length/CRC); no hardware USB EOP detection.
-- Host SPI link (~3 Mbit/s of register data at SCK = clk/16): packet receivers keep what fits in the
+- Host SPI link (v2: SCK = clk/8, one 40-bit frame per FIFO word, ~5.5 Mbit/s of payload): packet receivers keep what fits in the
   engine (USB: 8 data bytes; 10BASE-T: header, length, FCS check). A deeper FIFO was measured and
   rejected (`docs/decisions.md`, 18 Dec): the port, not the FIFO, is the limit.
 - Not yet: silicon, FPGA demo, blind test.

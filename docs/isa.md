@@ -61,6 +61,28 @@ Bits for OUT/IN to `crc` and `line` travel in wire order: shift-right sends bit 
 `in line, n` takes the n oldest received bits with the first one in bit 0 of the n (with IN shift left they
 land in ISR[n-1:0] in that order; reverse with `mov x, ::isr` when the wire is MSB first, as `dali/ctrl.tas` does).
 
+## Host interface (SPI v2, 18 Dec 2026)
+
+SPI mode 0, MSB first, on ui[0] SCK, ui[1] CS_N, ui[2] MOSI, uo[0] MISO. One frame = CS_N low for
+40 SCK cycles:
+
+| Bits | MOSI (host to chip) | MISO (chip to host) |
+|---|---|---|
+| 39..32 | {rw, addr[6:0]} (rw = 1 write) | **status byte**, captured when CS_N falls |
+| 31..0 | write data | read data (zeros for writes) |
+
+Status byte: bits 7:6 engine 0, 5:4 engine 1, 3:2 engine 2, each {TX FIFO has space, RX FIFO has
+data}; bits 1:0 always `01` (a stuck MISO reads 0x00 or 0xFF). **The captured byte is also the
+decision:** a TXFIFO write only pushes, and an RXFIFO read only pops, if this frame's status byte said
+the FIFO had room / data. So one frame both moves a word and tells the host whether it moved; a FIFO that
+changes during the frame cannot make the two disagree (no lost or duplicated words).
+
+Timing: SCK up to clk/8 (7.5 MHz at 60 MHz); SCK high and low at least 4 clocks each; CS_N low at least
+8 clocks before the first rising edge; CS_N high at least 8 clocks between frames. MISO changes 3-6
+clocks after a rising edge and is sampled on the next one. (v1, before 18 Dec: no status byte, MISO
+changed after falling edges, SCK up to clk/16, and every push or pop needed a STATUS read first:
+~1,400 clocks per FIFO word; v2: ~344.)
+
 ## Host registers (SPI, 7-bit address)
 
 Global:
@@ -68,7 +90,7 @@ Global:
 | Addr | Name | Access | Bits |
 |---|---|---|---|
 | 0x00 | ID | R | 0x54455331 "TES1" |
-| 0x01 | VERSION | R | 2 |
+| 0x01 | VERSION | R | 3 (host SPI v2) |
 | 0x02 | TIMEBASE | R | clocks since reset |
 | 0x03 | SCRATCH | RW | |
 | 0x04 | GPIO_OUT | RW | pin vector bits, for pins no engine owns |
@@ -78,14 +100,14 @@ Global:
 | 0x08 | IMEM_ADDR | RW | [7:0] address, [9:8] engine |
 | 0x09 | IMEM_DATA | W | write instruction, address auto-increments |
 | 0x0A | EVENTS | RW | 8 event lines |
-| 0x0B | CAPS | R | [3:0] engines, [11:8] program address bits (4 = 16 words flop build, 8 = 256 words SRAM build) |
+| 0x0B | CAPS | R | [3:0] engines, [11:8] program address bits (4 = 16 words flop build, 8 = 256 words SRAM build), [16] status byte (host SPI v2) |
 
 Engine e (0 to NENG-1; NENG = 3, read CAPS) at base 0x10 × (e + 1). Configuration registers are write-only:
 
 | Off | Name | Access | Bits |
 |---|---|---|---|
-| 0x0 | TXFIFO | W | push (host must check STATUS for space) |
-| 0x1 | RXFIFO | R | pop |
+| 0x0 | TXFIFO | W | push, if the frame's status byte showed space |
+| 0x1 | RXFIFO | R | pop, if the frame's status byte showed data |
 | 0x2 | STATUS | R | [7:0] PC, [8] valid, [9] stalled, [10] coder idle, [11] CRC busy, [14:12] TX count, [17:15] RX count, [18] coder on, [19] RX active, [20] RX end of frame, [21] RX error, [27:22] RX bits waiting |
 | 0x3 | PINCFG | W | [4:0] OUT_BASE, [9:5] OUT_COUNT, [14:10] IN_BASE, [19:15] SET_BASE, [22:20] SET_COUNT, [27:23] JMP_PIN |
 | 0x4 | SIDECFG | W | [4:0] SIDE_BASE, [7:5] SIDESET_BITS (0-4), [12:8] EDGE_PIN |

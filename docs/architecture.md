@@ -19,7 +19,7 @@ Blocks marked **[done]** are in `src/` and tested in RTL simulation. Others are 
 |---|---|---|
 | sync2 **[done]** | 2-flop synchronizer on every input | Adds 2 cycles of input latency (documented in timing budget) |
 | timebase **[done]** | 32-bit cycle counter shared by all engines | Wraps every ~71.6 s at 60 MHz |
-| host_spi **[done]** | Register access from the Pico 2 | Mode 0, SCK ≤ clk/16, 40-bit frames |
+| host_spi **[done]** | Register access from the Pico 2 | v2: mode 0, SCK ≤ clk/8, 40-bit frames, FIFO status byte in every frame (docs/isa.md) |
 | Engine ×3 **[done]** (NENG parameter) | 1 instruction/clock, delay + side-set, WAITT absolute time, STAMP | 16-word flop memory by default; 256-word IHP SRAM with `TESSERA_IHP_SRAM` |
 | ISR / OSR + FIFOs **[done]** | Shift registers, autopush/autopull, 2-deep FIFOs each way | Depth is a parameter |
 | Absolute-time I/O **[done]** | `WAITT` until timebase ≥ T; `STAMP` captures edge time | Timing independent of code path |

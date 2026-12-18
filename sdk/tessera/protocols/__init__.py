@@ -875,7 +875,7 @@ class LineTx(Driver):
     """Stream words through the table-driven line coder: any coding in regs.LINE_CODES (or
     your own table), optional bit stuffing and a CRC tapped from the data bits.
     The engine holds 3 words (2-deep FIFO + shift register). Longer frames need the host to
-    refill faster than the line drains: one SPI push takes ~1400 clocks, so keep a word's
+    refill faster than the line drains: one SPI push takes ~344 clocks (host SPI v2), so keep a word's
     line time (32 x chips per bit x chip_clocks) above that, or send frames of <= 3 words."""
 
     def __init__(self, dev, eng, pin, code="manchester", chip_clocks=3, idle=0, stuff_n=0,

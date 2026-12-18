@@ -50,7 +50,8 @@ class Tessera:
         ident, ver, caps = self.t.read(R_ID), self.t.read(R_VERSION), self.t.read(R_CAPS)
         if ident != ID_VALUE:
             raise TesseraError(f"no Tessera found (ID {ident:#010x})")
-        return dict(id="TES1", version=ver, engines=caps & 0xF, program_words=1 << ((caps >> 8) & 0xF))
+        return dict(id="TES1", version=ver, engines=caps & 0xF, program_words=1 << ((caps >> 8) & 0xF),
+                    status_byte=bool((caps >> 16) & 1))
 
     def time(self):
         return self.t.read(0x02)
@@ -102,6 +103,12 @@ class Tessera:
         if hasattr(self.t, "push_words"):        # the bridge does the flow control itself
             self.t.push_words(eng, [word])
             return
+        if hasattr(self.t, "frame"):             # host SPI v2: one frame per try
+            for _ in range(tries * 4):
+                st, _ = self.t.frame(ereg(eng, E_TX), word)
+                if (st >> (7 - 2 * eng)) & 1:
+                    return
+            raise TesseraError(f"engine {eng}: TX FIFO stayed full")
         for _ in range(tries):
             if self.status(eng)["tx_count"] < 2:
                 self.t.write(ereg(eng, E_TX), word)
@@ -119,6 +126,14 @@ class Tessera:
                 return self.t.drain_words(eng, n, tries)
             except IOError as e:
                 raise TesseraError(f"engine {eng}: {e}") from e
+        if hasattr(self.t, "frame"):             # host SPI v2: pop and check in one frame
+            for _ in range(2 * tries):
+                if len(got) == n:
+                    return got
+                st, v = self.t.frame(ereg(eng, E_RX))
+                if (st >> (6 - 2 * eng)) & 1:
+                    got.append(v)
+            raise TesseraError(f"engine {eng}: only {len(got)} of {n} words arrived")
         for _ in range(tries):
             if len(got) == n:
                 break
