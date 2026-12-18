@@ -95,7 +95,7 @@ Hardened locally with the same LibreLane version CI uses. What we learned (measu
    SRAM's 5.5 ns clock-to-output sat on every path. Fixes, each measured: an instruction register
    (jumps now cost 2 clocks, still data-independent), per-engine pin synchronisers, opcode and WAIT
    index pre-decoded into IR, a 1.2 ns max-transition limit (1x gates were driving 0.27 pF nets), and
-   resizer/global-route settings. Result: **60 MHz at every corner** — 63 MHz worst case, 98 MHz
+   resizer/global-route settings. Result: **60 MHz at every corner** — 61.8 MHz worst case (after host SPI v2 and the jump-flag fix, 18 Dec; 62.9 MHz before), 97.5 MHz
    typical, hold positive, 0 routing violations, LVS clean.
 
 Full numbers: `docs/reports/librelane-local-2026-12-15.md`.

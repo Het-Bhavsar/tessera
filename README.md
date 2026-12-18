@@ -35,7 +35,7 @@ finished.
 | **Line coding** | a table-driven coder *and* decoder (clock recovery, stuffing): a new coding is 16 bits of data |
 | **Integrity** | CRC of any width 1-32: polynomial, init, reflection, xor-out; fed by firmware or tapped from the wire |
 | **Host link** | SPI v2, up to 7.5 MHz, a FIFO status byte in every frame: **~344 clocks per word, 4× v1** |
-| **Silicon** | 60 MHz signed off at the slow corner (1.08 V, 125 °C, 62.9 MHz max); 0 DRC / LVS / antenna errors; 59 % utilization |
+| **Silicon** | 60 MHz signed off at the slow corner (1.08 V, 125 °C, 61.8 MHz max); 0 DRC / LVS / antenna errors; 61 % utilization |
 | **Verification** | golden model in lockstep with the RTL every clock; 39 cocotb tests; 4 formal proofs; gate level on the routed netlist; 73 SDK tests |
 | **Hardware path** | Vaaman FPGA build (Trion T120) and Pico 2 bridge firmware, both built and simulated in CI |
 
@@ -89,8 +89,8 @@ Tessera's tables.
 
 **Bold rows** were added as firmware after the engines' Verilog was finished (17 Dec, commit `a9c56e8`).
 The one RTL change since is the host link (SPI v2, 18 Dec: [decisions](docs/decisions.md)); it touches the
-host port, not the engines. Gate level for the bold rows ran on CI's netlist of commit `4d7016e`; the SPI v2
-netlist is re-checked by the `gds` workflow on every push. DALI and NEC run at 1/20 of their real
+host port, not the engines. Gate level covers every row, on CI's post-layout netlist of commit `0ce5826`
+(SPI v2 included). DALI and NEC run at 1/20 of their real
 durations in the Verilog tests (every timing constant divided by 20, same programs); the Python chip model
 also runs them at full speed. USB and 10BASE-T are logic level (no transceiver or magnetics on chip), and
 a USB receiver keeps up to 8 data bytes per packet; a 10BASE-T receiver reports header, length and FCS.
@@ -132,7 +132,7 @@ dedicated test now checks it. Old clk/16 hosts still work. Spec: [ISA, host inte
 | Golden model ([`engine_model.py`](sdk/tessera/engine_model.py)) vs RTL, every clock, 23 state items | 30 programs (1 directed + 29 random), ~120k instructions, all 44 sub-operations: 0 mismatches. A planted model bug is caught |
 | Whole-chip model ([`chip_model.py`](sdk/tessera/chip_model.py)) vs RTL pins, clock for clock | 12 scenarios (6 line codings, USB stuffing, UART, SPI modes 0-3): identical |
 | cocotb tests (RTL, host at the v2 maximum SCK = clk/8) | 39/39 pass; flip-flop program memory fallback 22 pass, 17 skip (programs over 16 words); the old clk/16 host rate still passes |
-| Gate level on CI's post-layout netlist, PDK cell models | 36/36 on commit `4d7016e`; re-run by `gds` on every push |
+| Gate level on CI's post-layout netlist, PDK cell models | 38/38 on commit `0ce5826` (lockstep reads internal signals: RTL only); re-run by `gds` on every push |
 | Formal (SymbiYosys) | FIFOs, CRC unit, line coder, line decoder: 4 proofs pass |
 | SDK tests (pytest) | 73 pass, plus DALI and NEC at full speed |
 | FPGA build | cocotb simulation of the Vaaman build; Yosys `synth_efinix` fit (~12 % of a T120, 6 block RAMs) |
@@ -150,7 +150,7 @@ The bugs verification found, and what is still unverified: [docs/verification.md
 
 60 MHz at the slow corner took five design changes (instruction-register pipeline, pre-decoded opcodes,
 per-engine pin sync, a slew limit, routing headroom) and a post-routing fix for a 5 nm Via1/Via2 pad
-notch the router does not see. Worst case 62.9 MHz, typical 98 MHz; 0.568 mm² of standard cells and
+notch the router does not see. Worst case 61.8 MHz, typical 97.5 MHz (commit `0ce5826`); 0.591 mm² of standard cells and
 0.148 mm² of SRAM on 1.225 mm². Story and numbers: [docs/decisions.md](docs/decisions.md).
 
 ![Timing closure](docs/images/timing_closure.png)

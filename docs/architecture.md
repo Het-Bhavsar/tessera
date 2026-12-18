@@ -46,7 +46,7 @@ The 8x4 die is 1724.16 × 710.64 µm = 1.225 mm² (from TinyTapeout/tt-support-t
 | Flop program memory, 32 words/engine (first try) | 0.93 mm² | — | too big |
 | Flop program memory, 16 words/engine (default now) | 0.70 mm² | — | ~57% |
 | IHP SRAM, 256 words/engine (4 engines) | ~0.53 mm² | 4 × 0.0495 = 0.198 mm² | ~60% |
-| **Built (3 engines; LibreLane metrics from CI, commit 0c990ba)** | 0.568 mm² | 3 × 0.0495 = 0.148 mm² | 59.3 % utilization |
+| **Built (3 engines; LibreLane metrics from CI, commit 0ce5826)** | 0.591 mm² | 3 × 0.0495 = 0.148 mm² | 61.2 % utilization |
 
 Per engine after area work: engine logic 65k µm², CRC 10k, line coder 10k, FIFOs 2 × 4k.
 Worst-corner (1.08 V, 125 °C) gate delay from ABC: 9.8 ns, no wire delay. Budget 16.67 ns.
