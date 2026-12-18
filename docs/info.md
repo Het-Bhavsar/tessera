@@ -13,8 +13,8 @@ the engines then speak wire protocols on the pins. No protocol is hard-wired:
 Shown in simulation (RTL and gate level, no silicon yet): UART, SPI host and target (modes 0-3),
 I2C (reads, repeated START, clock stretching), JTAG, SWD, PS/2 device and host (with commands),
 CAN 2.0A frames with arbitration and ACK, USB low/full-speed packets and 10BASE-T frames, sent
-and received (logic level), CRC-5/8/15/16/32. RTL simulation only so far: WS2812 LEDs, DMX512,
-1-Wire, DALI and NEC infrared (DALI and NEC at 1/20 time scale).
+and received (logic level), CRC-5/8/15/16/32. Also WS2812 LEDs, DMX512,
+1-Wire, DALI and NEC infrared (DALI and NEC at 1/20 time scale in RTL and gate level).
 
 Host SPI: mode 0, SCK at most clk/16, MSB first, 40-bit frames: `{rw, addr[6:0]}` then 32 data bits
 (rw = 1 for write; on a read the chip returns data on MISO). Full ISA and register map: `docs/isa.md`.
