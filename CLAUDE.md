@@ -85,6 +85,7 @@ make COCOTB_TEST_MODULES=test_lockstep        # golden model vs RTL every clock 
 tessera asm uart/tx.tas -D BIT=20             # assemble (after pip install -e sdk)
 cd sdk && python -m pytest tests -q          # SDK + chip-model tests
 python3 docs/figures/make_figures.py          # README figures (after make COCOTB_TEST_MODULES=test_figures)
+python3 docs/figures/make_layout.py RUN_DIR       # layout.png + floorplan.png from a LibreLane run (GDS_logs artifact; needs klayout, cairocffi)
 python -m cocotb_tools.check_results results.xml
 make GATES=yes                                # gate-level sim after the GDS action produced gate_level_netlist.v
 verilator --lint-only -Wall src/*.v --top-module tt_um_tessera_het

@@ -144,9 +144,16 @@ The bugs verification found, and what is still unverified: [docs/verification.md
 
 ## Physical design
 
-![Layout](docs/images/layout.jpg)
+![Routed layout](docs/images/layout.png)
 
-*The routed 8×4-tile layout from CI: three IHP 256×32 SRAM macros along the bottom, standard cells above.*
+*The routed GDS from CI (commit `0ce5826`): three IHP 256×32 SRAM macros, one program memory per engine, along the
+bottom; standard cells and five metal layers above. The zoom shows SRAM 0's pins meeting the standard-cell rows.*
+
+![Placement by block](docs/images/floorplan.png)
+
+*Every placed cell, coloured by the engine and the block it belongs to (from the net names in the final netlist).
+The placer gave each engine its own region, and each engine carries its own line coder, CRC unit and FIFOs.
+Both figures: `python3 docs/figures/make_layout.py <LibreLane run dir>`.*
 
 60 MHz at the slow corner took five design changes (instruction-register pipeline, pre-decoded opcodes,
 per-engine pin sync, a slew limit, routing headroom) and a post-routing fix for a 5 nm Via1/Via2 pad
