@@ -40,9 +40,11 @@ jobs:
   viewer:
     needs: gds
     runs-on: ubuntu-26.04
-    # The 3D layout viewer deploys to GitHub Pages. It fails until Pages is enabled
-    # (Settings -> Pages -> Source: GitHub Actions); it is optional, so it must not turn the
-    # whole gds workflow red.
+    # The 3D layout viewer deploys to GitHub Pages, which must be enabled first
+    # (Settings -> Pages -> Source: GitHub Actions). To turn it on, also add the repository
+    # variable ENABLE_VIEWER = true (Settings -> Secrets and variables -> Actions -> Variables).
+    # Until then the job is skipped instead of failing.
+    if: vars.ENABLE_VIEWER == 'true'
     continue-on-error: true
     permissions:
       pages: write # to deploy to Pages
