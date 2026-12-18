@@ -137,6 +137,11 @@ module engine #(
   // ---------------- state ----------------
   reg [4:0]    dcnt;
   reg [31:0]   x, y, isr, osr, t, stamp;
+  // Jump conditions on X and Y, kept as flags written together with X and Y (18 Dec 2026):
+  // the 32-bit compares then sit before the X/Y flops instead of on the jump -> fetch address
+  // -> SRAM path, which was the chip's critical path (slow-corner slack +0.77 ns, then -2.15 ns
+  // after an unrelated change moved the placement). Same values every cycle: no ISA change.
+  reg          x_zero, y_zero, x_ne_y;
   reg [5:0]    isr_cnt, osr_cnt;
   reg [23:0]   pout, poe;
   reg          lc_en;
@@ -350,11 +355,11 @@ module engine #(
       ir_oh[OH_JMP]: begin                                      // always refetches: 2 cycles taken or not
         case (f3)
           3'd0: cond = 1'b1;
-          3'd1: cond = (x == 32'd0);
-          3'd2: begin cond = (x != 32'd0); x_n = x - 1'b1; end
-          3'd3: cond = (y == 32'd0);
-          3'd4: begin cond = (y != 32'd0); y_n = y - 1'b1; end
-          3'd5: cond = (x != y);
+          3'd1: cond = x_zero;
+          3'd2: begin cond = ~x_zero; x_n = x - 1'b1; end
+          3'd3: cond = y_zero;
+          3'd4: begin cond = ~y_zero; y_n = y - 1'b1; end
+          3'd5: cond = x_ne_y;
           3'd6: cond = vpins[jmp_pin];
           default: cond = (osr_cnt < pull_th);
         endcase
@@ -589,6 +594,9 @@ module engine #(
       dcnt      <= 5'd0;
       x         <= 32'd0;
       y         <= 32'd0;
+      x_zero    <= 1'b1;
+      y_zero    <= 1'b1;
+      x_ne_y    <= 1'b0;
       isr       <= 32'd0;
       osr       <= 32'd0;
       t         <= 32'd0;
@@ -616,6 +624,9 @@ module engine #(
         dcnt    <= 5'd0;
         x       <= 32'd0;
         y       <= 32'd0;
+        x_zero  <= 1'b1;
+        y_zero  <= 1'b1;
+        x_ne_y  <= 1'b0;
         isr     <= 32'd0;
         osr     <= 32'd0;
         t       <= 32'd0;
@@ -649,6 +660,9 @@ module engine #(
             poe     <= poe_n;
             x       <= x_n;
             y       <= y_n;
+            x_zero  <= (x_n == 32'd0);
+            y_zero  <= (y_n == 32'd0);
+            x_ne_y  <= (x_n != y_n);
             isr     <= isr_n;
             osr     <= osr_n;
             t       <= t_n;
