@@ -1,144 +1,208 @@
-# Tessera — every layer of a wire protocol, programmable
+# Tessera: every layer of a wire protocol, programmable
 
-*Submission draft for the Jane Street × Tiny Tapeout protocol emulator ASIC competition.
-Numbers marked (measured) come from this repo's tests and LibreLane runs; anything else is labelled.*
+*Write-up for the Jane Street × Tiny Tapeout protocol emulator ASIC competition.
+Every claim carries its evidence level: `model` (Python golden model), `RTL` (cocotb on the Verilog),
+`formal` (SymbiYosys), `GL` (gate level on CI's routed netlist), `FPGA`, `silicon`. Numbers come from this
+repo's tests and CI runs; nothing is claimed beyond its level.*
 
-## 1. The idea in one paragraph
+| | |
+|---|---|
+| What | 3 protocol engines, a table-driven line coder **and** decoder, a parameterised CRC unit and absolute-time I/O, on 8 × 4 tiles of IHP SG13CMOS5L |
+| Protocols | 15 protocols, from UART to USB, CAN, 10BASE-T, WS2812, DALI and NEC IR, all firmware; 13 of them added after the engines' Verilog was finished, with no RTL change |
+| Evidence | every protocol at `GL`; golden model checked against the RTL clock by clock; formal proofs on the FIFO, CRC, coder and decoder; hardware kit ready (FPGA run pending) |
+| Physical | 60 MHz at every corner (61.8 MHz at 1.08 V, 125 °C), 0 DRC, LVS clean, precheck passes, 0.24 mV static IR drop |
 
-Most programmable I/O blocks (RP2040 PIO and its descendants) make *timing and framing*
-programmable, but leave *line coding* and *integrity* to software or to a fixed menu. Tessera makes
-all four layers programmable in hardware:
+## 1. The idea
+
+Programmable I/O blocks such as the RP2040/RP2350 PIO make **timing and framing** programmable:
+small state machines (four per PIO block, sharing 32 instructions of program memory, with 4-word
+FIFOs; RP2350 datasheet, chapter 11) toggle pins on an exact clock. What a bit *looks like* on the
+wire and whether a frame is *intact* stay in software. Tessera puts all four layers of a wire
+protocol in programmable hardware:
 
 | Layer | Question | Tessera mechanism |
 |---|---|---|
-| Timing | when does a bit move? | `waitt`: wait for an absolute timebase value, so edges land on an exact clock grid whatever path the code takes |
-| Line coding | what does a bit look like on the wire? | a line coder **and decoder** driven by one 16-bit table + bit stuffing; NRZ, NRZI, Manchester, differential Manchester, biphase-mark, Miller are just table values |
-| Integrity | is the frame intact? | CRC unit with any width 1-32, polynomial, init, reflection, xor-out; fed by firmware or tapped from the coder/decoder (data bits only, stuff bits excluded) |
-| Framing | what do the bits mean? | firmware on small engines (one 32-bit instruction per clock; jumps 2) |
+| Timing | when does a bit move? | `waitt`: stall until the shared timebase passes T, then T += step; the next edge lands on an exact clock grid whatever path the code took |
+| Line coding | what does a bit look like? | a line coder **and** decoder driven by one 16-bit table: each bit becomes 1-4 chips chosen by {previous bit, bit}; bit stuffing after N ones or N equal bits |
+| Integrity | is the frame intact? | a CRC unit with any width 1-32, polynomial, init, reflection and xor-out, fed by firmware or tapped from the coder/decoder (data bits only, never stuff bits) |
+| Framing | what do the bits mean? | firmware on small engines: one 32-bit instruction per clock, jumps 2, never data-dependent |
 
-A protocol the chip was never designed for is a new program plus new table values, not new silicon.
+**A protocol the chip was never designed for is a program plus table values, not new silicon.** And
+because the decoder reads the same table as the coder, anything Tessera can send it can also receive.
 
 ## 2. Architecture
 
-3 engines (parameter), each with a 256 × 32 IHP SRAM program memory, X/Y/ISR/OSR/T registers,
-2-deep FIFOs to the host, a line coder, a line decoder with clock recovery, and a CRC unit. Engines
-share 24 pins (per-engine ownership mask, open-drain mask), a 32-bit timebase and 8 event lines.
-A Raspberry Pi Pico 2 loads programs over SPI. Details: `docs/architecture.md`, ISA: `docs/isa.md`.
+![Block diagram](images/architecture.png)
 
-Host link (SPI v2, 18 Dec): SCK up to clk/8, and every 40-bit frame returns a status byte with each
-engine's FIFO flags, captured when CS_N falls. The push or pop in that frame happens only if the byte
-allowed it, so one frame moves a word and reports whether it moved, with no race between the host's
-view and the chip's action: ~344 clocks per FIFO word instead of ~1,400.
+Three engines (a parameter) share 24 pins, a 32-bit timebase and 8 event lines. Each engine has a
+256 × 32 IHP SRAM for its program, X/Y/ISR/OSR/T registers, side-set and delay, 2-deep FIFOs each way,
+a line coder, a line decoder with clock recovery and a CRC unit. A host (a Raspberry Pi Pico 2 on the
+demo board) loads programs and moves data over SPI. The host link (v2) returns a status byte with every
+engine's FIFO flags in each 40-bit frame and performs the frame's push or pop only if that byte allowed
+it, so the host's view and the chip's action cannot race: ~344 clocks per FIFO word at SCK = clk/8.
 
-## 3. Protocols demonstrated (evidence)
+Block by block, with area: [architecture.md](architecture.md). Instruction set and registers: [isa.md](isa.md).
 
-| Protocol / function | Program | Evidence |
+## 3. Worked example: adding a protocol after tape-out
+
+WS2812 ("NeoPixel") LEDs were added on 18 Dec, after the engines' Verilog was finished. A WS2812 bit is
+a pulse whose *width* encodes the value: 0.4 µs high for a 0, 0.8 µs high for a 1, in a 1.2 µs slot.
+That is a line coding, so the whole hardware part is **one table entry** (`sdk/tessera/regs.py`):
+
+```python
+# 3 chips per bit: 0 = 100 (short high), 1 = 110 (long high); 400 ns chips
+"ws2812": (line_table({(p, b): ([1, 1, 0] if b else [1, 0, 0]) for p in (0, 1) for b in (0, 1)}), 3, 0),
+```
+
+and the framing is a 9-instruction program (`sdk/tessera/programs/ws2812/tx.tas`):
+
+```
+top:    pull block
+        out line, 24            ; coder still off: fills its buffer
+        lc on
+next:   jmp pin, drain          ; nothing queued: finish the burst
+        pull block
+        out line, 24
+        jmp next
+drain:  wait 1 lcidle
+        lc off
+        jmp top
+```
+
+It is checked by a WS2812B model written from the datasheet (every high and low time against the
+±150 ns windows, latch after 50 µs low), never by Tessera's own table, at `model`, `RTL` and `GL`.
+Adding it took one commit with no file in `src/` (`4d7016e`). The same route gave DMX512, 1-Wire, DALI
+and NEC infrared the same day.
+
+The tests go one step further: `test/test_bus.py` defines a coding nobody put in the chip (inverted
+Manchester, G. E. Thomas convention) **inside the test**, as a 16-bit value, sends with it on one
+engine and receives with it on another (`GL`).
+
+## 4. Protocols demonstrated
+
+| Protocol | What is checked | Evidence |
 |---|---|---|
-| UART 8N1 TX, every edge on an exact BIT grid | `uart/tx.tas` | RTL, gate level (measured) |
-| UART 8N1 RX | `uart/rx.tas` | RTL, gate level |
-| SPI host, modes 0-3, full duplex | `spi/host.tas`, `spi/host_cpha1.tas` | RTL, gate level |
-| I2C write to a modelled target at 100 and 400 kHz (START, ACKs, STOP) | `i2c/host_write.tas` | RTL, gate level |
-| CAN bitwise arbitration between two engines on a wired-AND bus | `can/arbitrate.tas` | RTL, gate level |
-| CRC-32, CRC-16/IBM-3740, CRC-15/CAN, CRC-5/USB catalogue check values | `crc/crc_bytes.tas` | RTL, gate level |
-| 6 line codings from one table-driven block | `line/stream.tas` | RTL, gate level |
-| USB-style chain: stuffing + NRZI at 5 clocks/bit + CRC16 over data bits | `line/stream.tas` | RTL, gate level |
-| Receive USB-style NRZI, 10BASE-T-style Manchester, CAN-style NRZ with the far end's clock ±0.5% off | `rx/frame_rx.tas` | RTL, gate level |
-| TX on one engine, RX on another with the same table | both | RTL, gate level |
-| UART TX + SPI + UART RX at the same time | three programs | RTL, gate level |
-| A coding the chip was not built for (inverted Manchester), defined as a table; TX and RX | `line/stream.tas`, `rx/frame_rx.tas` | RTL, gate level |
-| I2C any transaction (repeated START, reads, NACK) with clock stretching | `i2c/host.tas` | RTL, gate level |
-| SPI target (the chip is the device), modes 0-3 | `spi/target.tas`, `spi/target_cpha1.tas` | RTL, gate level |
-| JTAG host (IDCODE, IR/DR scans, BYPASS) | `jtag/host.tas` | RTL, gate level |
-| SWD host (DPIDR, CTRL/STAT, FAULT, turnarounds) | `swd/host.tas` | RTL, gate level |
-| PS/2 keyboard emulation and PS/2 host at once; host sends commands | `ps2/device.tas`, `ps2/host.tas` | RTL, gate level |
-| CAN 2.0A data frames with CRC-15, stuffing, arbitration and ACK, both directions | generated by `CanTx`, `can/rx.tas` | RTL, gate level |
-| USB low/full-speed packets (token, data, handshake, EOP), send and receive | generated by `UsbTx`, `usb/rx.tas` | RTL, gate level |
-| 10BASE-T frames with FCS, TP_IDL and link pulses, send and receive (FCS checked on chip) | generated by `EthTx`, `eth/rx.tas` | RTL, gate level |
-| WS2812 LED chain: the bit shape is a new line-coder table entry (3 chips per bit) | `ws2812/tx.tas` | RTL, gate level |
-| DMX512: BREAK, MARK AFTER BREAK, start code and slots, send and receive | `dmx/tx.tas`, `dmx/rx.tas` | RTL, gate level |
-| 1-Wire: reset/presence, ROM and scratchpad reads, CRC-8/MAXIM on chip | `onewire/host.tas` | RTL, gate level |
-| DALI: Manchester forward frames from the coder, backward frames through the decoder | `dali/ctrl.tas` | RTL and gate level at 1/20 time scale, model at full speed |
-| NEC infrared: 38 kHz carrier made by the engine; frames and repeat codes received | `ir/nec_tx.tas`, `ir/nec_rx.tas` | RTL and gate level at 1/20 time scale, model at full speed |
+| UART 8N1 TX and RX | 3 Mbaud, 1 Mbaud, 115200; every TX edge on the exact bit grid | model, RTL, GL |
+| SPI host, modes 0-3 | full duplex at 3.75 MHz SCK | model, RTL, GL |
+| SPI target, modes 0-3 | the chip is the device for an outside host | model, RTL, GL |
+| I2C host | 100 and 400 kHz; register write, read with repeated START, NACK, clock stretching | model, RTL, GL |
+| JTAG host | IDCODE, IR/DR scans, BYPASS, against a 16-state TAP model | model, RTL, GL |
+| SWD host | line reset, JTAG-to-SWD, DPIDR, CTRL/STAT, FAULT; no contention at turnarounds | model, RTL, GL |
+| PS/2 device and host at once | keyboard emulation; host sends commands (set LEDs, read ID) | model, RTL, GL |
+| CAN 2.0A | 500 kbit/s frames with CRC-15, stuffing, ACK both ways; arbitration inside full frames | model, RTL, GL |
+| USB low and full speed | tokens, data, handshakes, EOP; send and receive (8 data bytes per packet) | model, RTL, GL |
+| 10BASE-T | frames with FCS, TP_IDL and link pulses; receive with FCS checked on chip | model, RTL, GL |
+| WS2812, DMX512, 1-Wire | LED chain, BREAK/MAB/slots, reset/presence/ROM with CRC-8/MAXIM on chip | model, RTL, GL |
+| DALI, NEC infrared | Manchester both ways at 1200 bit/s; 38 kHz carrier made by the engine | model (full scale), RTL and GL (1/20 time scale) |
+| CRC catalogue | CRC-32, CRC-16/IBM-3740, CRC-15/CAN, CRC-5/USB, CRC-16/USB, CRC-8 | model, RTL, GL (CRC-16/USB and CRC-8/SMBUS: model) |
+| Line codings | NRZ, NRZI, Manchester, differential Manchester, biphase mark, Miller; decode with ±0.5 % clock error | model, RTL, GL |
+| Concurrency | UART TX + SPI host + UART RX on three engines at once | model, RTL, GL |
 
-## 4. Verification
+Settings and details per row: [README](../README.md#protocols-and-how-we-know-they-work). USB and
+10BASE-T are logic level: the board needs a transceiver or magnetics.
 
-- **Golden model** (`sdk/tessera/engine_model.py`; whole chip: `sdk/tessera/chip_model.py`): cycle-accurate Python twin of the engine, coder,
-  decoder, CRC and FIFOs. The lockstep test compares 23 pieces of state with the RTL every clock:
-  30 programs (1 directed + 29 random), 120,933 instructions, all 44 sub-operations (measured).
-  A deliberately planted model bug is caught (measured).
-- **Directed protocol tests** checked by independent models: reference encoders written from the
-  standards, a modelled I2C target, a wired-AND CAN bus, a transmitter with a ±0.5% clock error.
-- **Formal** (SymbiYosys): FIFO, CRC, line coder and line decoder invariants proved for all inputs
-  (measured). The decoder proof found a real configuration bug, now fixed.
-- **Gate level**: all 28 functional tests on CI's post-layout netlist with the PDK cell models (measured),
-  including the whole-chip model compared with the netlist's pins clock for clock.
-- **Bugs found by this flow**: 7, listed in `docs/verification.md` — including one real RTL bug the
-  golden model caught that no directed test had hit.
+## 5. Physical design
 
-## 5. Physical design (IHP SG13CMOS5L, 8x4 tiles = 1724.16 × 710.64 µm)
+![Routed layout](images/layout.png)
 
-Hardened locally with the same LibreLane version CI uses. What we learned (measured):
+Hardened by Tiny Tapeout's GitHub action (LibreLane 3.1.0rc1). What it took, each step measured:
 
-1. Timing-driven synthesis (DELAY 4) produced 1.02 mm² of cells, a third of it buffers: does not
-   fit. Area-driven synthesis: 0.56 mm² with 4 engines, and setup slack stayed positive after CTS.
-2. With 4 engines, global routing hit 112% on Metal3 (tiles route on Metal1-4 only).
-3. Fixes: pin groups without wrap-around, IN/OUT/ALU sharing 2 shifters instead of 6 (proved
-   equivalent by the lockstep test), and 3 engines. Global routing: Metal3 78.7%, overflow down
-   from ~41,800 to ~3,900.
+1. **Fit.** Timing-driven synthesis produced 1.02 mm² of cells, a third of it buffers: it does not
+   fit beside the SRAMs. Area-driven synthesis (`AREA 0`) gave 0.56 mm² for four engines.
+2. **Routability.** Tiles route signals on Metal1-4 only; with four engines global routing reached
+   112 % on Metal3. Pin groups without wrap-around, two shared shifters instead of six (proved
+   equivalent by the lockstep test), three engines, and read-back and pin buses as OR-chains
+   (engine 2 → 1 → 0 → pads) brought Metal3 to 73.7 % and detailed routing to 0 violations.
+3. **SRAM power.** The SRAMs are powered by Tiny Tapeout's ExtendPowerStripes step; a post-route fix
+   squares off 5 nm Via1/Via2 pad notches that the router leaves and KLayout DRC rejects.
+4. **60 MHz at 1.08 V, 125 °C.** The first layout ran 73 MHz typical but 45 MHz at the slow corner:
+   the SRAM's 5.5 ns clock-to-output sat on every path. An instruction register (jumps cost 2 clocks,
+   still data-independent), pre-decoded opcodes, per-engine pin synchronisers, a 1.2 ns transition
+   limit, resizer margins and, last, jump-condition flags written with X/Y (13 logic levels off the
+   fetch path) closed it.
 
-4. Shared read-back and pin buses became OR-chains (engine 2 → 1 → 0 → pads), so no wide bus
-   crosses the die more than once: Metal3 73.7 %, overflow 33.
-5. Final run (16 Dec): detailed routing 0 violations, 0 antenna nets, **LVS clean**, **Tiny
-   Tapeout precheck clean** (KLayout SG13CMOS5L DRC, pins, boundary, layers). Hold positive in all
-   corners.
-6. First timing result: 73 MHz typical but only 45 MHz at the slow corner (1.08 V, 125 °C): the
-   SRAM's 5.5 ns clock-to-output sat on every path. Fixes, each measured: an instruction register
-   (jumps now cost 2 clocks, still data-independent), per-engine pin synchronisers, opcode and WAIT
-   index pre-decoded into IR, a 1.2 ns max-transition limit (1x gates were driving 0.27 pF nets), and
-   resizer/global-route settings. Result: **60 MHz at every corner** — 61.8 MHz worst case (after host SPI v2 and the jump-flag fix, 18 Dec; 62.9 MHz before), 97.5 MHz
-   typical, hold positive, 0 routing violations, LVS clean.
+![Timing closure](images/timing_closure.png)
 
-Full numbers: `docs/reports/librelane-local-2026-12-15.md`.
+| Sign-off (CI, commit `0ce5826`) | Result |
+|---|---|
+| Setup, every corner | 61.8 MHz at 1.08 V / 125 °C (+0.47 ns), 97.5 MHz typical, 146 MHz fast |
+| Hold | positive at every corner |
+| DRC, LVS, antenna | 0, clean, 0 |
+| Tiny Tapeout precheck | pass |
+| Gate-level tests on the routed netlist | 38 pass (the lockstep test is RTL-only) |
+| Static IR drop (OpenROAD PDNSim, 3 corners) | 0.24 mV worst; every VPWR and VGND shape connected ([report](reports/irdrop-0ce5826.md)) |
+| Max transition | 1,705 pins over the 1.2 ns limit at the slow corner (timing met, but on extrapolated cell data); repair margins raised on 19 Dec ([decisions](decisions.md)) |
 
-## 6. Reprogrammability argument
+![Placement by block](images/floorplan.png)
 
-- New line coding = new 16-bit table, same RTL, same program (`line/stream.tas` runs all six).
-- New CRC = new configuration, same program (four catalogue CRCs from `crc/crc_bytes.tas`).
-- Receive path reuses the transmit table: anything Tessera can send, it can decode.
-- **Protocols written after the RTL was finished.** The engines were feature-complete at commit
-  `a9c56e8` (17 Dec 2026, the 60 MHz timing work). Everything below came later as programs, table entries
-  and configuration only: none of the commits that added them (`84d0d69`, `ce72130`, `0c990ba`, `4d7016e`)
-  touches `src/`. The RTL changed twice afterwards, for neither protocol work nor new features: SPI v2
-  (`80d7abf`: `host_spi.v`, a FIFO-status port on each engine, gating in the top level) and registered
-  jump-condition flags (`0ce5826`: timing only; the engine behaves the same clock for clock, checked by the
-  lockstep test against the golden model).
+**Use of the area.** Standard cells cover 0.591 mm² (61 % utilization) plus 0.148 mm² of SRAM. The
+placer kept each engine in its own region. The blocks that make line coding and integrity programmable,
+the line coders and decoders and the CRC units, are 12 % of the placed logic; the engine cores 58 %.
+Three engines instead of four is the routing limit above, not spare area: the four-engine build did
+not route on Metal1-4.
+
+## 6. Verification
+
+| Layer | What it does | Result |
+|---|---|---|
+| Golden model | cycle-accurate Python model of the engine, coder, decoder, CRC and FIFOs (`sdk/tessera/engine_model.py`), and of the whole chip (`chip_model.py`) | the spec the RTL is held to |
+| Lockstep | 23 pieces of state compared with the RTL every clock: 30 programs (1 directed, 29 random), 120,933 instructions, all 44 sub-operations; a planted model bug is caught | RTL |
+| Independent checkers | decoders and device models written from each protocol's specification (`tessera.decode`, `tessera.devices`): an I2C target, a JTAG TAP, an SWD target, a WS2812 chain, a DMX receiver, a DALI gear, a USB host, an Ethernet PHY... Never Tessera's own tables | model, RTL, GL |
+| Formal | SymbiYosys, for all inputs: FIFO occupancy and flags; CRC unit bounds; coder and decoder buffers never overfill and keep unused bits zero; the stuffing run counter stays below N | formal |
+| Gate level | the same tests on CI's routed netlist with the PDK cell models, every push | GL |
+| FPGA | the RTL on a Vicharak Vaaman (Efinix Trion T120) through the Pico 2 bridge: a bring-up script and a logic-analyzer kit that checks 13 protocol demos from sigrok captures with the same independent checkers ([fpga/vaaman](../fpga/vaaman/README.md)); both run on the chip model in CI | kit ready, hardware run pending |
+
+The flow found real bugs: an RTL bug the golden model caught that no directed test had hit, a decoder
+configuration bug found by the formal proof, a host-link race found by RTL tests, and more
+([verification.md](verification.md)).
+
+## 7. Reprogrammability, in evidence
+
+- **New line coding = a new 16-bit table.** Six standard codings run one program (`line/stream.tas`);
+  WS2812 is a seventh table entry; a test defines a coding nobody put in the chip and sends and receives it.
+- **New CRC = new configuration.** One program computes every catalogue CRC.
+- **Receive reuses transmit.** The decoder reads the coder's table.
+- **13 protocols after the RTL was finished.** The engines were feature-complete at commit `a9c56e8`
+  (17 Dec). The commits that added protocols since (`84d0d69`, `ce72130`, `0c990ba`, `4d7016e`) touch no
+  file in `src/` (`git diff --stat <commit>^ <commit> -- src` is empty). The RTL changed twice
+  afterwards, for the host link and for timing, never for a protocol: SPI v2 (`80d7abf`) and registered
+  jump flags (`0ce5826`, same behaviour clock for clock, checked by lockstep).
 
   | Added | Protocols | What it needed |
   |---|---|---|
   | 17 Dec | I2C any transaction + clock stretching, SPI target (4 modes), JTAG, SWD, PS/2 device and host, CAN 2.0A frames, USB LS/FS packets, 10BASE-T frames | programs; the SDK compiles packet programs |
   | 17 Dec | USB and 10BASE-T receive, CAN arbitration inside full frames, SPI target modes 1/3, PS/2 host commands | programs |
-  | 18 Dec | WS2812 LEDs | **one new table entry** (3 chips per bit) and a 9-instruction program |
-  | 18 Dec | DMX512 send/receive, 1-Wire (CRC-8/MAXIM on the CRC unit), DALI (Manchester both ways at 1200 bit/s), NEC infrared (38 kHz carrier made by the engine) | programs and configuration |
+  | 18 Dec | WS2812 LEDs | one table entry and a 9-instruction program |
+  | 18 Dec | DMX512, 1-Wire, DALI, NEC infrared | programs and configuration |
 
-  None of these were in the design brief of the engines. Each has a device model written from the
-  protocol's specification that checks the wire timing.
-- Blind test (planned after the RTL tag): an outside person picks a protocol; we implement it in firmware only.
+- **Blind test.** Someone outside the team picks a protocol we have not implemented; we add it as
+  firmware only and record the time and commits: [blind-test.md](blind-test.md).
 
-## 7. How AI was used
+## 8. Toolchain
 
-See `docs/ai-use.md`. Every AI-written change was gated by tests against independent references,
-the golden model, gate-level simulation and the real layout flow.
+`pip install -e sdk` gives the assembler (`tessera asm`), the golden model, a host API that runs the
+same code on the model, the RTL (cocotb) and the board (Pico 2 bridge), protocol drivers, packet
+compilers (CAN, USB, Ethernet frames become programs) and the independent checkers. Programs:
+`sdk/tessera/programs/*.tas`. Pico 2 bridge firmware: `host/pico2-bridge`.
 
-## 8. Limitations (honest)
+## 9. How AI was used
 
-- 3 engines, not 4 (routing). Pin groups do not wrap past pin 23.
-- Receiver: edge-resynchronized clock recovery (USB-style), not a filtered DPLL; K = 1 codings decode
-  idle bits until end-of-frame (firmware frames by length/CRC); no hardware USB EOP detection.
-- Host SPI link (v2: SCK = clk/8, one 40-bit frame per FIFO word, ~5.5 Mbit/s of payload): packet receivers keep what fits in the
-  engine (USB: 8 data bytes; 10BASE-T: header, length, FCS check). A deeper FIFO was measured and
-  rejected (`docs/decisions.md`, 18 Dec): the port, not the FIFO, is the limit.
+Claude (claude.ai) wrote much of the code, tests and documents under the team's direction; every
+change was gated by tests against independent references, the golden model, gate-level simulation and
+the real layout flow, and the team reviewed it. Entry by entry: [ai-use.md](ai-use.md).
+
+## 10. Limitations
+
+- 3 engines, not 4 (routing on Metal1-4). Pin groups do not wrap past pin 23.
+- Receiver: edge-resynchronised clock recovery (USB-style), not a filtered DPLL. After the last bit of
+  a 1-chip coding (NRZ/NRZI) it decodes idle chips until end of frame (firmware frames by length or
+  CRC). No hardware USB EOP detection.
+- Host link: ~5.5 Mbit/s of payload over SPI v2, so packet receivers keep what fits in the engine (USB:
+  8 data bytes; 10BASE-T: header, length, FCS check). A deeper FIFO was measured and rejected: the
+  port, not the FIFO, is the limit ([decisions](decisions.md), 18 Dec).
 - Clock: 10BASE-T needs ±100 ppm. Tiny Tapeout measured the demo board's 60 MHz at +92 ppm, inside the
-  limit with almost no margin; for Ethernet use a dedicated oscillator on the clock pin (allowed by the rules).
+  limit with almost no margin; for Ethernet use a dedicated oscillator on the clock pin.
 - State is lost when the design is deselected: the host reloads programs and configuration after
   reselection (`Device.load`; three full 256-word programs are 768 SPI frames, about 4.4 ms at 7.5 MHz SCK).
-- Not yet: silicon, FPGA demo, blind test.
+- I/O timing at the pads (~10 ns round trip, ~66 MHz toggle) is Tiny Tapeout's estimate, not measured.
+- Not yet: silicon, the FPGA hardware run, the blind test.

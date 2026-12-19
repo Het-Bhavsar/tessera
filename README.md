@@ -134,12 +134,14 @@ dedicated test now checks it. Old clk/16 hosts still work. Spec: [ISA, host inte
 | Golden model ([`engine_model.py`](sdk/tessera/engine_model.py)) vs RTL, every clock, 23 state items | 30 programs (1 directed + 29 random), ~120k instructions, all 44 sub-operations: 0 mismatches. A planted model bug is caught |
 | Whole-chip model ([`chip_model.py`](sdk/tessera/chip_model.py)) vs RTL pins, clock for clock | 12 scenarios (6 line codings, USB stuffing, UART, SPI modes 0-3): identical |
 | cocotb tests (RTL, host at the v2 maximum SCK = clk/8) | 39/39 pass; flip-flop program memory fallback 22 pass, 17 skip (programs over 16 words); the old clk/16 host rate still passes |
-| Gate level on CI's post-layout netlist, PDK cell models | 38/38 on commit `0ce5826` (lockstep reads internal signals: RTL only); re-run by `gds` on every push |
+| Gate level on CI's post-layout netlist, PDK cell models | 38/38 on commit `0ce5826` (lockstep reads internal signals: RTL only); re-run by `gds` on every push that can change the layout |
 | Formal (SymbiYosys) | FIFOs, CRC unit, line coder, line decoder: 4 proofs pass |
 | SDK tests (pytest) | 73 pass, plus DALI and NEC at full speed |
 | FPGA build | cocotb simulation of the Vaaman build; Yosys `synth_efinix` fit (~12 % of a T120, 6 block RAMs) |
 | Host bridge | C command handler against a model of the SPI port; the SDK through it to the chip model |
 | Tiny Tapeout CI | harden from scratch, precheck, gate-level test: pass; 0 DRC, LVS and antenna errors |
+| Static IR drop (OpenROAD PDNSim on the final layout, [`flow/irdrop.sh`](flow/irdrop.sh)) | 0.24 mV worst over three corners; every VPWR and VGND shape connected ([report](docs/reports/irdrop-0ce5826.md)) |
+| Logic-analyzer kit ([`fpga/vaaman/capture`](fpga/vaaman/capture/README.md)) on the chip model | 13/13 demos decoded from emulated 24 MS/s captures |
 | Lint | `verilator --lint-only -Wall`: clean |
 
 The bugs verification found, and what is still unverified: [docs/verification.md](docs/verification.md).
@@ -174,8 +176,10 @@ PC ──USB── Pico 2 (host/pico2-bridge) ──SPI 7.5 MHz── Vaaman FPG
 |---|---|
 | [`fpga/vaaman`](fpga/vaaman/README.md): top level, pin plan from Vicharak's pinout guide, Efinity project, SDC, Interface Designer script, bring-up script | simulated and synthesized in CI; Efinity place and route and the board: **not yet** |
 | [`host/pico2-bridge`](host/pico2-bridge/README.md): USB serial to SPI v2, push/drain with on-Pico flow control | tested natively and through the SDK in CI; RP2350 image built in CI; **not yet on hardware** |
+| [`fpga/vaaman/capture`](fpga/vaaman/capture/README.md): 13 protocol demos recorded with a logic analyzer (sigrok) and checked by the same independent decoders and device models as the simulations | runs in CI on the chip model with an emulated 24 MS/s analyzer; **not yet on hardware** |
 
-**There is no hardware evidence yet.** Bring-up is a script: [fpga/vaaman/README.md](fpga/vaaman/README.md#bring-up-in-order).
+**There is no hardware evidence yet.** Bring-up and the protocol checks are scripts that write their
+own reports: [fpga/vaaman/README.md](fpga/vaaman/README.md#bring-up-in-order).
 
 ## Quick start
 
@@ -212,7 +216,7 @@ Ws2812(dev, eng=0, pin=uo(1)).show([(255, 0, 0), (0, 255, 0), (0, 0, 255)])
 | Architecture and ISA | [docs/architecture.md](docs/architecture.md), [docs/isa.md](docs/isa.md) |
 | Assembler / toolchain with example programs | [`sdk/`](sdk/) (`tessera asm`), [programs](sdk/tessera/programs/), [examples](sdk/examples/) |
 | Golden model | [`engine_model.py`](sdk/tessera/engine_model.py), [`chip_model.py`](sdk/tessera/chip_model.py) |
-| Verification write-up | [docs/verification.md](docs/verification.md), [docs/writeup.md](docs/writeup.md) |
+| Write-up | **[docs/writeup.md](docs/writeup.md)** (start here), [docs/verification.md](docs/verification.md), [blind test](docs/blind-test.md) |
 | How AI was used | [docs/ai-use.md](docs/ai-use.md), and the agent rules in [CLAUDE.md](CLAUDE.md) |
 | Datasheet | [docs/info.md](docs/info.md) |
 

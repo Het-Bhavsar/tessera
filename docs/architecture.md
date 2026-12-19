@@ -1,58 +1,89 @@
-# Architecture (v0)
+# Architecture
 
-Blocks marked **[done]** are in `src/` and tested in RTL simulation. Others are planned.
+Tessera is three small protocol engines that share 24 pins, a 32-bit timebase and 8 event lines,
+loaded and fed by a host over SPI. Every layer of a wire protocol is programmable: **when** a bit
+moves (absolute-time waits), **what it looks like** on the wire (a table-driven line coder and
+decoder), **whether the frame is intact** (a parameterised CRC unit) and **what the bits mean**
+(firmware). Instruction set and register map: [isa.md](isa.md). Why each choice was made:
+[decisions.md](decisions.md).
 
-```
-             host SPI ──► register file ──► program loader ─┐
-                │                                           ▼
- ui/uio ─► sync2 + glitch filter ─► 24-pin crossbar ◄─► 3 × engine ◄─► SRAM 256×32 each
-                                         ▲     │           │  ▲
-                         drive-vs-sense ─┘     ▼           ▼  │
-                                      line coder (table)   ISR/OSR + FIFOs ◄─► host
-                                      CRC (1–32 bit)       event fabric (8 lines)
-                                      DPLL clock recovery  global timebase [done]
-```
+![Block diagram](images/architecture.png)
 
-## Blocks
+## Blocks (all in `src/`, all tested to gate level)
 
-| Block | Purpose | Notes |
+| Block | File | What it does |
 |---|---|---|
-| sync2 **[done]** | 2-flop synchronizer on every input | Adds 2 cycles of input latency (documented in timing budget) |
-| timebase **[done]** | 32-bit cycle counter shared by all engines | Wraps every ~71.6 s at 60 MHz |
-| host_spi **[done]** | Register access from the Pico 2 | v2: mode 0, SCK ≤ clk/8, 40-bit frames, FIFO status byte in every frame (docs/isa.md) |
-| Engine ×3 **[done]** (NENG parameter) | 1 instruction/clock, delay + side-set, WAITT absolute time, STAMP | 16-word flop memory by default; 256-word IHP SRAM with `TESSERA_IHP_SRAM` |
-| ISR / OSR + FIFOs **[done]** | Shift registers, autopush/autopull, 2-deep FIFOs each way | Depth is a parameter |
-| Absolute-time I/O **[done]** | `WAITT` until timebase ≥ T; `STAMP` captures edge time | Timing independent of code path |
-| Line coder **[done, TX]** | Table-driven encoder: NRZ, NRZI, Manchester, diff-Manchester, biphase-mark, Miller | New codings = new table. RX decode: firmware for now |
-| Bit stuffer **[done, TX]** | Insert after N ones (USB, HDLC) or N equal bits (CAN) | N programmable; destuffing on RX is planned |
-| CRC **[done]** | Polynomial, width (1–32), init, reflect, xor-out all programmable | From OUT or tapped from the line coder (data bits only) |
-| Line decoder **[done]** | Clock recovery (edge-resynchronized chip phase), table decode, destuffing, CRC tap, end-of-frame | Same table as TX; tested at ±0.5% clock error |
-| Pin ownership **[done]** | Per-engine PINMASK over 24 pins; open-drain mask | Collision detect is firmware (drive vs `jmp pin`) for now |
-| Event fabric **[done]** | 8 lines engines set/clear/wait on | Cross-engine sync |
+| Top level | `tt_um_tessera_het.v` | Register file, program loader, 24-pin crossbar (registered both ways), event fabric, CAPS/VERSION |
+| Input synchronisers | `sync2.v` | Two flops on every pin and on the host SPI lines before any logic reads them |
+| Timebase | `timebase.v` | 32-bit clock counter shared by every engine (wraps every ~71.6 s at 60 MHz) |
+| Host port | `host_spi.v` | SPI target, mode 0, SCK up to clk/8; 40-bit frames; returns a FIFO status byte in every frame and gates each push/pop on it (v2, 18 Dec) |
+| Engine × 3 (`NENG`) | `engine.v` | One 32-bit instruction per clock (jumps 2), X/Y/ISR/OSR/T registers, side-set and delay, 2-deep FIFOs each way, absolute-time `waitt`, edge `stamp` |
+| Program memory | `imem.v`, `sram_bb.v` | One IHP 256 × 32 SRAM per engine; its output goes only into the instruction register |
+| Line coder | `linecoder.v` | Each data bit becomes 1-4 chips from a 16-bit table indexed by {previous bit, bit}; absolute or toggle mode; idle level; differential pair; bit stuffing after N ones (USB, HDLC) or N equal bits (CAN) |
+| Line decoder | `linedec.v` | The same table read backwards: clock recovery (chip phase restarts on every edge), destuffing, end of frame, error flags, CRC tap |
+| CRC unit | `crc_unit.v` | Width 1-32, any polynomial, init, reflected output, xor-out; fed by the engine or tapped from the coder/decoder (data bits only, never stuff bits) |
+| FIFO | `fifo.v` | 2 entries (parameter), first-word fall-through |
 
-## Area and timing from the real flow (LibreLane 3.1.0rc1, sg13cmos5l, 15 Dec 2026)
+## How a bit gets to a pin
 
-| Synthesis strategy (4-engine build) | Std-cell area | + 4 SRAMs | Pre-layout setup WS (slow corner) |
-|---|---|---|---|
-| DELAY 4 (default) | 1.02 mm² (0.36 mm² of buffers) | 1.22 mm²: does not fit | +2.44 ns |
-| **AREA 0 (chosen)** | **0.56 mm²** | 0.76 mm² of 1.225 mm² | after placement + CTS, typical corner: +2.01 ns |
+1. The host pushes a 32-bit word into an engine's TX FIFO (one SPI frame).
+2. The engine's program pulls it into OSR and either drives pins directly (`out pins`, `set pins`,
+   side-set) or hands bits to the line coder (`out line, n`).
+3. Timing comes from `waitt`: the engine stalls until the timebase passes T, then adds the step to T.
+   The next pin change happens one clock later, so edges sit on an exact grid whatever path the code
+   took. `jmp` costs 2 clocks taken or not, so timing never depends on data.
+4. The line coder turns each bit into chips (`LC_DIV` clocks each) from its table, stuffs bits if
+   asked, taps the data bits into the CRC unit, and drives its pin.
+5. Pins leave through the registered crossbar: an engine drives only the pins in its PINMASK; pins in
+   ODMASK are open drain (drive low, release for 1).
 
-## Early estimate (Yosys 0.33 + IHP sg13g2 cells, before the real flow)
+Receiving is the same path reversed: pins → `sync2` → crossbar → `in pins` / `wait` / `stamp`, or the
+line decoder → `in line, n` → ISR → RX FIFO → host.
 
-The 8x4 die is 1724.16 × 710.64 µm = 1.225 mm² (from TinyTapeout/tt-support-tools `tech/ihp-sg13cmos5l/tile_sizes.yaml`).
+## Pins
 
-| Build | Std-cell area | SRAM macros | Total vs die |
-|---|---|---|---|
-| Flop program memory, 32 words/engine (first try) | 0.93 mm² | — | too big |
-| Flop program memory, 16 words/engine (default now) | 0.70 mm² | — | ~57% |
-| IHP SRAM, 256 words/engine (4 engines) | ~0.53 mm² | 4 × 0.0495 = 0.198 mm² | ~60% |
-| **Built (3 engines; LibreLane metrics from CI, commit 0ce5826)** | 0.591 mm² | 3 × 0.0495 = 0.148 mm² | 61.2 % utilization |
+24 pins as one vector: 0-7 `ui_in`, 8-15 `uo_out`, 16-23 `uio` (bidirectional, output enable per pin).
+The host port uses `ui[0]` SCK, `ui[1]` CS_N, `ui[2]` MOSI and `uo[0]` MISO; every other pin is free for
+protocols. Pin groups are a base and a count and do not wrap past pin 23.
 
-Per engine after area work: engine logic 65k µm², CRC 10k, line coder 10k, FIFOs 2 × 4k.
-Worst-corner (1.08 V, 125 °C) gate delay from ABC: 9.8 ns, no wire delay. Budget 16.67 ns.
-These are synthesis estimates only; placement, routing and real STA happen in the GDS action.
+## Physical design (CI layout, commit `0ce5826`)
+
+| | |
+|---|---|
+| Die | 8 × 4 Tiny Tapeout tiles, 1724.16 × 710.64 µm, IHP SG13CMOS5L |
+| Standard cells | 0.591 mm², 61.2 % utilization (synthesis for area: `SYNTH_STRATEGY AREA 0`) |
+| SRAM | 3 × 256 × 32 IHP macros, 0.148 mm², along the bottom edge |
+| Timing | 60 MHz signed off at every corner: 61.8 MHz worst (1.08 V, 125 °C), 97.5 MHz typical, 146 MHz fast |
+| Sign-off | 0 DRC, LVS clean, 0 antenna violations, Tiny Tapeout precheck passes; gate-level tests pass on the routed netlist |
+| IR drop | 0.24 mV worst (static, vectorless): [reports/irdrop-0ce5826.md](reports/irdrop-0ce5826.md) |
+
+![Placement by block](images/floorplan.png)
+
+Where the area goes (placed logic cells, assigned to blocks from the net names of the final netlist;
+fillers, taps and decaps excluded; borders between blocks approximate):
+
+| Block | Cells | Share |
+|---|---|---|
+| Engine cores (fetch, registers, ALU, shifters, timers), 3 engines | 25,617 | 57.5 % |
+| Shared: configuration registers, pin crossbar, events, read-back | 9,786 | 22.0 % |
+| Line coders + decoders, 3 engines | 3,080 | 6.9 % |
+| FIFOs, 3 engines | 2,556 | 5.7 % |
+| CRC units, 3 engines | 2,355 | 5.3 % |
+| Host SPI | 604 | 1.4 % |
+| Clock tree | 541 | 1.2 % |
+
+**The two blocks that make line coding and integrity programmable cost 12 % of the logic.**
+
+Why three engines and 61 % utilization, not four: a four-engine build synthesised to 0.56 mm² of
+cells, but Tiny Tapeout tiles route signals on Metal1-4 only and global routing reached 112 % on
+Metal3 with four engines. Three engines with OR-chained read-back and pin buses routed with 0
+violations and left the timing margin that 60 MHz at 1.08 V / 125 °C needed. Measurements of each
+step: [writeup.md §5](writeup.md#5-physical-design) and [decisions.md](decisions.md).
 
 ## Timing budget at 60 MHz (16.67 ns)
 
-Pad round trip is estimated ~10 ns (no CMOS5L silicon yet), so pin outputs and inputs are registered
-at the crossbar and the internal logic owns the full cycle. Target ≤ 14 ns logic per stage.
+Pad round trip is an estimate (~10 ns; no CMOS5L silicon yet), so the crossbar registers pins in both
+directions and internal logic owns the whole cycle. The SRAM's 5.5 ns clock-to-output (slow corner)
+feeds only the instruction register; opcode and wait-source decode are precomputed into it, and the
+jump conditions on X and Y are flags written with the registers, so no path goes from memory through
+a 32-bit compare back to the memory address.
