@@ -105,10 +105,13 @@ Full numbers: `docs/reports/librelane-local-2026-12-15.md`.
 - New line coding = new 16-bit table, same RTL, same program (`line/stream.tas` runs all six).
 - New CRC = new configuration, same program (four catalogue CRCs from `crc/crc_bytes.tas`).
 - Receive path reuses the transmit table: anything Tessera can send, it can decode.
-- **Protocols written after the RTL was finished.** The engines' Verilog last changed in commit
+- **Protocols written after the RTL was finished.** The engines were feature-complete at commit
   `a9c56e8` (17 Dec 2026, the 60 MHz timing work). Everything below came later as programs, table entries
-  and configuration only. (The one later RTL change, 18 Dec, is the host link: SPI v2 in `host_spi.v`,
-  a status port on each engine's FIFOs and the gating in the top level. No protocol needed it.)
+  and configuration only: none of the commits that added them (`84d0d69`, `ce72130`, `0c990ba`, `4d7016e`)
+  touches `src/`. The RTL changed twice afterwards, for neither protocol work nor new features: SPI v2
+  (`80d7abf`: `host_spi.v`, a FIFO-status port on each engine, gating in the top level) and registered
+  jump-condition flags (`0ce5826`: timing only; the engine behaves the same clock for clock, checked by the
+  lockstep test against the golden model).
 
   | Added | Protocols | What it needed |
   |---|---|---|
@@ -134,4 +137,8 @@ the golden model, gate-level simulation and the real layout flow.
 - Host SPI link (v2: SCK = clk/8, one 40-bit frame per FIFO word, ~5.5 Mbit/s of payload): packet receivers keep what fits in the
   engine (USB: 8 data bytes; 10BASE-T: header, length, FCS check). A deeper FIFO was measured and
   rejected (`docs/decisions.md`, 18 Dec): the port, not the FIFO, is the limit.
+- Clock: 10BASE-T needs ±100 ppm. Tiny Tapeout measured the demo board's 60 MHz at +92 ppm, inside the
+  limit with almost no margin; for Ethernet use a dedicated oscillator on the clock pin (allowed by the rules).
+- State is lost when the design is deselected: the host reloads programs and configuration after
+  reselection (`Device.load`; three full 256-word programs are 768 SPI frames, about 4.4 ms at 7.5 MHz SCK).
 - Not yet: silicon, FPGA demo, blind test.

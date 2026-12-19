@@ -88,9 +88,11 @@ Tessera's tables.
 
 
 **Bold rows** were added as firmware after the engines' Verilog was finished (17 Dec, commit `a9c56e8`).
-The one RTL change since is the host link (SPI v2, 18 Dec: [decisions](docs/decisions.md)); it touches the
-host port, not the engines. Gate level covers every row, on CI's post-layout netlist of commit `0ce5826`
-(SPI v2 included). DALI and NEC run at 1/20 of their real
+None of the commits that added them touches `src/` (check with `git diff --stat <commit>^ <commit> -- src`
+for `ce72130`, `0c990ba`, `4d7016e`). The engine RTL changed twice after them, for the host link and for
+timing, not for any protocol: SPI v2 added a FIFO-status port (`80d7abf`), and the jump-condition flags
+became registers (`0ce5826`, same behaviour clock for clock: the lockstep test against the golden model
+passes). Gate level covers every row, on CI's post-layout netlist of commit `0ce5826`. DALI and NEC run at 1/20 of their real
 durations in the Verilog tests (every timing constant divided by 20, same programs); the Python chip model
 also runs them at full speed. USB and 10BASE-T are logic level (no transceiver or magnetics on chip), and
 a USB receiver keeps up to 8 data bytes per packet; a 10BASE-T receiver reports header, length and FCS.

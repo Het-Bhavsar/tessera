@@ -28,6 +28,9 @@ happens if that byte allowed it. Full ISA and register map: `docs/isa.md`.
 3. Configure engine 0: PINCFG out/set base = 9 (uo[1]), counts 1; SHIFTCFG OUT shift right; PINMASK bit 9.
 4. Enable and restart engine 0 (CTRL = 0x101), push bytes to its TX FIFO, watch 8N1 UART on uo[1].
 
+Programs and configuration live in flip-flops and SRAM inside the design, so they are lost when the
+project is deselected: reset and load them again after every reselection.
+
 ## External hardware
 
 Raspberry Pi Pico 2 (or any SPI host) on ui[0] SCK, ui[1] CS_N, ui[2] MOSI, uo[0] MISO.
