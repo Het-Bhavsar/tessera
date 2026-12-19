@@ -110,8 +110,11 @@ python3 fpga/vaaman/bringup/smoke.py --model --jumper        # the bring-up scri
    - UART at 3 Mbaud from uo[1] read back by another engine inside the chip.
 3. Add a jumper **uo[1] (`GPIOT_RXP28`) → ui[3] (`GPIOR_168`)** and run with `--jumper`: UART at 1 and
    3 Mbaud and Manchester at 20 Mchip/s through the real pads.
-4. Then the protocol demos with real devices (logic analyzer on the pins, sigrok decoders as the
-   independent check): UART to a USB-serial adapter, SPI flash, I2C sensor, WS2812 strip, CAN and
-   RS-485 transceivers, DMX512, 1-Wire DS18B20, IR LED and receiver.
+4. Then the protocol demos: `python3 fpga/vaaman/capture/run.py --port /dev/ttyACM0 --la fx2lafw`
+   records the pins with a logic analyzer (sigrok) and checks every capture with the SDK's
+   independent decoders and device models: UART, SPI modes 0-3, I2C, WS2812, DMX512, NEC IR, USB
+   low speed, a new line coding and three protocols at once. Wiring and options:
+   [capture/README.md](capture/README.md). Real devices (CAN and RS-485 transceivers, 1-Wire DS18B20,
+   SPI flash) come after that.
 
 Commit each `bringup_report.md` with the date: it is the FPGA-level evidence the write-up cites.

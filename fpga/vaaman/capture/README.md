@@ -1,0 +1,60 @@
+# Protocol checks with a logic analyzer
+
+`run.py` starts each protocol on the chip (Vaaman FPGA through the Pico 2 bridge), records the
+pins with a logic analyzer through `sigrok-cli`, and checks the capture with the SDK's
+**independent** decoders and device models (`tessera.decode`, `tessera.devices`, written from each
+protocol's specification, never from Tessera's tables). Captures are put on the chip's 60 MHz
+clock grid first, so the same checkers read a capture exactly as they read a simulation.
+
+The same script runs in CI on the Python chip model with an emulated 24 MS/s analyzer (edges
+quantized to the sample period with a random phase), so the capture → parse → decode path is
+tested before the board exists.
+
+## What you need
+
+- The board brought up with `../bringup/smoke.py` first (link, SPI, clock, engines).
+- A logic analyzer sigrok supports: an 8-channel 24 MS/s `fx2lafw` board is enough for every demo
+  here. Install sigrok-cli (`apt install sigrok-cli` / sigrok.org) and check `sigrok-cli --scan`.
+- Analyzer ground to board ground; channels as in `wiring.json` (edit it to match your wires).
+- For `i2c_400k`: 4.7 kΩ pull-ups to 3.3 V on `uio[0]` (SDA) and `uio[1]` (SCL), and a target at
+  `--i2c-addr` (default 0x50, e.g. a 24C02 EEPROM) to see ACKs; without one the check expects NACK.
+
+## Run
+
+```
+pip install -e ../../../sdk pyserial
+python run.py --port /dev/ttyACM0 --la fx2lafw            # all demos
+python run.py --port /dev/ttyACM0 --la fx2lafw --only uart_3M spi_mode0 ws2812
+python run.py --model                                      # no hardware (what CI runs)
+```
+
+Each run writes `captures/<demo>.vcd` (open in PulseView or GTKWave) and `capture_report.md`.
+**Commit the report and the captures of a hardware run, with the date**: that is the FPGA-level
+evidence the README and write-up cite. Then cross-check a few captures in PulseView with sigrok's
+own decoders (UART, SPI, I2C, USB signalling, IR NEC, DMX512): a third decoder nobody on the
+team wrote.
+
+## Demos
+
+| Demo | Pins | Check |
+|---|---|---|
+| `uart_3M`, `uart_115200` | `uo[1]` | 8N1 decode; at 3 Mbaud every edge inside a frame on the bit grid |
+| `spi_mode0`…`spi_mode3` | `uo[2]` MOSI, `uo[3]` SCK | MOSI decoded on the mode's capture edge at 3.75 MHz |
+| `i2c_400k` | `uio[0]` SDA, `uio[1]` SCL | START, address byte, ACKs on the wire match what the engine saw |
+| `ws2812` | `uo[1]` | WS2812B timing model (datasheet windows ±150 ns) latches the 4 colours |
+| `dmx512` | `uo[1]` | DMX receiver model: BREAK, MAB, start code, slots |
+| `nec_ir` | `uo[1]` | IR receiver model: 36–40 kHz carrier, NEC frame (full scale, 67.5 ms) |
+| `usb_low_speed` | `uo[4]` D−, `uo[5]` D+ | SETUP + DATA0 packets, CRC5/CRC16, 2-bit SE0 EOP (logic level) |
+| `new_line_coding` | `uo[3]` | inverted Manchester from a table defined in the test, chip by chip |
+| `three_at_once` | `uo[1]`, `uo[2]`, `uo[3]`, `uo[6]` | UART, SPI and WS2812 on three engines at once |
+
+Not here, because a 24 MS/s analyzer cannot resolve them: USB full speed (12 Mbit/s) and
+10BASE-T (10 Mbit/s Manchester) need ≥ 100 MS/s; use a faster analyzer or the `--jumper` loopback
+checks in `smoke.py`.
+
+## A demo video, if there is time
+
+Shot list (2–3 minutes): the board and wiring; `smoke.py` passing; `run.py` passing with the
+WS2812 strip lighting in the colours the script sent; PulseView showing a UART and an SPI capture
+decoded by sigrok; editing `THOMAS` in `demos.py` to a different 16-bit table and rerunning
+(a new line coding with no FPGA rebuild) — the reprogrammability claim on camera.

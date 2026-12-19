@@ -1,0 +1,130 @@
+# SPDX-FileCopyrightText: 2026 Tessera authors
+# SPDX-License-Identifier: Apache-2.0
+"""Protocol demos on real pins, checked from a logic-analyzer capture.
+
+    python run.py --port /dev/ttyACM0 --la fx2lafw                # board + analyzer
+    python run.py --port /dev/ttyACM0 --la fx2lafw --only uart_3M spi_mode0
+    python run.py --model                                         # chip model + emulated analyzer (CI)
+
+Wiring (analyzer channel per chip pin) comes from wiring.json. Every run writes captures/<demo>.vcd
+and capture_report.md; a passing hardware run is evidence at level FPGA (commit the report and
+the captures with the date).
+"""
+
+import argparse
+import datetime
+import json
+import os
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(HERE, "..", "..", "..", "sdk"))
+sys.path.insert(0, HERE)
+
+from demos import CLOCK_HZ, DEMOS  # noqa: E402
+from la import ModelLA, SigrokLA, to_clock_grid  # noqa: E402
+from tessera import Tessera  # noqa: E402
+
+CONFIG = ("pin", "side", "shift", "mask", "od", "lc", "lcdiv", "cpoly", "cinit", "ccfg", "cxor")
+
+
+def reset(dev):
+    """Stop every engine, zero its configuration and empty its FIFOs (between demos)."""
+    dev.stop(0b111)
+    for e in range(3):
+        dev.configure(e, **{k: 0 for k in CONFIG})
+        while dev.status(e)["rx_count"]:
+            dev.pop(e)
+
+
+def span(trans, end, before=50e-6, after=1e-3):
+    """The part of a capture worth decoding: 50 us before the first edge to 1 ms after the last
+    (the first entry of each signal is its level when the capture started, not an edge)."""
+    edges = [t for tr in trans.values() for t, _ in tr[1:]]
+    if not edges:
+        return 0.0, end
+    return max(0.0, min(edges) - before), max(edges) + after
+
+
+def pin_name(p):
+    """Chip pin number (0-23) -> 'ui[n]' / 'uo[n]' / 'uio[n]'."""
+    return f"ui[{p}]" if p < 8 else f"uo[{p - 8}]" if p < 16 else f"uio[{p - 16}]"
+
+
+class Ctx:
+    pass
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--port", help="Pico 2 bridge serial port")
+    ap.add_argument("--model", action="store_true", help="run on the Python chip model")
+    ap.add_argument("--la", default="fx2lafw", help="sigrok driver (fx2lafw, dreamsourcelab-dslogic, saleae-logic16, ...)")
+    ap.add_argument("--la-conn", help="sigrok conn= string if more than one analyzer is attached")
+    ap.add_argument("--rate", type=float, default=24e6, help="analyzer sample rate, Hz (default 24 MHz)")
+    ap.add_argument("--wiring", default=os.path.join(HERE, "wiring.json"))
+    ap.add_argument("--i2c-addr", type=lambda s: int(s, 0), default=0x50)
+    ap.add_argument("--only", nargs="*", help="demo names to run")
+    ap.add_argument("--out", default=os.path.join(HERE, "captures"))
+    ap.add_argument("--report", default=os.path.join(HERE, "capture_report.md"))
+    a = ap.parse_args()
+    if not (a.model or a.port):
+        ap.error("give --port (hardware) or --model")
+
+    wiring = json.load(open(a.wiring))["channels"]
+    os.makedirs(a.out, exist_ok=True)
+    rows = []
+    for d in DEMOS:
+        if a.only and d.name not in a.only:
+            continue
+        missing = [n for n, p in d.signals.items() if pin_name(p) not in wiring]
+        if missing:
+            rows.append((d.name, None, f"skipped: no analyzer channel for {missing} in wiring.json"))
+            continue
+        ctx = Ctx()
+        ctx.model, ctx.i2c_addr, ctx.rate = a.model, a.i2c_addr, a.rate
+        if a.model:
+            from tessera.bench import Bench, attach_model
+            dev = Tessera()
+            ctx.bench = attach_model(Bench(), dev.model)
+            la = ModelLA(dev, a.rate, seed=len(rows) + 1)
+        else:
+            dev = Tessera.serial(a.port, spi_hz=7_500_000)
+            reset(dev)
+            la = SigrokLA(a.la, int(a.rate), a.la_conn)
+        path = os.path.join(a.out, f"{d.name}.vcd")
+        chans = {n: (p if a.model else wiring[pin_name(p)]) for n, p in d.signals.items()}
+        try:
+            d.prepare(dev, ctx)
+            first = next(iter(d.signals))               # trigger: first edge on the first signal
+            la.arm(chans, d.seconds, path, trigger=(chans[first] if not a.model else first, "e"))
+            want = d.go(dev, ctx)
+            dev.wait(int(d.seconds * CLOCK_HZ))
+            trans, end = la.finish()
+            start, stop = span(trans, end)
+            sig = {n: to_clock_grid(trans.get(n, []), stop, start_s=start) for n in d.signals}
+            ok, detail = d.check(sig, ctx, want)
+        except Exception as e:                       # report and carry on with the next demo
+            ok, detail = False, f"{type(e).__name__}: {e}"
+        rows.append((d.name, ok, detail))
+        print(f"[{'PASS' if ok else 'FAIL' if ok is not None else 'SKIP'}] {d.name}: {detail}")
+        dev.close() if not a.model else None
+
+    where = "chip model + emulated analyzer" if a.model else f"Vaaman FPGA via {a.port}, sigrok {a.la}"
+    with open(a.report, "w") as f:
+        f.write(f"# Logic-analyzer protocol check, {datetime.date.today()}\n\n")
+        f.write(f"Run: {where}; analyzer {a.rate / 1e6:g} MS/s; captures in `{a.out}`.\n")
+        f.write("Decoded with the SDK's independent decoders and device models (tessera.decode, "
+                "tessera.devices) after putting each capture on the 60 MHz clock grid.\n\n")
+        f.write("| Demo | Needs | Result | Detail |\n|---|---|---|---|\n")
+        for name, ok, detail in rows:
+            needs = next(d.needs for d in DEMOS if d.name == name) or "analyzer only"
+            res = "PASS" if ok else "SKIP" if ok is None else "FAIL"
+            f.write(f"| {name} | {needs} | {res} | {detail.replace('|', '/')} |\n")
+    failed = [r for r in rows if r[1] is False]
+    print(f"{len(rows) - len(failed)}/{len(rows)} passed or skipped; report: {a.report}")
+    sys.exit(1 if failed else 0)
+
+
+if __name__ == "__main__":
+    main()

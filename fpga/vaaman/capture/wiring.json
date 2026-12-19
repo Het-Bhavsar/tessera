@@ -1,0 +1,14 @@
+{
+  "//": "Logic-analyzer channel for each chip pin the demos use. Edit to match your wiring.",
+  "//pins": "uo[n] and uio[n] are the Vaaman header pins in fpga/vaaman/pins.csv (signal uo_out[n] / uio[n]).",
+  "channels": {
+    "uo[1]": "D0",
+    "uo[2]": "D1",
+    "uo[3]": "D2",
+    "uo[4]": "D3",
+    "uo[5]": "D4",
+    "uio[0]": "D5",
+    "uio[1]": "D6",
+    "uo[6]": "D7"
+  }
+}

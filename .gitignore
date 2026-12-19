@@ -25,3 +25,5 @@ fpga/vaaman/sim/results.xml
 fpga/vaaman/sim/*.fst
 fpga/vaaman/synth/utilization.txt
 bringup_report.md
+capture_model.md
+captures_model/

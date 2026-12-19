@@ -2,6 +2,8 @@ name: gds
 
 on:
   push:
+    # A harden takes ~4 hours: skip it for changes that cannot affect the GDS or gate-level test.
+    paths-ignore: ["docs/**", "fpga/**", "host/**", "flow/**", "README.md", "CLAUDE.md", "AGENTS.md"]
   workflow_dispatch:
 
 jobs:

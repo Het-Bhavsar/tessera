@@ -1,7 +1,7 @@
 name: fpga
 
 # The Vaaman FPGA build: simulation of the FPGA RTL configuration, Yosys synthesis for Efinix
-# Trion with a fit check, and the bring-up script run on the Python chip model.
+# Trion with a fit check, and the bring-up and logic-analyzer scripts run on the Python chip model.
 # (Efinity place and route needs the vendor tools and is run by hand: fpga/vaaman/README.md.)
 on:
   push:
@@ -41,6 +41,11 @@ jobs:
           python3 fpga/vaaman/bringup/smoke.py --model --jumper --report bringup_model.md
           cat bringup_model.md >> $GITHUB_STEP_SUMMARY
 
+      - name: Logic-analyzer protocol demos on the chip model (emulated 24 MS/s analyzer)
+        run: |
+          python3 fpga/vaaman/capture/run.py --model --out captures_model --report capture_model.md
+          cat capture_model.md >> $GITHUB_STEP_SUMMARY
+
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -48,3 +53,5 @@ jobs:
           path: |
             fpga/vaaman/synth/utilization.txt
             bringup_model.md
+            capture_model.md
+            captures_model/
