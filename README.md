@@ -92,7 +92,7 @@ None of the commits that added them touches `src/` (check with `git diff --stat 
 for `ce72130`, `0c990ba`, `4d7016e`). The engine RTL changed twice after them, for the host link and for
 timing, not for any protocol: SPI v2 added a FIFO-status port (`80d7abf`), and the jump-condition flags
 became registers (`0ce5826`, same behaviour clock for clock: the lockstep test against the golden model
-passes). Gate level covers every row, on CI's post-layout netlist of commit `0ce5826`. DALI and NEC run at 1/20 of their real
+passes). Gate level covers every row, on CI's post-layout netlist of commit `6cad7e8`. DALI and NEC run at 1/20 of their real
 durations in the Verilog tests (every timing constant divided by 20, same programs); the Python chip model
 also runs them at full speed. USB and 10BASE-T are logic level (no transceiver or magnetics on chip), and
 a USB receiver keeps up to 8 data bytes per packet; a 10BASE-T receiver reports header, length and FCS.
@@ -134,7 +134,7 @@ dedicated test now checks it. Old clk/16 hosts still work. Spec: [ISA, host inte
 | Golden model ([`engine_model.py`](sdk/tessera/engine_model.py)) vs RTL, every clock, 23 state items | 30 programs (1 directed + 29 random), ~120k instructions, all 44 sub-operations: 0 mismatches. A planted model bug is caught |
 | Whole-chip model ([`chip_model.py`](sdk/tessera/chip_model.py)) vs RTL pins, clock for clock | 12 scenarios (6 line codings, USB stuffing, UART, SPI modes 0-3): identical |
 | cocotb tests (RTL, host at the v2 maximum SCK = clk/8) | 39/39 pass; flip-flop program memory fallback 22 pass, 17 skip (programs over 16 words); the old clk/16 host rate still passes |
-| Gate level on CI's post-layout netlist, PDK cell models | 38/38 on commit `0ce5826` (lockstep reads internal signals: RTL only); re-run by `gds` on every push that can change the layout |
+| Gate level on CI's post-layout netlist, PDK cell models | 38/38 on commit `6cad7e8` (lockstep reads internal signals: RTL only); re-run by `gds` on every push that can change the layout |
 | Formal (SymbiYosys) | FIFOs, CRC unit, line coder, line decoder: 4 proofs pass |
 | SDK tests (pytest) | 73 pass, plus DALI and NEC at full speed |
 | FPGA build | cocotb simulation of the Vaaman build; Yosys `synth_efinix` fit (~12 % of a T120, 6 block RAMs) |

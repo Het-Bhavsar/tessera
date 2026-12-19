@@ -133,7 +133,7 @@ Hardened by Tiny Tapeout's GitHub action (LibreLane 3.1.0rc1). What it took, eac
 | Hold | positive at every corner |
 | DRC, LVS, antenna | 0, clean, 0 |
 | Tiny Tapeout precheck | pass |
-| Gate-level tests on the routed netlist | 38 pass (the lockstep test is RTL-only) |
+| Gate-level tests on the routed netlist | 38 pass, 0 fail (the lockstep test is RTL-only) |
 | Static IR drop (OpenROAD PDNSim, 3 corners) | 0.23 mV worst; every VPWR and VGND shape connected ([report](reports/irdrop.md)) |
 | Max transition / capacitance / fanout (slow corner) | 740 / 14 / 27 over the limits (were 1,705 / 7 / 38); 574 of the 740 edges are between 1.2 and 1.5 ns; the capacitance ones are 9 SRAM data outputs over the macro's 0.064 pF pin limit and 5 buffers ([decisions](decisions.md)) |
 
