@@ -28,7 +28,7 @@ indexed FIFO access, 4th engine, byte-compare instruction.
 | Item | Value |
 |---|---|
 | Process / flow | IHP SG13CMOS5L via Tiny Tapeout `ttihp27a` (GitHub Action `TinyTapeout/tt-gds-action@ttihp27a`, `pdk: ihp-sg13cmos5l`), LibreLane |
-| Area | 8x4 tiles = 1724.16 × 710.64 µm (1.225 mm²). LibreLane (AREA 0), CI 0ce5826: 0.591 mm² of standard cells + 0.148 mm² SRAM (3 macros), 61 % utilization; slow corner 61.8 MHz. Keep SYNTH_STRATEGY AREA 0; DELAY 4 does not fit |
+| Area | 8x4 tiles = 1724.16 × 710.64 µm (1.225 mm²). LibreLane (AREA 0), CI 6cad7e8: 0.594 mm² of standard cells + 0.148 mm² SRAM (3 macros), 61.5 % utilization; slow corner 62.8 MHz; 0.23 mV static IR drop (`flow/irdrop.sh`). Keep SYNTH_STRATEGY AREA 0; DELAY 4 does not fit |
 | Core supply | 1.2 V only |
 | Pins | 8 in (`ui_in`), 8 out (`uo_out`), 8 bidir (`uio_in/uio_out/uio_oe`), plus `clk`, `rst_n`, `ena`. No analog pads |
 | I/O | 3.3 V on the demo board; ~10 ns pad round trip and ~66 MHz max toggle are **estimates** (no silicon yet) |
@@ -85,7 +85,7 @@ make COCOTB_TEST_MODULES=test_lockstep        # golden model vs RTL every clock 
 tessera asm uart/tx.tas -D BIT=20             # assemble (after pip install -e sdk)
 cd sdk && python -m pytest tests -q          # SDK + chip-model tests
 python3 docs/figures/make_figures.py          # README figures (after make COCOTB_TEST_MODULES=test_figures)
-python3 docs/figures/make_layout.py RUN_DIR       # layout.png + floorplan.png from a LibreLane run (GDS_logs artifact; needs klayout, cairocffi)
+python3 docs/figures/make_layout.py RUN_DIR       # layout.jpg + floorplan.png from a LibreLane run (GDS_logs artifact; needs klayout, cairocffi)
 python -m cocotb_tools.check_results results.xml
 make GATES=yes                                # gate-level sim after the GDS action produced gate_level_netlist.v
 verilator --lint-only -Wall src/*.v --top-module tt_um_tessera_het

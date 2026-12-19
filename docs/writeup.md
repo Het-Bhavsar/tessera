@@ -10,7 +10,7 @@ repo's tests and CI runs; nothing is claimed beyond its level.*
 | What | 3 protocol engines, a table-driven line coder **and** decoder, a parameterised CRC unit and absolute-time I/O, on 8 × 4 tiles of IHP SG13CMOS5L |
 | Protocols | 15 protocols, from UART to USB, CAN, 10BASE-T, WS2812, DALI and NEC IR, all firmware; 13 of them added after the engines' Verilog was finished, with no RTL change |
 | Evidence | every protocol at `GL`; golden model checked against the RTL clock by clock; formal proofs on the FIFO, CRC, coder and decoder; hardware kit ready (FPGA run pending) |
-| Physical | 60 MHz at every corner (61.8 MHz at 1.08 V, 125 °C), 0 DRC, LVS clean, precheck passes, 0.24 mV static IR drop |
+| Physical | 60 MHz at every corner (62.8 MHz at 1.08 V, 125 °C), 0 DRC, LVS clean, precheck passes, 0.23 mV static IR drop |
 
 ## 1. The idea
 
@@ -103,7 +103,7 @@ Settings and details per row: [README](../README.md#protocols-and-how-we-know-th
 
 ## 5. Physical design
 
-![Routed layout](images/layout.png)
+![Routed layout](images/layout.jpg)
 
 Hardened by Tiny Tapeout's GitHub action (LibreLane 3.1.0rc1). What it took, each step measured:
 
@@ -118,24 +118,28 @@ Hardened by Tiny Tapeout's GitHub action (LibreLane 3.1.0rc1). What it took, eac
 4. **60 MHz at 1.08 V, 125 °C.** The first layout ran 73 MHz typical but 45 MHz at the slow corner:
    the SRAM's 5.5 ns clock-to-output sat on every path. An instruction register (jumps cost 2 clocks,
    still data-independent), pre-decoded opcodes, per-engine pin synchronisers, a 1.2 ns transition
-   limit, resizer margins and, last, jump-condition flags written with X/Y (13 logic levels off the
-   fetch path) closed it.
+   limit, resizer margins and jump-condition flags written with X/Y (13 logic levels off the fetch
+   path) closed it.
+5. **Signal edges inside the library's range.** Timing passed, but 1,705 pins switched slower than the
+   1.2 ns limit at the slow corner, so their delays were extrapolated. Repairing 40 % (slew) and 30 %
+   (capacitance) below the limits, because the router's parasitic estimates are optimistic, cut that to
+   740 (worst 4.2 → 3.1 ns) and raised the slow corner to 62.8 MHz for +0.6 % cell area.
 
 ![Timing closure](images/timing_closure.png)
 
-| Sign-off (CI, commit `0ce5826`) | Result |
+| Sign-off (CI, commit `6cad7e8`) | Result |
 |---|---|
-| Setup, every corner | 61.8 MHz at 1.08 V / 125 °C (+0.47 ns), 97.5 MHz typical, 146 MHz fast |
+| Setup, every corner | 62.8 MHz at 1.08 V / 125 °C (+0.74 ns), 99.1 MHz typical, 148.8 MHz fast |
 | Hold | positive at every corner |
 | DRC, LVS, antenna | 0, clean, 0 |
 | Tiny Tapeout precheck | pass |
 | Gate-level tests on the routed netlist | 38 pass (the lockstep test is RTL-only) |
-| Static IR drop (OpenROAD PDNSim, 3 corners) | 0.24 mV worst; every VPWR and VGND shape connected ([report](reports/irdrop-0ce5826.md)) |
-| Max transition | 1,705 pins over the 1.2 ns limit at the slow corner (timing met, but on extrapolated cell data); repair margins raised on 19 Dec ([decisions](decisions.md)) |
+| Static IR drop (OpenROAD PDNSim, 3 corners) | 0.23 mV worst; every VPWR and VGND shape connected ([report](reports/irdrop.md)) |
+| Max transition / capacitance / fanout (slow corner) | 740 / 14 / 27 over the limits (were 1,705 / 7 / 38); 574 of the 740 edges are between 1.2 and 1.5 ns; the capacitance ones are 9 SRAM data outputs over the macro's 0.064 pF pin limit and 5 buffers ([decisions](decisions.md)) |
 
 ![Placement by block](images/floorplan.png)
 
-**Use of the area.** Standard cells cover 0.591 mm² (61 % utilization) plus 0.148 mm² of SRAM. The
+**Use of the area.** Standard cells cover 0.594 mm² (61.5 % utilization) plus 0.148 mm² of SRAM. The
 placer kept each engine in its own region. The blocks that make line coding and integrity programmable,
 the line coders and decoders and the CRC units, are 12 % of the placed logic; the engine cores 58 %.
 Three engines instead of four is the routing limit above, not spare area: the four-engine build did

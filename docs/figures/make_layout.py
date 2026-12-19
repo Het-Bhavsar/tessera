@@ -4,9 +4,9 @@
 
     gh run download <gds run id> -n GDS_logs -D /tmp/logs
     pip install klayout cairocffi matplotlib numpy pillow
-    python3 docs/figures/make_layout.py /tmp/logs/runs/wokwi
+    python3 docs/figures/make_layout.py /tmp/logs/runs/wokwi <commit>
 
-Writes docs/images/layout.png (the routed GDS, whole die plus a zoom) and
+Writes docs/images/layout.jpg (the routed GDS, whole die plus a zoom) and
 docs/images/floorplan.png (where every placed cell sits, coloured by engine and
 by block). Cells are assigned to blocks from the names of the nets they drive in
 the final netlist; cells that drive only anonymous nets take the block of their
@@ -30,6 +30,8 @@ from matplotlib.patches import Patch, Rectangle  # noqa: E402
 from PIL import Image  # noqa: E402
 
 RUN = Path(sys.argv[1] if len(sys.argv) > 1 else "runs/wokwi")
+# Sign-off numbers printed on the figure: from the run's metrics.json and STA report.
+COMMIT = sys.argv[2] if len(sys.argv) > 2 else ""
 FINAL = RUN / "final"
 TOP = "tt_um_tessera_het"
 OUT = Path(__file__).resolve().parents[1] / "images"
@@ -194,6 +196,18 @@ def scale_bar(ax, x, y, um, colour, gap):
     ax.text(x + um / 2, y + gap, f"{um} µm", color=colour, ha="center", va="bottom", fontsize=9)
 
 
+def save(fig, path):
+    """Keep the README light: the layout render as a high-quality JPEG (a palette would merge the
+    small legend swatches into the die's colours), the flat-colour floorplan as a 256-colour PNG."""
+    tmp = TMP / "fig.png"
+    fig.savefig(tmp, facecolor="white")
+    im = Image.open(tmp).convert("RGB")
+    if path.suffix == ".jpg":
+        im.save(path, quality=92, subsampling=0)
+    else:
+        im.quantize(256, method=Image.Quantize.MEDIANCUT).save(path)
+
+
 def main():
     gds = FINAL / "gds" / f"{TOP}.gds"
     layout = kdb.Layout()
@@ -202,8 +216,12 @@ def main():
     die = top.dbbox()
     cells = placements(layout)
     srams = sorted([c for c in cells if c[1].startswith("RM_")], key=lambda c: c[2])
-    commit = json.loads((FINAL.parent / "final" / "commit_id.json").read_text())["commit"][:7] \
-        if (FINAL / "commit_id.json").exists() else ""
+    global FMAX_SLOW, STD_AREA, UTIL
+    m = json.loads((FINAL / "metrics.json").read_text())
+    STD_AREA = f"{m['design__instance__area__stdcell'] / 1e6:.3f}"
+    UTIL = f"{m['design__instance__utilization'] * 100:.1f}"
+    freq = sorted(RUN.glob("*-openroad-stapostpnr/frequencies.rpt"))[-1].read_text()
+    FMAX_SLOW = f"{float(re.search(r'Worst Corner\s*│\s*([0-9.]+)', freq).group(1)):.1f}"
 
     # Figure 1: the routed GDS.
     full = render(gds, die, 4000, round(4000 * die.height() / die.width()), "full")
@@ -242,13 +260,13 @@ def main():
     handles = [Patch(fc=c, ec="#999999", lw=.6, label=n) for n, _, c, _ in LAYERS]
     al.legend(handles=handles, loc="upper left", ncol=3, frameon=False, fontsize=9,
               title="Layers (bottom to top)", title_fontsize=9.5, alignment="left")
-    stats = ("Signed off in CI" + (f" (commit {commit})" if commit else "") + ":\n"
-             "slow corner 1.08 V / 125 °C: 61.8 MHz (60 MHz target)\n"
-             "0.591 mm² standard cells + 0.148 mm² SRAM, 61 % utilization\n"
+    stats = (f"Signed off in CI{' (commit ' + COMMIT + ')' if COMMIT else ''}:\n"
+             f"slow corner 1.08 V / 125 °C: {FMAX_SLOW} MHz (60 MHz target)\n"
+             f"{STD_AREA} mm² standard cells + 0.148 mm² SRAM, {UTIL} % utilization\n"
              "DRC, LVS and antenna: 0 errors; Tiny Tapeout precheck passes")
     al.text(0.02, 0.52, stats, transform=al.transAxes, va="top", ha="left", fontsize=9.5,
             color=INK, linespacing=1.55)
-    fig.savefig(OUT / "layout.png", facecolor="white")
+    save(fig, OUT / "layout.jpg")
     plt.close(fig)
 
     # Figure 2: placement by engine and by block.
@@ -293,7 +311,7 @@ def main():
         a.set_title(t, fontsize=10, color=INK, loc="left", pad=4)
         fig.legend(handles=hs, loc="upper left", bbox_to_anchor=(0.01 + 0.5 * i, 0.27),
                    ncol=2, frameon=False, fontsize=8, handlelength=1.2, columnspacing=1.2)
-    fig.savefig(OUT / "floorplan.png", facecolor="white")
+    save(fig, OUT / "floorplan.png")
     plt.close(fig)
     print("cells by block:", dict(counts))
 

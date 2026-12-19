@@ -46,16 +46,16 @@ line decoder → `in line, n` → ISR → RX FIFO → host.
 The host port uses `ui[0]` SCK, `ui[1]` CS_N, `ui[2]` MOSI and `uo[0]` MISO; every other pin is free for
 protocols. Pin groups are a base and a count and do not wrap past pin 23.
 
-## Physical design (CI layout, commit `0ce5826`)
+## Physical design (CI layout, commit `6cad7e8`)
 
 | | |
 |---|---|
 | Die | 8 × 4 Tiny Tapeout tiles, 1724.16 × 710.64 µm, IHP SG13CMOS5L |
-| Standard cells | 0.591 mm², 61.2 % utilization (synthesis for area: `SYNTH_STRATEGY AREA 0`) |
+| Standard cells | 0.594 mm², 61.5 % utilization (synthesis for area: `SYNTH_STRATEGY AREA 0`) |
 | SRAM | 3 × 256 × 32 IHP macros, 0.148 mm², along the bottom edge |
-| Timing | 60 MHz signed off at every corner: 61.8 MHz worst (1.08 V, 125 °C), 97.5 MHz typical, 146 MHz fast |
+| Timing | 60 MHz signed off at every corner: 62.8 MHz worst (1.08 V, 125 °C), 99.1 MHz typical, 148.8 MHz fast |
 | Sign-off | 0 DRC, LVS clean, 0 antenna violations, Tiny Tapeout precheck passes; gate-level tests pass on the routed netlist |
-| IR drop | 0.24 mV worst (static, vectorless): [reports/irdrop-0ce5826.md](reports/irdrop-0ce5826.md) |
+| IR drop | 0.23 mV worst (static, vectorless): [reports/irdrop.md](reports/irdrop.md) |
 
 ![Placement by block](images/floorplan.png)
 
@@ -64,17 +64,17 @@ fillers, taps and decaps excluded; borders between blocks approximate):
 
 | Block | Cells | Share |
 |---|---|---|
-| Engine cores (fetch, registers, ALU, shifters, timers), 3 engines | 25,617 | 57.5 % |
-| Shared: configuration registers, pin crossbar, events, read-back | 9,786 | 22.0 % |
-| Line coders + decoders, 3 engines | 3,080 | 6.9 % |
-| FIFOs, 3 engines | 2,556 | 5.7 % |
-| CRC units, 3 engines | 2,355 | 5.3 % |
-| Host SPI | 604 | 1.4 % |
+| Engine cores (fetch, registers, ALU, shifters, timers), 3 engines | 25,714 | 57.5 % |
+| Shared: configuration registers, pin crossbar, events, read-back | 9,870 | 22.1 % |
+| Line coders + decoders, 3 engines | 3,047 | 6.8 % |
+| FIFOs, 3 engines | 2,590 | 5.8 % |
+| CRC units, 3 engines | 2,379 | 5.3 % |
+| Host SPI | 605 | 1.4 % |
 | Clock tree | 541 | 1.2 % |
 
 **The two blocks that make line coding and integrity programmable cost 12 % of the logic.**
 
-Why three engines and 61 % utilization, not four: a four-engine build synthesised to 0.56 mm² of
+Why three engines and 61.5 % utilization, not four: a four-engine build synthesised to 0.56 mm² of
 cells, but Tiny Tapeout tiles route signals on Metal1-4 only and global routing reached 112 % on
 Metal3 with four engines. Three engines with OR-chained read-back and pin buses routed with 0
 violations and left the timing margin that 60 MHz at 1.08 V / 125 °C needed. Measurements of each

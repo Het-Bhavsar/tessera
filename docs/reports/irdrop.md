@@ -1,14 +1,19 @@
-# Static IR drop, CI layout of commit 0ce5826
+# Static IR drop
 
-Made with `PDK_ROOT=... flow/irdrop.sh runs/wokwi` on the `GDS_logs` artifact of CI run
-50272626627 (LibreLane 3.1.0rc1 container, OpenROAD PDNSim, IHP PDK e73adb4). Inputs: final DEF,
-extracted SPEF, the corner's standard-cell and SRAM liberty files.
+Made with `PDK_ROOT=... flow/irdrop.sh runs/wokwi` on the `GDS_logs` artifact of a CI run
+(LibreLane 3.1.0rc1 container, OpenROAD PDNSim, IHP PDK e73adb4). Inputs: final DEF, extracted
+SPEF, the corner's standard-cell and SRAM liberty files.
+
+**Current layout, commit `6cad7e8`** (CI run 50459668505):
 
 | Corner | Supply | Total power | Worst VPWR drop | Worst VGND bounce | Lowest SRAM supply pin |
 |---|---|---|---|---|---|
-| typical, 25 °C | 1.20 V | 19.3 mW | 0.21 mV (0.02 %) | 0.26 mV | 1.199811 V |
-| fast, −40 °C | 1.32 V | 24.1 mW | 0.24 mV (0.02 %) | 0.29 mV | 1.319788 V |
-| slow, 125 °C | 1.08 V | 15.5 mW | 0.19 mV (0.02 %) | 0.23 mV | 1.079833 V |
+| typical, 25 °C | 1.20 V | 19.3 mW | 0.20 mV (0.02 %) | 0.26 mV | 1.199818 V |
+| fast, −40 °C | 1.32 V | 24.1 mW | 0.23 mV (0.02 %) | 0.30 mV | 1.319795 V |
+| slow, 125 °C | 1.08 V | 15.5 mW | 0.18 mV (0.02 %) | 0.23 mV | 1.079839 V |
+
+Previous layout, commit `0ce5826` (CI run 50272626627): 0.24 mV worst VPWR drop, 0.29 mV worst
+VGND bounce (fast corner), same power.
 
 PDNSim also checks connectivity: **every shape on VPWR and on VGND is connected** (PSM-0040), so
 the 13,060 "power grid violations" in the CI metrics (counted at PDN generation, before

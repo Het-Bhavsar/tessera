@@ -35,7 +35,7 @@ finished.
 | **Line coding** | a table-driven coder *and* decoder (clock recovery, stuffing): a new coding is 16 bits of data |
 | **Integrity** | CRC of any width 1-32: polynomial, init, reflection, xor-out; fed by firmware or tapped from the wire |
 | **Host link** | SPI v2, up to 7.5 MHz, a FIFO status byte in every frame: **~344 clocks per word, 4× v1** |
-| **Silicon** | 60 MHz signed off at the slow corner (1.08 V, 125 °C, 61.8 MHz max); 0 DRC / LVS / antenna errors; 61 % utilization |
+| **Silicon** | 60 MHz signed off at the slow corner (1.08 V, 125 °C, 62.8 MHz max); 0 DRC / LVS / antenna errors; 61.5 % utilization; 0.23 mV static IR drop |
 | **Verification** | golden model in lockstep with the RTL every clock; 39 cocotb tests; 4 formal proofs; gate level on the routed netlist; 73 SDK tests |
 | **Hardware path** | Vaaman FPGA build (Trion T120) and Pico 2 bridge firmware, both built and simulated in CI |
 
@@ -140,7 +140,7 @@ dedicated test now checks it. Old clk/16 hosts still work. Spec: [ISA, host inte
 | FPGA build | cocotb simulation of the Vaaman build; Yosys `synth_efinix` fit (~12 % of a T120, 6 block RAMs) |
 | Host bridge | C command handler against a model of the SPI port; the SDK through it to the chip model |
 | Tiny Tapeout CI | harden from scratch, precheck, gate-level test: pass; 0 DRC, LVS and antenna errors |
-| Static IR drop (OpenROAD PDNSim on the final layout, [`flow/irdrop.sh`](flow/irdrop.sh)) | 0.24 mV worst over three corners; every VPWR and VGND shape connected ([report](docs/reports/irdrop-0ce5826.md)) |
+| Static IR drop (OpenROAD PDNSim on the final layout, [`flow/irdrop.sh`](flow/irdrop.sh)) | 0.23 mV worst over three corners; every VPWR and VGND shape connected ([report](docs/reports/irdrop.md)) |
 | Logic-analyzer kit ([`fpga/vaaman/capture`](fpga/vaaman/capture/README.md)) on the chip model | 13/13 demos decoded from emulated 24 MS/s captures |
 | Lint | `verilator --lint-only -Wall`: clean |
 
@@ -148,9 +148,9 @@ The bugs verification found, and what is still unverified: [docs/verification.md
 
 ## Physical design
 
-![Routed layout](docs/images/layout.png)
+![Routed layout](docs/images/layout.jpg)
 
-*The routed GDS from CI (commit `0ce5826`): three IHP 256×32 SRAM macros, one program memory per engine, along the
+*The routed GDS from CI (commit `6cad7e8`): three IHP 256×32 SRAM macros, one program memory per engine, along the
 bottom; standard cells and five metal layers above. The zoom shows SRAM 0's pins meeting the standard-cell rows.*
 
 ![Placement by block](docs/images/floorplan.png)
@@ -159,10 +159,12 @@ bottom; standard cells and five metal layers above. The zoom shows SRAM 0's pins
 The placer gave each engine its own region, and each engine carries its own line coder, CRC unit and FIFOs.
 Both figures: `python3 docs/figures/make_layout.py <LibreLane run dir>`.*
 
-60 MHz at the slow corner took five design changes (instruction-register pipeline, pre-decoded opcodes,
-per-engine pin sync, a slew limit, routing headroom) and a post-routing fix for a 5 nm Via1/Via2 pad
-notch the router does not see. Worst case 61.8 MHz, typical 97.5 MHz (commit `0ce5826`); 0.591 mm² of standard cells and
-0.148 mm² of SRAM on 1.225 mm². Story and numbers: [docs/decisions.md](docs/decisions.md).
+60 MHz at the slow corner took an instruction-register pipeline, pre-decoded opcodes, per-engine pin
+sync, a slew limit, routing headroom, jump-condition flags as registers and repair margins, plus a
+post-routing fix for a 5 nm Via1/Via2 pad notch the router does not see. Commit `6cad7e8`: 62.8 MHz
+worst case (1.08 V, 125 °C), 99.1 MHz typical, 148.8 MHz fast; 0.594 mm² of standard cells and
+0.148 mm² of SRAM on 1.225 mm² (61.5 %); 0.23 mV static IR drop. Story and numbers:
+[docs/decisions.md](docs/decisions.md).
 
 ![Timing closure](docs/images/timing_closure.png)
 

@@ -155,8 +155,9 @@ def fig_can():
 def fig_timing():
     runs = [("single-cycle fetch", 45.0), ("+ instruction register", 50.6),
             ("+ pin sync, WAIT pre-decode", 53.0), ("+ one-hot decode, slew limit", 59.8),
-            ("+ fetch mux, routing headroom", 62.9)]
-    fig, ax = plt.subplots(figsize=(8, 3.4))
+            ("+ fetch mux, routing headroom", 62.9), ("+ host SPI v2 (FIFO status)", 53.1),
+            ("+ jump flags as registers", 61.8), ("+ slew/cap repair margins", 62.8)]
+    fig, ax = plt.subplots(figsize=(8, 4.4))
     ys = range(len(runs))[::-1]
     for y, (name, mhz) in zip(ys, runs):
         ax.barh(y, mhz, height=0.55, color=TRACE)
