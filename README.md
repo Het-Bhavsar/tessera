@@ -42,7 +42,7 @@ Every wire protocol has to answer four questions. Tessera has a programmable ans
 | **When** does each bit go out? | A clock counter shared by all engines. A program says "wait until time T", so every edge lands at an exact time. | A 3 Mbaud UART and a 38 kHz infrared signal use the same instruction. |
 | **What does a bit look like** on the wire? | A line coder that turns each bit into a short pattern, set by a 16-bit table. The receiver reads the same table backwards. | Manchester, NRZI and the WS2812 LED format are just different table values. |
 | **Did the message arrive intact?** | A checksum (CRC) unit you can set to any size and formula. | The same unit does CAN's CRC-15, USB's CRC-5 and Ethernet's CRC-32. |
-| **What do the bits mean?** | The engine's program: 14 instruction types, one instruction per clock tick. | Start bits, addresses, acknowledgements, packet headers. |
+| **What do the bits mean?** | The engine's program: 14 instruction types; most take one clock tick, jumps take two. | Start bits, addresses, acknowledgements, packet headers. |
 
 ![Block diagram](docs/images/architecture.png)
 
@@ -54,7 +54,7 @@ Every wire protocol has to answer four questions. Tessera has a programmable ans
 | Process | IHP SG13CMOS5L, 130 nm, 1.2 V core |
 | Engines | 3, each with its own 256-instruction program memory |
 | Clock | 60 MHz, checked at the worst case (1.08 V, 125 °C): it would run up to 62.8 MHz |
-| Pins | 24 general-purpose pins shared by all engines |
+| Pins | 24: 4 for the link to the computer, 20 for protocols, shared by all three engines |
 | Connection to a computer | SPI at up to 7.5 MHz, through a Raspberry Pi Pico 2 |
 | Layout checks | 0 design-rule errors, layout matches the circuit, Tiny Tapeout's final check passes |
 

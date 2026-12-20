@@ -1,0 +1,128 @@
+
+ /----------------------------------------------------------------------------\
+ |                                                                            |
+ |  yosys -- Yosys Open SYnthesis Suite                                       |
+ |                                                                            |
+ |  Copyright (C) 2012 - 2020  Claire Xenia Wolf <claire@yosyshq.com>         |
+ |                                                                            |
+ |  Permission to use, copy, modify, and/or distribute this software for any  |
+ |  purpose with or without fee is hereby granted, provided that the above    |
+ |  copyright notice and this permission notice appear in all copies.         |
+ |                                                                            |
+ |  THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES  |
+ |  WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF          |
+ |  MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR   |
+ |  ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES    |
+ |  WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN     |
+ |  ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF   |
+ |  OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.            |
+ |                                                                            |
+ \----------------------------------------------------------------------------/
+
+ Yosys 0.33 (git sha1 2584903a060)
+
+
+-- Executing script file `design_smt2.ys' --
+
+1. Executing RTLIL frontend.
+Input filename: design_prep.il
+
+2. Executing HIERARCHY pass (managing design hierarchy).
+
+2.1. Analyzing design hierarchy..
+Top module:  \top_fifo
+Used module:     $paramod$be916a2e4d4cb3b5b8fbf59dc7e7eff9c47e4b63\fifo
+
+2.2. Analyzing design hierarchy..
+Top module:  \top_fifo
+Used module:     $paramod$be916a2e4d4cb3b5b8fbf59dc7e7eff9c47e4b63\fifo
+Removed 0 unused modules.
+Module top_fifo directly or indirectly contains formal properties -> setting "keep" attribute.
+Module $paramod$be916a2e4d4cb3b5b8fbf59dc7e7eff9c47e4b63\fifo directly or indirectly contains formal properties -> setting "keep" attribute.
+
+3. Executing FORMALFF pass.
+
+4. Executing DFFUNMAP pass (unmap clock enable and synchronous reset from FFs).
+
+5. Printing statistics.
+
+=== top_fifo ===
+
+   Number of wires:                 11
+   Number of wire bits:             74
+   Number of public wires:          10
+   Number of public wire bits:      73
+   Number of memories:               0
+   Number of memory bits:            0
+   Number of processes:              0
+   Number of cells:                  5
+     $assume                         1
+     $ff                             1
+     $not                            2
+     $paramod$be916a2e4d4cb3b5b8fbf59dc7e7eff9c47e4b63\fifo      1
+
+=== $paramod$be916a2e4d4cb3b5b8fbf59dc7e7eff9c47e4b63\fifo ===
+
+   Number of wires:                 49
+   Number of wire bits:            333
+   Number of public wires:          20
+   Number of public wire bits:     145
+   Number of memories:               0
+   Number of memory bits:            0
+   Number of processes:              0
+   Number of cells:                 48
+     $add                            3
+     $and                            2
+     $anyinit                        3
+     $anyseq                         7
+     $assert                         3
+     $assume                         1
+     $eq                             4
+     $le                             1
+     $logic_not                      1
+     $mem_v2                         1
+     $mux                           16
+     $not                            3
+     $pmux                           1
+     $sub                            2
+
+=== design hierarchy ===
+
+   top_fifo                          1
+     $paramod$be916a2e4d4cb3b5b8fbf59dc7e7eff9c47e4b63\fifo      1
+
+   Number of wires:                 60
+   Number of wire bits:            407
+   Number of public wires:          30
+   Number of public wire bits:     218
+   Number of memories:               0
+   Number of memory bits:            0
+   Number of processes:              0
+   Number of cells:                 52
+     $add                            3
+     $and                            2
+     $anyinit                        3
+     $anyseq                         7
+     $assert                         3
+     $assume                         2
+     $eq                             4
+     $ff                             1
+     $le                             1
+     $logic_not                      1
+     $mem_v2                         1
+     $mux                           16
+     $not                            5
+     $pmux                           1
+     $sub                            2
+
+6. Executing SMT2 backend.
+
+6.1. Executing BMUXMAP pass.
+
+6.2. Executing DEMUXMAP pass.
+Creating SMT-LIBv2 representation of module $paramod$be916a2e4d4cb3b5b8fbf59dc7e7eff9c47e4b63\fifo.
+Creating SMT-LIBv2 representation of module top_fifo.
+
+End of script. Logfile hash: a0a3e6bf7c, CPU: user 0.00s system 0.01s, MEM: 14.92 MB peak
+Yosys 0.33 (git sha1 2584903a060)
+Time spent: 63% 2x write_smt2 (0 sec), 25% 2x read_ilang (0 sec), ...

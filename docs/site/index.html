@@ -273,7 +273,7 @@ footer .wrap { border-top: 1px solid var(--line); padding-top: 20px; display: fl
       <div class="tes">
         <h3>Tessera</h3>
         <div class="big">15<small> of 15</small></div>
-        <p>Every one runs on Tessera's own processors with exact timing, and every one is tested in simulation and on the final chip netlist.</p>
+        <p>Every one runs on Tessera's own processors with exact timing, and every one is tested in simulation and on the final chip netlist (DALI and NEC sped up 20 times there).</p>
         <div class="bar3" aria-hidden="true"><span style="flex:1;background:#30d158"></span></div>
         <div class="legend3"><span style="color:#a1a1a6"><i style="background:#30d158"></i>Supported and tested</span></div>
       </div>
@@ -359,7 +359,8 @@ footer .wrap { border-top: 1px solid var(--line); padding-top: 20px; display: fl
         <tr><th scope="row">What a bit looks like</th><td>Fixed in each block</td><td>Written out as instructions in the program</td><td class="us">A 16-bit table in hardware, used for sending and receiving</td></tr>
         <tr><th scope="row">Checksum</th><td>Fixed, where the block has one</td><td>Not in the pin hardware; done elsewhere, such as the CPU</td><td class="us">A checksum unit of any size from 1 to 32 bits, on the wire bits</td></tr>
         <tr><th scope="row">Receiving</th><td>Fixed in each block</td><td>Written as a program</td><td class="us">The same table read backwards, with clock recovery</td></tr>
-        <tr><th scope="row">Program space</th><td>None</td><td>32 instructions shared by 4 state machines</td><td class="us">256 instructions for each processor</td></tr>
+        <tr><th scope="row">Protocol engines</th><td>One fixed block per protocol</td><td>12 state machines on the RP2350 (3 blocks of 4)</td><td class="us">3 processors, each with its own line coder and checksum unit</td></tr>
+        <tr><th scope="row">Program space</th><td>None</td><td>32 instructions per block, shared by its 4 state machines</td><td class="us">256 instructions for each processor</td></tr>
         <tr><th scope="row">A protocol it was not built for</th><td>A new chip, or slow software toggling pins</td><td>A new program</td><td class="us">A new program and table values</td></tr>
       </tbody>
     </table>

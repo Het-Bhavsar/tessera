@@ -1,0 +1,8 @@
+# running in crc_unit_prove/src/
+read -formal crc_unit.v
+read -formal top_crc_unit.v
+prep -top top_crc_unit
+
+hierarchy -smtcheck
+write_jny -no-connections ../model/design.json
+write_rtlil ../model/design.il

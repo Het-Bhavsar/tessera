@@ -1,0 +1,15 @@
+[options]
+mode prove
+depth 8
+
+[engines]
+smtbmc z3
+
+[script]
+read -formal fifo.v
+read -formal top_fifo.v
+prep -top top_fifo
+
+[files]
+../src/fifo.v
+top_fifo.v

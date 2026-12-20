@@ -71,6 +71,10 @@ written from the protocol definitions, not from our RTL or tables.
 | Bridge command handler against a model of the SPI register port (`host/pico2-bridge/test_bridge.c`, CI `pico2-bridge`) | C | — | pass |
 | `formal/*.sby` (4 proofs) | FIFO occupancy/flags; CRC bound; coder and decoder buffers never overfill and keep unused bits zero; USB stuffing run counter < N — for all inputs | formal (SymbiYosys) | PASS |
 | Verilator `-Wall` | lint | RTL | clean |
+| Tiny Tapeout CI on GitHub (commit 6cad7e8, repair margins): harden from scratch, precheck, gate-level tests (19 Dec) | flow + GL | GL (post-layout) | **gds, precheck, gl_test pass**: 38 pass, 0 fail, 1 skip (lockstep); 62.8 MHz at 1.08 V / 125 °C |
+| Static IR drop on the 6cad7e8 layout, OpenROAD PDNSim, 3 corners (`flow/irdrop.sh`) | power grid | layout | 0.23 mV worst; every VPWR and VGND shape connected ([report](reports/irdrop.md)) |
+| Logic-analyzer kit on the chip model: 13 demos captured by an emulated 24 MS/s analyzer, decoded by the independent checkers (`fpga/vaaman/capture`, CI `fpga`) | capture path | model | 13/13 pass |
+| Long lockstep, `check_all.sh` (20 Dec): 200 programs (1 directed + 199 random), 382,581 instructions, all 44 sub-operations | RTL vs model | RTL | 0 mismatches ([report](reports/check-all-2026-12-20.md)) |
 
 The default build uses the IHP SRAM (behavioural model in simulation); `make FLOP=yes` runs the flip-flop
 fallback (the 44-sub-operation coverage goal applies to the SRAM build: the directed coverage program

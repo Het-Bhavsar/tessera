@@ -1,0 +1,134 @@
+
+ /----------------------------------------------------------------------------\
+ |                                                                            |
+ |  yosys -- Yosys Open SYnthesis Suite                                       |
+ |                                                                            |
+ |  Copyright (C) 2012 - 2020  Claire Xenia Wolf <claire@yosyshq.com>         |
+ |                                                                            |
+ |  Permission to use, copy, modify, and/or distribute this software for any  |
+ |  purpose with or without fee is hereby granted, provided that the above    |
+ |  copyright notice and this permission notice appear in all copies.         |
+ |                                                                            |
+ |  THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES  |
+ |  WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF          |
+ |  MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR   |
+ |  ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES    |
+ |  WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN     |
+ |  ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF   |
+ |  OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.            |
+ |                                                                            |
+ \----------------------------------------------------------------------------/
+
+ Yosys 0.33 (git sha1 2584903a060)
+
+
+-- Executing script file `design_smt2.ys' --
+
+1. Executing RTLIL frontend.
+Input filename: design_prep.il
+
+2. Executing HIERARCHY pass (managing design hierarchy).
+
+2.1. Analyzing design hierarchy..
+Top module:  \top_crc_unit
+Used module:     \crc_unit
+
+2.2. Analyzing design hierarchy..
+Top module:  \top_crc_unit
+Used module:     \crc_unit
+Removed 0 unused modules.
+Module top_crc_unit directly or indirectly contains formal properties -> setting "keep" attribute.
+Module crc_unit directly or indirectly contains formal properties -> setting "keep" attribute.
+
+3. Executing FORMALFF pass.
+
+4. Executing DFFUNMAP pass (unmap clock enable and synchronous reset from FFs).
+
+5. Printing statistics.
+
+=== top_crc_unit ===
+
+   Number of wires:                 20
+   Number of wire bits:            211
+   Number of public wires:          16
+   Number of public wire bits:     207
+   Number of memories:               0
+   Number of memory bits:            0
+   Number of processes:              0
+   Number of cells:                  9
+     $assume                         2
+     $ff                             1
+     $ge                             1
+     $le                             1
+     $logic_and                      1
+     $not                            2
+     crc_unit                        1
+
+=== crc_unit ===
+
+   Number of wires:                 57
+   Number of wire bits:            906
+   Number of public wires:          30
+   Number of public wire bits:     478
+   Number of memories:               0
+   Number of memory bits:            0
+   Number of processes:              0
+   Number of cells:                 42
+     $and                            4
+     $anyinit                        3
+     $anyseq                         1
+     $assert                         1
+     $assume                         1
+     $le                             1
+     $logic_and                      2
+     $logic_not                      2
+     $mux                           17
+     $not                            1
+     $reduce_bool                    1
+     $shiftx                         1
+     $shr                            2
+     $sub                            2
+     $xor                            3
+
+=== design hierarchy ===
+
+   top_crc_unit                      1
+     crc_unit                        1
+
+   Number of wires:                 77
+   Number of wire bits:           1117
+   Number of public wires:          46
+   Number of public wire bits:     685
+   Number of memories:               0
+   Number of memory bits:            0
+   Number of processes:              0
+   Number of cells:                 50
+     $and                            4
+     $anyinit                        3
+     $anyseq                         1
+     $assert                         1
+     $assume                         3
+     $ff                             1
+     $ge                             1
+     $le                             2
+     $logic_and                      3
+     $logic_not                      2
+     $mux                           17
+     $not                            3
+     $reduce_bool                    1
+     $shiftx                         1
+     $shr                            2
+     $sub                            2
+     $xor                            3
+
+6. Executing SMT2 backend.
+
+6.1. Executing BMUXMAP pass.
+
+6.2. Executing DEMUXMAP pass.
+Creating SMT-LIBv2 representation of module crc_unit.
+Creating SMT-LIBv2 representation of module top_crc_unit.
+
+End of script. Logfile hash: 4a651277e3, CPU: user 0.01s system 0.00s, MEM: 14.81 MB peak
+Yosys 0.33 (git sha1 2584903a060)
+Time spent: 70% 2x write_smt2 (0 sec), 19% 2x read_ilang (0 sec), ...

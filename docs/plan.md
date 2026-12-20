@@ -1,5 +1,8 @@
 # Plan and review (15 Dec 2026)
 
+*Historical: the plan as written on 15 Dec. Where it differs from the [README](../README.md) or the
+[write-up](writeup.md), those are current (for example: 3 engines, SRAM program memory, host SPI v2).*
+
 Deadline 18 Jan 2027 11:59 pm AoE (19 Jan 5:29 pm IST). Team target: submit 17 Jan.
 About 33 days. Team: Het (RTL, timing), Krupal (FPGA bench, host firmware, hardware), AI agents under review.
 

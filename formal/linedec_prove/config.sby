@@ -1,0 +1,15 @@
+[options]
+mode prove
+depth 8
+
+[engines]
+abc pdr
+
+[script]
+read -formal linedec.v
+read -formal top_linedec.v
+prep -top top_linedec
+
+[files]
+../src/linedec.v
+top_linedec.v

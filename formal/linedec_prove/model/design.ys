@@ -1,0 +1,8 @@
+# running in linedec_prove/src/
+read -formal linedec.v
+read -formal top_linedec.v
+prep -top top_linedec
+
+hierarchy -smtcheck
+write_jny -no-connections ../model/design.json
+write_rtlil ../model/design.il

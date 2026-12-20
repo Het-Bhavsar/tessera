@@ -1,0 +1,563 @@
+
+ /----------------------------------------------------------------------------\
+ |                                                                            |
+ |  yosys -- Yosys Open SYnthesis Suite                                       |
+ |                                                                            |
+ |  Copyright (C) 2012 - 2020  Claire Xenia Wolf <claire@yosyshq.com>         |
+ |                                                                            |
+ |  Permission to use, copy, modify, and/or distribute this software for any  |
+ |  purpose with or without fee is hereby granted, provided that the above    |
+ |  copyright notice and this permission notice appear in all copies.         |
+ |                                                                            |
+ |  THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES  |
+ |  WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF          |
+ |  MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR   |
+ |  ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES    |
+ |  WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN     |
+ |  ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF   |
+ |  OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.            |
+ |                                                                            |
+ \----------------------------------------------------------------------------/
+
+ Yosys 0.33 (git sha1 2584903a060)
+
+
+-- Executing script file `../model/design.ys' --
+
+1. Executing Verilog-2005 frontend: linedec.v
+Parsing formal SystemVerilog input from `linedec.v' to AST representation.
+Storing AST representation for module `$abstract\linedec'.
+Successfully finished Verilog frontend.
+
+2. Executing Verilog-2005 frontend: top_linedec.v
+Parsing formal SystemVerilog input from `top_linedec.v' to AST representation.
+Storing AST representation for module `$abstract\top_linedec'.
+Successfully finished Verilog frontend.
+
+3. Executing PREP pass.
+
+3.1. Executing HIERARCHY pass (managing design hierarchy).
+
+3.2. Executing AST frontend in derive mode using pre-parsed AST for module `\top_linedec'.
+Generating RTLIL representation for module `\top_linedec'.
+
+3.2.1. Analyzing design hierarchy..
+Top module:  \top_linedec
+
+3.2.2. Executing AST frontend in derive mode using pre-parsed AST for module `\linedec'.
+Generating RTLIL representation for module `\linedec'.
+
+3.2.3. Analyzing design hierarchy..
+Top module:  \top_linedec
+Used module:     \linedec
+
+3.2.4. Analyzing design hierarchy..
+Top module:  \top_linedec
+Used module:     \linedec
+Removing unused module `$abstract\top_linedec'.
+Removing unused module `$abstract\linedec'.
+Removed 2 unused modules.
+Module linedec directly or indirectly contains formal properties -> setting "keep" attribute.
+Module top_linedec directly or indirectly contains formal properties -> setting "keep" attribute.
+
+3.3. Executing PROC pass (convert processes to netlists).
+
+3.3.1. Executing PROC_CLEAN pass (remove empty switches from decision trees).
+Cleaned up 0 empty switches.
+
+3.3.2. Executing PROC_RMDEAD pass (remove dead branches from decision trees).
+Marked 9 switch rules as full_case in process $proc$linedec.v:121$86 in module linedec.
+Marked 5 switch rules as full_case in process $proc$linedec.v:95$71 in module linedec.
+Removed a total of 0 dead cases.
+
+3.3.3. Executing PROC_PRUNE pass (remove redundant assignments in processes).
+Removed 3 redundant assignments.
+Promoted 17 assignments to connections.
+
+3.3.4. Executing PROC_INIT pass (extract init attributes).
+Found init rule in `\top_linedec.$proc$top_linedec.v:8$20'.
+  Set init value: \init = 1'1
+
+3.3.5. Executing PROC_ARST pass (detect async resets in processes).
+
+3.3.6. Executing PROC_ROM pass (convert switches to ROMs).
+Converted 0 switches.
+<suppressed ~20 debug messages>
+
+3.3.7. Executing PROC_MUX pass (convert decision trees to multiplexers).
+Creating decoders for process `\linedec.$proc$linedec.v:200$112'.
+     1/6: $0$formal$linedec.v:201$24_EN[0:0]$114
+     2/6: $0$formal$linedec.v:201$24_CHECK[0:0]$113
+     3/6: $0$formal$linedec.v:202$25_EN[0:0]$116
+     4/6: $0$formal$linedec.v:202$25_CHECK[0:0]$115
+     5/6: $0$formal$linedec.v:203$26_EN[0:0]$118
+     6/6: $0$formal$linedec.v:203$26_CHECK[0:0]$117
+Creating decoders for process `\linedec.$proc$linedec.v:121$86'.
+     1/33: $8\body.c[5:0]
+     2/33: $8\body.b[31:0]
+     3/33: $7\body.c[5:0]
+     4/33: $7\body.b[31:0]
+     5/33: $6\body.c[5:0]
+     6/33: $6\body.b[31:0]
+     7/33: $5\body.c[5:0]
+     8/33: $5\body.b[31:0]
+     9/33: $4\body.c[5:0]
+    10/33: $4\body.b[31:0]
+    11/33: $3\body.c[5:0]
+    12/33: $3\body.b[31:0]
+    13/33: $2\body.c[5:0]
+    14/33: $2\body.b[31:0]
+    15/33: $0\prev_in[0:0]
+    16/33: $0\rcnt[5:0]
+    17/33: $0\rbuf[31:0]
+    18/33: $1\body.c[5:0]
+    19/33: $1\body.b[31:0]
+    20/33: $0\tap_valid[0:0]
+    21/33: $0\skip_next[0:0]
+    22/33: $0\last[0:0]
+    23/33: $0\run[3:0]
+    24/33: $0\prev_bit[0:0]
+    25/33: $0\lvl[0:0]
+    26/33: $0\chips[3:0]
+    27/33: $0\ci[1:0]
+    28/33: $0\quiet[4:0]
+    29/33: $0\ph[15:0]
+    30/33: $0\tap_bit[0:0]
+    31/33: $0\err[0:0]
+    32/33: $0\eof[0:0]
+    33/33: $0\active[0:0]
+Creating decoders for process `\linedec.$proc$linedec.v:95$71'.
+     1/16: $5\skip_nx[0:0]
+     2/16: $4\run_nx[3:0]
+     3/16: $4\skip_nx[0:0]
+     4/16: $3\skip_nx[0:0]
+     5/16: $3\run_nx[3:0]
+     6/16: $3\last_nx[0:0]
+     7/16: $2\last_nx[0:0]
+     8/16: $2\run_nx[3:0]
+     9/16: $2\stuff_bad[0:0]
+    10/16: $2\is_stuff[0:0]
+    11/16: $2\skip_nx[0:0]
+    12/16: $1\last_nx[0:0]
+    13/16: $1\skip_nx[0:0]
+    14/16: $1\stuff_bad[0:0]
+    15/16: $1\is_stuff[0:0]
+    16/16: $1\run_nx[3:0]
+Creating decoders for process `\linedec.$proc$linedec.v:75$43'.
+Creating decoders for process `\top_linedec.$proc$top_linedec.v:8$20'.
+Creating decoders for process `\top_linedec.$proc$top_linedec.v:12$14'.
+Creating decoders for process `\top_linedec.$proc$top_linedec.v:11$8'.
+Creating decoders for process `\top_linedec.$proc$top_linedec.v:9$6'.
+
+3.3.8. Executing PROC_DLATCH pass (convert process syncs to latches).
+No latch inferred for signal `\linedec.$formal$linedec.v:201$24_CHECK' from process `\linedec.$proc$linedec.v:200$112'.
+No latch inferred for signal `\linedec.$formal$linedec.v:201$24_EN' from process `\linedec.$proc$linedec.v:200$112'.
+No latch inferred for signal `\linedec.$formal$linedec.v:202$25_CHECK' from process `\linedec.$proc$linedec.v:200$112'.
+No latch inferred for signal `\linedec.$formal$linedec.v:202$25_EN' from process `\linedec.$proc$linedec.v:200$112'.
+No latch inferred for signal `\linedec.$formal$linedec.v:203$26_CHECK' from process `\linedec.$proc$linedec.v:200$112'.
+No latch inferred for signal `\linedec.$formal$linedec.v:203$26_EN' from process `\linedec.$proc$linedec.v:200$112'.
+No latch inferred for signal `\linedec.\run_nx' from process `\linedec.$proc$linedec.v:95$71'.
+No latch inferred for signal `\linedec.\is_stuff' from process `\linedec.$proc$linedec.v:95$71'.
+No latch inferred for signal `\linedec.\stuff_bad' from process `\linedec.$proc$linedec.v:95$71'.
+No latch inferred for signal `\linedec.\skip_nx' from process `\linedec.$proc$linedec.v:95$71'.
+No latch inferred for signal `\linedec.\last_nx' from process `\linedec.$proc$linedec.v:95$71'.
+No latch inferred for signal `\linedec.\chips_now' from process `\linedec.$proc$linedec.v:75$43'.
+No latch inferred for signal `\linedec.$bitselwrite$mask$linedec.v:77$21' from process `\linedec.$proc$linedec.v:75$43'.
+No latch inferred for signal `\linedec.$bitselwrite$data$linedec.v:77$22' from process `\linedec.$proc$linedec.v:75$43'.
+No latch inferred for signal `\linedec.$bitselwrite$sel$linedec.v:77$23' from process `\linedec.$proc$linedec.v:75$43'.
+No latch inferred for signal `\top_linedec.$formal$top_linedec.v:12$2_CHECK' from process `\top_linedec.$proc$top_linedec.v:12$14'.
+No latch inferred for signal `\top_linedec.$formal$top_linedec.v:12$2_EN' from process `\top_linedec.$proc$top_linedec.v:12$14'.
+No latch inferred for signal `\top_linedec.$formal$top_linedec.v:11$1_CHECK' from process `\top_linedec.$proc$top_linedec.v:11$8'.
+No latch inferred for signal `\top_linedec.$formal$top_linedec.v:11$1_EN' from process `\top_linedec.$proc$top_linedec.v:11$8'.
+
+3.3.9. Executing PROC_DFF pass (convert process syncs to FFs).
+Creating register for signal `\linedec.\rbuf' using process `\linedec.$proc$linedec.v:121$86'.
+  created $dff cell `$procdff$694' with positive edge clock.
+Creating register for signal `\linedec.\rcnt' using process `\linedec.$proc$linedec.v:121$86'.
+  created $dff cell `$procdff$695' with positive edge clock.
+Creating register for signal `\linedec.\active' using process `\linedec.$proc$linedec.v:121$86'.
+  created $dff cell `$procdff$696' with positive edge clock.
+Creating register for signal `\linedec.\eof' using process `\linedec.$proc$linedec.v:121$86'.
+  created $dff cell `$procdff$697' with positive edge clock.
+Creating register for signal `\linedec.\err' using process `\linedec.$proc$linedec.v:121$86'.
+  created $dff cell `$procdff$698' with positive edge clock.
+Creating register for signal `\linedec.\tap_valid' using process `\linedec.$proc$linedec.v:121$86'.
+  created $dff cell `$procdff$699' with positive edge clock.
+Creating register for signal `\linedec.\tap_bit' using process `\linedec.$proc$linedec.v:121$86'.
+  created $dff cell `$procdff$700' with positive edge clock.
+Creating register for signal `\linedec.\prev_in' using process `\linedec.$proc$linedec.v:121$86'.
+  created $dff cell `$procdff$701' with positive edge clock.
+Creating register for signal `\linedec.\ph' using process `\linedec.$proc$linedec.v:121$86'.
+  created $dff cell `$procdff$702' with positive edge clock.
+Creating register for signal `\linedec.\quiet' using process `\linedec.$proc$linedec.v:121$86'.
+  created $dff cell `$procdff$703' with positive edge clock.
+Creating register for signal `\linedec.\ci' using process `\linedec.$proc$linedec.v:121$86'.
+  created $dff cell `$procdff$704' with positive edge clock.
+Creating register for signal `\linedec.\chips' using process `\linedec.$proc$linedec.v:121$86'.
+  created $dff cell `$procdff$705' with positive edge clock.
+Creating register for signal `\linedec.\lvl' using process `\linedec.$proc$linedec.v:121$86'.
+  created $dff cell `$procdff$706' with positive edge clock.
+Creating register for signal `\linedec.\prev_bit' using process `\linedec.$proc$linedec.v:121$86'.
+  created $dff cell `$procdff$707' with positive edge clock.
+Creating register for signal `\linedec.\run' using process `\linedec.$proc$linedec.v:121$86'.
+  created $dff cell `$procdff$708' with positive edge clock.
+Creating register for signal `\linedec.\last' using process `\linedec.$proc$linedec.v:121$86'.
+  created $dff cell `$procdff$709' with positive edge clock.
+Creating register for signal `\linedec.\skip_next' using process `\linedec.$proc$linedec.v:121$86'.
+  created $dff cell `$procdff$710' with positive edge clock.
+Creating register for signal `\linedec.\body.b' using process `\linedec.$proc$linedec.v:121$86'.
+  created $dff cell `$procdff$711' with positive edge clock.
+Creating register for signal `\linedec.\body.c' using process `\linedec.$proc$linedec.v:121$86'.
+  created $dff cell `$procdff$712' with positive edge clock.
+Creating register for signal `\top_linedec.\init' using process `\top_linedec.$proc$top_linedec.v:9$6'.
+  created $dff cell `$procdff$713' with positive edge clock.
+
+3.3.10. Executing PROC_MEMWR pass (convert process memory writes to cells).
+
+3.3.11. Executing PROC_CLEAN pass (remove empty switches from decision trees).
+Found and cleaned up 1 empty switch in `\linedec.$proc$linedec.v:200$112'.
+Removing empty process `linedec.$proc$linedec.v:200$112'.
+Found and cleaned up 14 empty switches in `\linedec.$proc$linedec.v:121$86'.
+Removing empty process `linedec.$proc$linedec.v:121$86'.
+Found and cleaned up 5 empty switches in `\linedec.$proc$linedec.v:95$71'.
+Removing empty process `linedec.$proc$linedec.v:95$71'.
+Removing empty process `linedec.$proc$linedec.v:75$43'.
+Removing empty process `top_linedec.$proc$top_linedec.v:8$20'.
+Removing empty process `top_linedec.$proc$top_linedec.v:12$14'.
+Removing empty process `top_linedec.$proc$top_linedec.v:11$8'.
+Removing empty process `top_linedec.$proc$top_linedec.v:9$6'.
+Cleaned up 20 empty switches.
+
+3.3.12. Executing OPT_EXPR pass (perform const folding).
+Optimizing module linedec.
+<suppressed ~102 debug messages>
+Optimizing module top_linedec.
+
+3.4. Executing OPT_EXPR pass (perform const folding).
+Optimizing module linedec.
+Optimizing module top_linedec.
+
+3.5. Executing OPT_CLEAN pass (remove unused cells and wires).
+Finding unused cells or wires in module \linedec..
+Finding unused cells or wires in module \top_linedec..
+Removed 13 unused cells and 323 unused wires.
+<suppressed ~17 debug messages>
+
+3.6. Executing CHECK pass (checking for obvious problems).
+Checking module linedec...
+Checking module top_linedec...
+Found and reported 0 problems.
+
+3.7. Executing OPT pass (performing simple optimizations).
+
+3.7.1. Executing OPT_EXPR pass (perform const folding).
+Optimizing module linedec.
+Optimizing module top_linedec.
+
+3.7.2. Executing OPT_MERGE pass (detect identical cells).
+Finding identical cells in module `\linedec'.
+<suppressed ~21 debug messages>
+Finding identical cells in module `\top_linedec'.
+Removed a total of 7 cells.
+
+3.7.3. Executing OPT_MUXTREE pass (detect dead branches in mux trees).
+Running muxtree optimizer on module \linedec..
+  Creating internal representation of mux trees.
+  Evaluating internal representation of mux trees.
+      Replacing known input bits on port A of cell $procmux$570: \active -> 1'1
+      Replacing known input bits on port A of cell $procmux$573: \active -> 1'0
+  Analyzing evaluation results.
+    dead port 1/2 on $mux $procmux$147.
+    dead port 2/2 on $mux $procmux$149.
+    dead port 2/2 on $mux $procmux$152.
+    dead port 2/2 on $mux $procmux$155.
+    dead port 1/2 on $mux $procmux$158.
+    dead port 2/2 on $mux $procmux$161.
+    dead port 1/2 on $mux $procmux$168.
+    dead port 2/2 on $mux $procmux$170.
+    dead port 2/2 on $mux $procmux$173.
+    dead port 2/2 on $mux $procmux$176.
+    dead port 1/2 on $mux $procmux$179.
+    dead port 2/2 on $mux $procmux$182.
+    dead port 2/2 on $mux $procmux$188.
+    dead port 2/2 on $mux $procmux$191.
+    dead port 2/2 on $mux $procmux$194.
+    dead port 1/2 on $mux $procmux$197.
+    dead port 2/2 on $mux $procmux$200.
+    dead port 2/2 on $mux $procmux$206.
+    dead port 2/2 on $mux $procmux$209.
+    dead port 2/2 on $mux $procmux$212.
+    dead port 1/2 on $mux $procmux$215.
+    dead port 2/2 on $mux $procmux$218.
+    dead port 2/2 on $mux $procmux$224.
+    dead port 2/2 on $mux $procmux$227.
+    dead port 1/2 on $mux $procmux$230.
+    dead port 2/2 on $mux $procmux$233.
+    dead port 2/2 on $mux $procmux$239.
+    dead port 2/2 on $mux $procmux$242.
+    dead port 1/2 on $mux $procmux$245.
+    dead port 2/2 on $mux $procmux$248.
+    dead port 2/2 on $mux $procmux$254.
+    dead port 1/2 on $mux $procmux$257.
+    dead port 2/2 on $mux $procmux$260.
+    dead port 2/2 on $mux $procmux$266.
+    dead port 1/2 on $mux $procmux$269.
+    dead port 2/2 on $mux $procmux$272.
+    dead port 1/2 on $mux $procmux$278.
+    dead port 2/2 on $mux $procmux$281.
+    dead port 1/2 on $mux $procmux$287.
+    dead port 2/2 on $mux $procmux$290.
+    dead port 2/2 on $mux $procmux$591.
+    dead port 1/2 on $mux $procmux$594.
+    dead port 2/2 on $mux $procmux$596.
+    dead port 1/2 on $mux $procmux$603.
+    dead port 1/2 on $mux $procmux$606.
+    dead port 2/2 on $mux $procmux$608.
+    dead port 1/2 on $mux $procmux$615.
+    dead port 1/2 on $mux $procmux$618.
+    dead port 2/2 on $mux $procmux$620.
+    dead port 1/2 on $mux $procmux$627.
+    dead port 2/2 on $mux $procmux$629.
+    dead port 1/2 on $mux $procmux$636.
+    dead port 2/2 on $mux $procmux$638.
+    dead port 1/2 on $mux $procmux$645.
+    dead port 2/2 on $mux $procmux$647.
+    dead port 2/2 on $mux $procmux$653.
+    dead port 2/2 on $mux $procmux$659.
+    dead port 2/2 on $mux $procmux$665.
+    dead port 2/2 on $mux $procmux$671.
+    dead port 2/2 on $mux $procmux$677.
+Running muxtree optimizer on module \top_linedec..
+  Creating internal representation of mux trees.
+  No muxes found in this module.
+Removed 60 multiplexer ports.
+<suppressed ~35 debug messages>
+
+3.7.4. Executing OPT_REDUCE pass (consolidate $*mux and $reduce_* inputs).
+  Optimizing cells in module \linedec.
+  Optimizing cells in module \top_linedec.
+Performed a total of 0 changes.
+
+3.7.5. Executing OPT_MERGE pass (detect identical cells).
+Finding identical cells in module `\linedec'.
+<suppressed ~6 debug messages>
+Finding identical cells in module `\top_linedec'.
+Removed a total of 2 cells.
+
+3.7.6. Executing OPT_CLEAN pass (remove unused cells and wires).
+Finding unused cells or wires in module \linedec..
+Finding unused cells or wires in module \top_linedec..
+Removed 0 unused cells and 69 unused wires.
+<suppressed ~1 debug messages>
+
+3.7.7. Executing OPT_EXPR pass (perform const folding).
+Optimizing module linedec.
+Optimizing module top_linedec.
+
+3.7.8. Rerunning OPT passes. (Maybe there is more to do..)
+
+3.7.9. Executing OPT_MUXTREE pass (detect dead branches in mux trees).
+Running muxtree optimizer on module \linedec..
+  Creating internal representation of mux trees.
+  Evaluating internal representation of mux trees.
+  Analyzing evaluation results.
+Running muxtree optimizer on module \top_linedec..
+  Creating internal representation of mux trees.
+  No muxes found in this module.
+Removed 0 multiplexer ports.
+<suppressed ~33 debug messages>
+
+3.7.10. Executing OPT_REDUCE pass (consolidate $*mux and $reduce_* inputs).
+  Optimizing cells in module \linedec.
+  Optimizing cells in module \top_linedec.
+Performed a total of 0 changes.
+
+3.7.11. Executing OPT_MERGE pass (detect identical cells).
+Finding identical cells in module `\linedec'.
+Finding identical cells in module `\top_linedec'.
+Removed a total of 0 cells.
+
+3.7.12. Executing OPT_CLEAN pass (remove unused cells and wires).
+Finding unused cells or wires in module \linedec..
+Finding unused cells or wires in module \top_linedec..
+
+3.7.13. Executing OPT_EXPR pass (perform const folding).
+Optimizing module linedec.
+Optimizing module top_linedec.
+
+3.7.14. Finished OPT passes. (There is nothing left to do.)
+
+3.8. Executing WREDUCE pass (reducing word size of cells).
+Removed top 15 bits (of 16) from port B of cell linedec.$add$linedec.v:68$34 ($add).
+Removed top 1 bits (of 16) from port B of cell linedec.$eq$linedec.v:70$39 ($eq).
+Removed top 29 bits (of 32) from port A of cell linedec.$sub$linedec.v:0$47 ($sub).
+Removed top 31 bits (of 32) from port B of cell linedec.$sub$linedec.v:0$47 ($sub).
+Converting cell linedec.$sub$linedec.v:0$47 ($sub) from signed to unsigned.
+Removed top 28 bits (of 32) from port Y of cell linedec.$sub$linedec.v:0$47 ($sub).
+Removed top 1 bits (of 3) from port A of cell linedec.$sub$linedec.v:0$47 ($sub).
+Removed top 1 bits (of 4) from port Y of cell linedec.$sub$linedec.v:0$47 ($sub).
+Removed top 29 bits (of 32) from port A of cell linedec.$neg$linedec.v:0$48 ($neg).
+Removed top 2 bits (of 4) from port A of cell linedec.$shl$linedec.v:83$59 ($shl).
+Removed top 3 bits (of 4) from port B of cell linedec.$sub$linedec.v:83$60 ($sub).
+Removed top 28 bits (of 32) from port A of cell linedec.$add$linedec.v:0$62 ($add).
+Removed top 31 bits (of 32) from port B of cell linedec.$add$linedec.v:0$62 ($add).
+Removed top 27 bits (of 32) from port Y of cell linedec.$add$linedec.v:0$62 ($add).
+Removed top 26 bits (of 32) from port B of cell linedec.$shiftx$linedec.v:0$63 ($shiftx).
+Removed top 28 bits (of 32) from port A of cell linedec.$add$linedec.v:0$65 ($add).
+Removed top 31 bits (of 32) from port B of cell linedec.$add$linedec.v:0$65 ($add).
+Removed top 27 bits (of 32) from port Y of cell linedec.$add$linedec.v:0$65 ($add).
+Removed top 26 bits (of 32) from port B of cell linedec.$shiftx$linedec.v:0$66 ($shiftx).
+Removed top 3 bits (of 4) from mux cell linedec.$ternary$linedec.v:105$75 ($mux).
+Removed top 31 bits (of 32) from port A of cell linedec.$shl$linedec.v:181$108 ($shl).
+Removed top 27 bits (of 32) from wire linedec.$add$linedec.v:0$62_Y.
+Removed top 27 bits (of 32) from wire linedec.$add$linedec.v:0$65_Y.
+Removed top 3 bits (of 4) from wire linedec.$ternary$linedec.v:105$75_Y.
+Removed top 1 bits (of 16) from wire linedec.half.
+Removed top 5 bits (of 6) from port B of cell top_linedec.$ge$top_linedec.v:11$11 ($ge).
+Removed top 14 bits (of 16) from port B of cell top_linedec.$le$top_linedec.v:12$17 ($le).
+
+3.9. Executing OPT_CLEAN pass (remove unused cells and wires).
+Finding unused cells or wires in module \linedec..
+Finding unused cells or wires in module \top_linedec..
+Removed 0 unused cells and 4 unused wires.
+<suppressed ~1 debug messages>
+
+3.10. Executing MEMORY_COLLECT pass (generating $mem cells).
+
+3.11. Executing OPT pass (performing simple optimizations).
+
+3.11.1. Executing OPT_EXPR pass (perform const folding).
+Optimizing module linedec.
+Optimizing module top_linedec.
+
+3.11.2. Executing OPT_MERGE pass (detect identical cells).
+Finding identical cells in module `\linedec'.
+Finding identical cells in module `\top_linedec'.
+Removed a total of 0 cells.
+
+3.11.3. Executing OPT_CLEAN pass (remove unused cells and wires).
+Finding unused cells or wires in module \linedec..
+Finding unused cells or wires in module \top_linedec..
+
+3.11.4. Finished fast OPT passes.
+
+3.12. Printing statistics.
+
+=== linedec ===
+
+   Number of wires:                237
+   Number of wire bits:           1251
+   Number of public wires:          61
+   Number of public wire bits:     300
+   Number of memories:               0
+   Number of memory bits:            0
+   Number of processes:              0
+   Number of cells:                219
+     $add                            7
+     $and                            7
+     $assert                         3
+     $dff                           17
+     $eq                            10
+     $ge                             1
+     $gt                             1
+     $le                             2
+     $logic_and                      2
+     $logic_not                      6
+     $logic_or                       3
+     $mux                          138
+     $ne                             1
+     $neg                            1
+     $not                            1
+     $or                             2
+     $reduce_bool                    2
+     $shift                          2
+     $shiftx                         3
+     $shl                            2
+     $shr                            2
+     $sub                            3
+     $xor                            3
+
+=== top_linedec ===
+
+   Number of wires:                 22
+   Number of wire bits:            124
+   Number of public wires:          18
+   Number of public wire bits:     120
+   Number of memories:               0
+   Number of memory bits:            0
+   Number of processes:              0
+   Number of cells:                 12
+     $anyconst                       3
+     $assume                         2
+     $dff                            1
+     $ge                             1
+     $le                             2
+     $logic_and                      1
+     $not                            1
+     linedec                         1
+
+=== design hierarchy ===
+
+   top_linedec                       1
+     linedec                         1
+
+   Number of wires:                259
+   Number of wire bits:           1375
+   Number of public wires:          79
+   Number of public wire bits:     420
+   Number of memories:               0
+   Number of memory bits:            0
+   Number of processes:              0
+   Number of cells:                230
+     $add                            7
+     $and                            7
+     $anyconst                       3
+     $assert                         3
+     $assume                         2
+     $dff                           18
+     $eq                            10
+     $ge                             2
+     $gt                             1
+     $le                             4
+     $logic_and                      3
+     $logic_not                      6
+     $logic_or                       3
+     $mux                          138
+     $ne                             1
+     $neg                            1
+     $not                            2
+     $or                             2
+     $reduce_bool                    2
+     $shift                          2
+     $shiftx                         3
+     $shl                            2
+     $shr                            2
+     $sub                            3
+     $xor                            3
+
+3.13. Executing CHECK pass (checking for obvious problems).
+Checking module linedec...
+Checking module top_linedec...
+Found and reported 0 problems.
+
+4. Executing HIERARCHY pass (managing design hierarchy).
+
+4.1. Analyzing design hierarchy..
+Top module:  \top_linedec
+Used module:     \linedec
+
+4.2. Analyzing design hierarchy..
+Top module:  \top_linedec
+Used module:     \linedec
+Removed 0 unused modules.
+Module linedec directly or indirectly contains formal properties -> setting "keep" attribute.
+Module top_linedec directly or indirectly contains formal properties -> setting "keep" attribute.
+
+5. Executing jny backend.
+
+6. Executing RTLIL backend.
+Output filename: ../model/design.il
+
+End of script. Logfile hash: daf7c539e1, CPU: user 0.10s system 0.00s, MEM: 14.75 MB peak
+Yosys 0.33 (git sha1 2584903a060)
+Time spent: 21% 5x opt_clean (0 sec), 20% 6x opt_expr (0 sec), ...

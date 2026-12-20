@@ -150,7 +150,7 @@ not route on Metal1-4.
 | Layer | What it does | Result |
 |---|---|---|
 | Golden model | cycle-accurate Python model of the engine, coder, decoder, CRC and FIFOs (`sdk/tessera/engine_model.py`), and of the whole chip (`chip_model.py`) | the spec the RTL is held to |
-| Lockstep | 23 pieces of state compared with the RTL every clock: 30 programs (1 directed, 29 random), 120,933 instructions, all 44 sub-operations; a planted model bug is caught | RTL |
+| Lockstep | 23 pieces of state compared with the RTL every clock: 200 programs (1 directed, 199 random), 382,581 instructions, all 44 sub-operations; a planted model bug is caught | RTL |
 | Independent checkers | decoders and device models written from each protocol's specification (`tessera.decode`, `tessera.devices`): an I2C target, a JTAG TAP, an SWD target, a WS2812 chain, a DMX receiver, a DALI gear, a USB host, an Ethernet PHY... Never Tessera's own tables | model, RTL, GL |
 | Formal | SymbiYosys, for all inputs: FIFO occupancy and flags; CRC unit bounds; coder and decoder buffers never overfill and keep unused bits zero; the stuffing run counter stays below N | formal |
 | Gate level | the same tests on CI's routed netlist with the PDK cell models, every push | GL |
