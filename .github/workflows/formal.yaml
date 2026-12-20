@@ -13,4 +13,4 @@ jobs:
       - name: Run proofs
         working-directory: formal
         run: |
-          for p in fifo crc_unit linecoder linedec; do sby -f $p.sby; done
+          for p in fifo fifo_eq crc_unit linecoder linedec; do sby -f $p.sby; done

@@ -197,7 +197,7 @@ module engine #(
   fifo #(.WIDTH(32), .AW(1)) u_txf (
       .clk(clk), .rst_n(rst_n), .push(tx_push), .din(tx_wdata), .pop(tx_pop_c & commit),
       .dout(tx_dout), .full(tx_full), .empty(tx_empty), .count(tx_count));
-  fifo #(.WIDTH(32), .AW(RXF_AW)) u_rxf (
+  fifo #(.WIDTH(32), .AW(RXF_AW), .LAND(1)) u_rxf (
       .clk(clk), .rst_n(rst_n), .push(rx_push_c & commit), .din(rx_din_c), .pop(rx_pop),
       .dout(rx_rdata), .full(rx_full), .empty(rx_empty), .count(rx_count));
 

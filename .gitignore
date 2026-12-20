@@ -29,5 +29,6 @@ capture_model.md
 captures_model/
 check_logs/
 formal/*_prove*/
+formal/fifo_eq_*/
 fpga/vaaman/efinity/outflow/
 fpga/vaaman/efinity/work_*/

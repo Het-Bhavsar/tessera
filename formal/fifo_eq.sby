@@ -1,0 +1,29 @@
+# The RX FIFO's landing register (LAND = 1) is invisible: every output equals LAND = 0 in every
+# cycle (21 Dec 2026). Unbounded proofs (ABC PDR) at 4, 8 and 16 entries (16 = the RX FIFO).
+[tasks]
+prove4
+prove8
+prove16
+
+[options]
+prove4: mode prove
+prove8: mode prove
+prove16: mode prove
+
+[engines]
+prove4: abc pdr
+prove8: abc pdr
+prove16: abc pdr
+
+[script]
+read -formal fifo.v
+read -formal top_fifo_eq.v
+prove4: chparam -set AW 2 top_fifo_eq
+prove8: chparam -set AW 3 top_fifo_eq
+prove16: chparam -set AW 4 top_fifo_eq
+prep -top top_fifo_eq
+memory_map
+
+[files]
+../src/fifo.v
+top_fifo_eq.v
