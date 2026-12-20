@@ -3,7 +3,7 @@
      Structure and tool settings follow Vicharak's own Efinity demo project (UART_RX_TX_DEMO).
      Paths are relative to this file. rtl/fpga_defines.v must stay first (it defines TESSERA_FPGA).
      If your Efinity version rejects the sdc_file entry, add tessera_vaaman.sdc in the Project Editor. -->
-<efx:project name="tessera_vaaman" description="Tessera protocol emulator on the Vaaman FPGA" sw_version="2023.1.150" xmlns:efx="http://www.efinixinc.com/enf_proj" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.efinixinc.com/enf_proj enf_proj.xsd">
+<efx:project xmlns:efx="http://www.efinixinc.com/enf_proj" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" name="tessera_vaaman" description="Tessera protocol emulator on the Vaaman FPGA" sw_version="2026.2.305.1.7" xsi:schemaLocation="http://www.efinixinc.com/enf_proj enf_proj.xsd">
     <efx:device_info>
         <efx:family name="Trion"/>
         <efx:device name="T120F324"/>
@@ -27,7 +27,7 @@
     </efx:design_info>
     <efx:constraint_info>
         <efx:sdc_file name="tessera_vaaman.sdc"/>
-        <efx:inter_file name="tessera_vaaman.peri.xml"/>
+        <efx:inter_file name=""/>
     </efx:constraint_info>
     <efx:sim_info/>
     <efx:misc_info/>

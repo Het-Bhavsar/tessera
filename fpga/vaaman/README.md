@@ -16,7 +16,7 @@ PC ──USB── Pico 2 (host/pico2-bridge) ──SPI 7.5 MHz + reset── Va
 | The FPGA build (block RAM, Vaaman top level, reset synchronizer) runs the host protocol, every engine fetches across its whole RAM, UART loopback through the pins | `sim/` (cocotb + Icarus), CI `fpga` | pass |
 | Synthesis for Trion: maps to LUT4/FF/adders and **6 × EFX_RAM_5K**; about 17.4k LUT4 (15.5 % of the T120's 112,128 LEs), 4.7k FF (16-word RX FIFOs since 20 Dec; was ~14k LUT4, 3.3k FF) | `synth/` (Yosys `synth_efinix`), CI `fpga` | pass |
 | Bring-up script, run on the Python chip model (link, SPI, engines, internal loopback, jumper loopbacks) | `bringup/smoke.py --model --jumper`, CI `fpga` | pass |
-| Efinity place and route, timing at 60 MHz, Interface Designer script, bitstream | `efinity/` | **not run yet** (Efinity is not in CI) |
+| Efinity place and route, timing at 60 MHz, Interface Designer script, bitstream | `efinity/` | run 20 Dec 2026 on Windows on main 2f36246 (Efinity 2026.2.305.1.7, not in CI): interface script, synthesis, place and route and bitstream pass; 20,094 LEs (17.92 %), 6 block RAMs, PLL 60.000 MHz; **timing fails at 60 MHz**: setup slack −2.617 ns, Fmax 51.856 MHz (worst path engine 0 `ir_oh[3]` → engine 0 `x_ne_y`, 13 logic levels); hold +0.307 ns; best of the six P&R optimization levels is TIMING_3, Fmax 53.079 MHz (setup −2.173 ns). Report: [`efinity/timing-closure-2026-12-20.md`](efinity/timing-closure-2026-12-20.md) |
 | On the board | `bringup/smoke.py --port …` | **not run yet** |
 
 ## Files
