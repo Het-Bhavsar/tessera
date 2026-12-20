@@ -73,6 +73,7 @@ section.dark .head p { color: #a1a1a6; }
 @media (max-width: 800px) { .vs { grid-template-columns: 1fr; } }
 .panel { background: #fff; border-radius: 28px; padding: 34px 32px; }
 section.white .panel { background: var(--gray); }
+section.white .panel .layer { border-top-color: #e1e1e6; }
 .panel h3 { font-size: 24px; font-weight: 700; letter-spacing: -0.025em; }
 .panel .sub { color: var(--ink-2); font-size: 15px; margin-top: 4px; }
 .blocks { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 28px 0 22px; }
@@ -94,6 +95,57 @@ section.white .panel { background: var(--gray); }
 .cap { font-size: 13px; color: var(--ink-2); margin-top: 6px; }
 .evidence { display: inline-block; margin-top: 16px; font-size: 13px; color: var(--ink-2); }
 .evidence b { color: var(--ink); font-weight: 600; }
+
+
+/* matrix */
+.score { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-bottom: 44px; }
+@media (max-width: 800px) { .score { grid-template-columns: 1fr; } }
+.score > div { border-radius: 28px; padding: 34px 34px 30px; }
+.score .mcu { background: #fff; }
+.score .tes { background: #000; color: #f5f5f7; }
+.score h3 { font-size: 21px; font-weight: 600; letter-spacing: -0.02em; }
+.score .big { font-size: clamp(64px, 9vw, 96px); font-weight: 700; letter-spacing: -0.05em; line-height: 1; margin: 18px 0 10px; }
+.score .big small { font-size: .38em; letter-spacing: -0.02em; font-weight: 600; color: #86868b; }
+.score .tes .big { background: linear-gradient(90deg, #2997ff, #30d158 40%, #ff9f0a 70%, #bf5af2); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.score .tes .big small { -webkit-text-fill-color: #86868b; }
+.score p { font-size: 17px; color: var(--ink-2); }
+.score .tes p { color: #a1a1a6; }
+.bar3 { display: flex; height: 10px; border-radius: 6px; overflow: hidden; margin-top: 18px; gap: 3px; }
+.bar3 span { display: block; }
+.legend3 { display: flex; flex-wrap: wrap; gap: 16px; margin-top: 12px; font-size: 14px; color: var(--ink-2); }
+.legend3 i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 6px; }
+.matrix { width: 100%; border-collapse: collapse; background: #fff; border-radius: 28px; overflow: hidden; }
+.matrix th, .matrix td { padding: 15px 22px; text-align: left; font-size: 16px; border-bottom: 1px solid #e8e8ed; vertical-align: middle; }
+.matrix thead th { font-size: 15px; font-weight: 600; color: var(--ink-2); background: #fff; }
+.matrix thead th.tcol { color: var(--ink); }
+.matrix tbody tr:last-child td, .matrix tbody tr:last-child th { border-bottom: 0; }
+.matrix tbody th { font-weight: 600; }
+.matrix tbody th span { display: block; font-weight: 400; color: var(--ink-2); font-size: 14px; }
+.matrix td.tcol { background: #f2fbf4; }
+.st { display: inline-flex; align-items: center; gap: 10px; font-size: 15px; }
+.st i { width: 22px; height: 22px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-style: normal; font-size: 13px; font-weight: 700; color: #fff; flex: none; }
+.st.yes i { background: #1d1d1f; }
+.st.some i { background: #ff9f0a; }
+.st.sw i { background: #d2d2d7; color: #6e6e73; }
+.st.ok { color: #0a7a2f; font-weight: 600; }
+.st.ok i { background: #30d158; }
+.matrix tr.future th, .matrix tr.future td { font-style: normal; }
+.fine { font-size: 13px; color: var(--ink-2); margin-top: 16px; max-width: 80ch; }
+/* mcu diagram */
+.mcu-svg { width: 100%; height: auto; margin: 22px 0 18px; display: block; }
+.mcu-svg .blk { fill: #e8e8ed; transition: fill .35s; }
+.mcu-svg .blk.on { fill: #1d1d1f; }
+.mcu-svg .blk.part { fill: #ff9f0a; }
+.mcu-svg .blk.sw { fill: #ff453a; }
+.mcu-svg text { font-family: var(--font); font-size: 13px; font-weight: 600; fill: #86868b; pointer-events: none; }
+.mcu-svg text.on { fill: #fff; }
+.pill { display: inline-flex; align-items: center; gap: 8px; margin-top: 14px; padding: 7px 14px; border-radius: 980px; background: #e3f7e8; color: #0a7a2f; font-weight: 600; font-size: 15px; }
+.pill i { width: 18px; height: 18px; border-radius: 50%; background: #30d158; color: #fff; font-style: normal; font-size: 11px; display: inline-flex; align-items: center; justify-content: center; }
+.costs { margin-top: 14px; display: grid; gap: 8px; }
+.costs p { font-size: 15px; color: var(--ink-2); padding-left: 18px; position: relative; }
+.costs p::before { content: ""; position: absolute; left: 0; top: .55em; width: 8px; height: 8px; border-radius: 50%; background: #d2d2d7; }
+.costs.bad p::before { background: #ff453a; }
+.costs.good p::before { background: #30d158; }
 
 /* line-coding lab */
 .lab { background: #fff; border-radius: 28px; padding: 36px 34px; }
@@ -154,6 +206,7 @@ footer .wrap { border-top: 1px solid var(--line); padding-top: 20px; display: fl
 <header class="bar">
   <b>Tessera</b>
   <nav aria-label="Sections">
+    <a href="#support">Protocols</a>
     <a href="#compare">Compare</a>
     <a href="#lab">Line coding</a>
     <a href="#table">Versus</a>
@@ -203,34 +256,72 @@ footer .wrap { border-top: 1px solid var(--line); padding-top: 20px; display: fl
   </div>
 </section>
 
-<section class="light" id="compare">
+<section class="light" id="support">
   <div class="wrap">
     <div class="head">
-      <h2>Pick a protocol.</h2>
-      <p>See what a usual chip does with it, and what Tessera does instead.</p>
+      <h2>Fifteen protocols. One chip.</h2>
+      <p>A usual microcontroller has a fixed set of protocol blocks. Everything else falls to software. Tessera runs every protocol on this list in hardware, as a program.</p>
+    </div>
+    <div class="score">
+      <div class="mcu">
+        <h3>A usual microcontroller</h3>
+        <div class="big">4<small> of 15 built in</small></div>
+        <p>4 more only on chips that include the block. The other 7 need the CPU to toggle pins in software.</p>
+        <div class="bar3" aria-hidden="true"><span style="flex:4;background:#1d1d1f"></span><span style="flex:4;background:#ff9f0a"></span><span style="flex:7;background:#d2d2d7"></span></div>
+        <div class="legend3"><span><i style="background:#1d1d1f"></i>Built in</span><span><i style="background:#ff9f0a"></i>On some chips</span><span><i style="background:#d2d2d7"></i>Software only</span></div>
+      </div>
+      <div class="tes">
+        <h3>Tessera</h3>
+        <div class="big">15<small> of 15</small></div>
+        <p>Every one runs on Tessera's own processors with exact timing, and every one is tested in simulation and on the final chip netlist.</p>
+        <div class="bar3" aria-hidden="true"><span style="flex:1;background:#30d158"></span></div>
+        <div class="legend3"><span style="color:#a1a1a6"><i style="background:#30d158"></i>Supported and tested</span></div>
+      </div>
+    </div>
+    <table class="matrix" id="matrix">
+      <thead><tr><th scope="col">Protocol</th><th scope="col">Usual microcontroller</th><th scope="col" class="tcol">Tessera</th></tr></thead>
+      <tbody></tbody>
+    </table>
+    <p class="fine">"Usual microcontroller" means a general-purpose chip with fixed UART, SPI and I2C blocks, which many also pair with CAN, USB or Ethernet blocks. Some chips add special-purpose timing blocks that can drive LED strips or infrared. Tessera's results are from simulation and the final chip netlist; the FPGA board run is next.</p>
+  </div>
+</section>
+
+<section class="white" id="compare">
+  <div class="wrap">
+    <div class="head">
+      <h2>Traditional microcontroller vs Tessera.</h2>
+      <p>Pick a protocol and see how each chip handles it.</p>
     </div>
     <div class="pick" role="group" aria-label="Protocol" id="pick"></div>
     <div class="vs">
       <div class="panel" aria-live="polite">
-        <h3>A usual microcontroller</h3>
-        <p class="sub">Fixed blocks for the most common protocols.</p>
-        <div class="blocks"><div id="b-uart">UART</div><div id="b-spi">SPI</div><div id="b-i2c">I2C</div></div>
+        <h3>Traditional microcontroller</h3>
+        <p class="sub">Fixed blocks, chosen when the chip was designed.</p>
+        <svg class="mcu-svg" id="mcu" viewBox="0 0 360 236" role="img" aria-label="Microcontroller blocks">
+          <rect x="1" y="1" width="358" height="234" rx="22" fill="none" stroke="#d2d2d7" stroke-width="2"/>
+        </svg>
         <p class="verdict" id="v-word"></p>
         <p id="v-text"></p>
+        <div class="costs" id="v-costs"></div>
       </div>
       <div class="panel" aria-live="polite">
         <h3>Tessera</h3>
         <p class="sub" id="t-sub"></p>
+        <svg class="mcu-svg" id="tes" viewBox="0 0 360 150" role="img" aria-label="Tessera loaded with this protocol">
+          <rect x="1" y="1" width="358" height="148" rx="22" fill="none" stroke="#d2d2d7" stroke-width="2"/>
+        </svg>
+        <span class="pill"><i>✓</i>Supported</span>
         <div class="layers" id="t-layers"></div>
         <svg class="wave" id="t-wave" viewBox="0 0 600 120" role="img" aria-label="Wire signal"></svg>
         <p class="cap" id="t-cap"></p>
+        <div class="costs good" id="t-costs"></div>
         <p class="evidence" id="t-ev"></p>
       </div>
     </div>
   </div>
 </section>
 
-<section class="white" id="lab">
+<section class="light" id="lab">
   <div class="wrap">
     <div class="head">
       <h2>A new wire format is 16 bits.</h2>
@@ -390,13 +481,25 @@ const PROTOS = [
   { id: "UART", use: "serial consoles", mcu: "yes", why: "A UART block is built in.",
     layers: ["A bit every 8.68 µs at 115,200 baud", "Plain high and low (NRZ)", "None, or a parity bit", "Start bit, 8 data bits, stop bit"],
     lanes: () => [{ name: "TX", segs: uartSegs(0x48) }], cap: "The letter H, least significant bit first.", ev: "Simulation and final netlist, at 3 Mbaud, 1 Mbaud and 115,200 baud" },
-  { id: "SPI", use: "flash, sensors, displays", mcu: "yes", why: "An SPI block is built in.",
+  { id: "SPI", use: "flash, sensors, displays", mcu: "yes", why: "An SPI block is built in, as host or device.",
     layers: ["A clock edge every 133 ns at 3.75 MHz", "Plain high and low, one clock pin and one data pin", "None", "Bytes shifted out on one clock edge, in on the other"],
-    lanes: () => { const [s, m] = clockLanes([0x9F]); return [{ name: "SCK", segs: s }, { name: "MOSI", segs: m }]; }, cap: "The byte 0x9F in mode 0. All four modes are tested.", ev: "Simulation and final netlist, modes 0 to 3, host and device" },
+    lanes: () => { const [s, m] = clockLanes([0x9F]); return [{ name: "SCK", segs: s }, { name: "MOSI", segs: m }]; }, cap: "The byte 0x9F in mode 0. All four modes are tested.", ev: "Simulation and final netlist, modes 0 to 3, as host and as device" },
   { id: "I2C", use: "sensors, EEPROMs", mcu: "yes", why: "An I2C block is built in.",
     layers: ["400 kHz, the clock stretches if the device holds it", "Open drain: pull low or let go", "None; every byte gets an acknowledge", "Start, address, read or write, data, stop"],
     lanes: () => { const scl = [seg(1, 2), seg(1, 1)], sda = [seg(1, 2), seg(0, 1, "#2997ff", "start")]; bitsOf(0xA0, 8, false).concat([0]).forEach((b, i) => { scl.push(seg(0, 1), seg(1, 1)); sda.push(seg(b, 2, i === 8 ? "#30d158" : null, i === 8 ? "ack" : "")); }); scl.push(seg(0, 1), seg(1, 2)); sda.push(seg(0, 1), seg(1, 2)); return [{ name: "SCL", segs: scl }, { name: "SDA", segs: sda }]; },
     cap: "Start, then address 0x50 for writing, then the device's acknowledge.", ev: "Simulation and final netlist; reads, repeated start and clock stretching added after the design was finished" },
+  { id: "JTAG", use: "chip testing and debugging", mcu: "no", why: "No block for it. The CPU toggles the pins in software.",
+    layers: ["TCK at whatever rate the program sets", "Plain high and low on TCK, TMS, TDI and TDO", "None", "Walk the 16-state test controller with TMS, then shift instructions and data"],
+    lanes: () => { const tck = [seg(0, 1)], tms = [seg(0, 1)]; [1, 1, 0, 1, 1, 0, 0].forEach((b, i) => { tck.push(seg(0, 1), seg(1, 1)); tms.push(seg(b, 2, i >= 5 ? "#bf5af2" : null, i === 5 ? "shift IR" : "")); }); tck.push(seg(0, 1)); tms.push(seg(0, 1)); return [{ name: "TCK", segs: tck }, { name: "TMS", segs: tms }]; },
+    cap: "TMS steps the test controller from idle to the instruction-shift state.", ev: "Simulation and final netlist, against a test-controller model with all 16 states" },
+  { id: "SWD", use: "debugging ARM chips", mcu: "no", why: "No block for it. The CPU toggles the pins in software.",
+    layers: ["SWCLK at whatever rate the program sets", "One data pin that changes direction mid-transfer", "A parity bit on every request and word", "Request, turnaround, acknowledge, 32-bit data"],
+    lanes: () => { const clk = [seg(0, 1)], dio = [seg(1, 1)]; bitsOf(0xA5, 8, true).forEach(b => { clk.push(seg(0, 1), seg(1, 1)); dio.push(seg(b, 2)); }); clk.push(seg(0, 1), seg(1, 1)); dio.push(seg(1, 2, "#8e8e93", "turn")); [1, 0, 0].forEach((b, i) => { clk.push(seg(0, 1), seg(1, 1)); dio.push(seg(b, 2, "#30d158", i === 1 ? "OK" : "")); }); clk.push(seg(0, 1)); dio.push(seg(1, 1)); return [{ name: "SWCLK", segs: clk }, { name: "SWDIO", segs: dio }]; },
+    cap: "A request to read the debug ID, the turnaround, then the target's OK.", ev: "Simulation and final netlist, against an SWD target model" },
+  { id: "PS/2", use: "keyboards and mice", mcu: "no", why: "No block for it. The CPU watches the clock pin in software.",
+    layers: ["A clock near 12.5 kHz", "Clock and data, open drain", "Odd parity, from the checksum unit set to 1 bit", "Start bit, scan code, parity, stop; the computer side can send commands"],
+    lanes: () => { const clk = [seg(1, 2)], dat = [seg(1, 1)]; const bits = [0].concat(bitsOf(0x1C, 8, true), [0, 1]); bits.forEach((b, i) => { dat.push(seg(b, 2, i === 9 ? "#30d158" : null, i === 0 ? "start" : i === 9 ? "parity" : "")); clk.push(seg(0, 1), seg(1, 1)); }); dat.push(seg(1, 1)); clk.push(seg(1, 1)); return [{ name: "CLK", segs: clk }, { name: "DATA", segs: dat }]; },
+    cap: "The key A (scan code 0x1C) from a keyboard.", ev: "Simulation and final netlist, as a keyboard and as a computer at the same time" },
   { id: "CAN", use: "cars, machines", mcu: "maybe", why: "Only on chips that include a CAN controller.",
     layers: ["A bit every 2 µs at 500 kbit/s", "NRZ, plus an extra opposite bit after 5 equal bits", "CRC-15, computed on chip", "Identifier, length, data, acknowledge slot"],
     lanes: () => [{ name: "CAN", segs: [seg(1, 2)].concat(stuffCAN([0].concat(bitsOf(0x020, 11, false))), [seg(1, 2)]) }], cap: "Start of frame and identifier 0x020. The highlighted bits are added by the line coder and removed again on receive.", ev: "Simulation and final netlist, with two senders competing for the bus" },
@@ -421,29 +524,77 @@ const PROTOS = [
   { id: "TV remote", use: "NEC infrared", mcu: "no", why: "No block for it. Needs a timer for the 38 kHz carrier plus software.",
     layers: ["A 38 kHz carrier, made by the program's timing", "Bursts of carrier and gaps", "Each byte is followed by its inverse", "Leader, address, command"],
     lanes: () => { const s = []; const burst = n => { for (let i = 0; i < n; i++) s.push(seg(1, 0.25), seg(0, 0.25)); }; s.push(seg(0, 1)); burst(16); s.push(seg(0, 4, null, "leader")); [1, 0, 1].forEach(b => { burst(2); s.push(seg(0, b ? 3 : 1, null, String(b))); }); return [{ name: "IR", segs: s }]; }, cap: "Not to scale: the carrier is much finer than shown.", ev: "Simulation at full speed; final netlist at 20 times speed" },
-  { id: "Next year's protocol", use: "one nobody has written yet", mcu: "no", why: "Needs a new chip.",
+  { id: "Next year's protocol", use: "one nobody has written yet", mcu: "no", verdict: "A new chip, or software.", why: "If it is fast or timing-critical, only a future chip with a matching block will do.",
     layers: ["Any timing the clock can count", "Any pattern a 16-bit table can describe", "Any CRC from 1 to 32 bits", "Whatever the program says"],
     lanes: () => [{ name: "?", segs: [seg(0, 1)].concat(encode([1, 0, 1, 1, 0], { t: tableOf(all((p, b) => b ? [1, 0, 1] : [0, 1, 1])), k: 3, tog: 0 }).map(s => ({ ...s, hl: null })), [seg(0, 1)]) }], cap: "A made-up format. The tests do exactly this: they define a coding the chip was never told about and send it.", ev: "A coding defined inside a test is sent and received on the final netlist" }
 ];
 const LAYER_NAMES = [["When", "var(--t-when)"], ["Bit shape", "var(--t-shape)"], ["Checksum", "var(--t-check)"], ["Meaning", "var(--t-meaning)"]];
 const pick = document.getElementById("pick");
+const MCU_BLOCKS = [
+  ["cpu", "CPU", 18, 18, 150, 92], ["gpio", "GPIO pins", 182, 18, 160, 40], ["tim", "Timers", 182, 70, 76, 40], ["adc", "ADC", 266, 70, 76, 40],
+  ["uart", "UART", 18, 124, 102, 40], ["spi", "SPI", 129, 124, 102, 40], ["i2c", "I2C", 240, 124, 102, 40],
+  ["can", "CAN *", 18, 176, 102, 40], ["usb", "USB *", 129, 176, 102, 40], ["eth", "Ethernet *", 240, 176, 102, 40]
+];
+const mcuSvg = document.getElementById("mcu");
+MCU_BLOCKS.forEach(([id, label, x, y, w, h]) => {
+  el("rect", { id: "m-" + id, class: "blk", x, y, width: w, height: h, rx: 10 }, mcuSvg);
+  const t = el("text", { id: "mt-" + id, x: x + w / 2, y: y + h / 2 + 4.5, "text-anchor": "middle" }, mcuSvg); t.textContent = label;
+});
+const MCU_USE = { UART: [["uart", "on"]], SPI: [["spi", "on"]], I2C: [["i2c", "on"]], CAN: [["can", "part"]], USB: [["usb", "part"]],
+  Ethernet: [["eth", "part"]], DMX512: [["uart", "part"]] };
+const COSTS = {
+  yes: ["The block handles the timing on its own.", "It works only in the modes it was designed with."],
+  maybe: ["Only chip models that include this block can do it (marked *).", "If yours does not, you change the chip or fall back to software."],
+  no: ["The CPU toggles the pins itself and is busy the whole time.", "Interrupts and other code shift the timing.", "Faster protocols are out of reach."]
+};
+const tesSvg = document.getElementById("tes");
+[0, 1, 2].forEach(i => {
+  const x = 18 + i * 110;
+  el("rect", { id: "tp-" + i, x, y: 18, width: 102, height: 72, rx: 12, fill: i ? "#e8e8ed" : "#30d158" }, tesSvg);
+  const t1 = el("text", { x: x + 51, y: 46, "text-anchor": "middle", style: `font-weight:600;fill:${i ? "#86868b" : "#fff"}` }, tesSvg); t1.textContent = "Processor " + (i + 1);
+  const t2 = el("text", { id: "tp-name-" + i, x: x + 51, y: 68, "text-anchor": "middle", style: `font-weight:500;font-size:12px;fill:${i ? "#86868b" : "#fff"}` }, tesSvg); t2.textContent = i ? "free" : "";
+});
+el("rect", { x: 18, y: 100, width: 322, height: 32, rx: 10, fill: "#1d1d1f" }, tesSvg);
+const tb = el("text", { x: 179, y: 120.5, "text-anchor": "middle", style: "font-weight:500;font-size:12px;fill:#fff" }, tesSvg); tb.textContent = "Each has its own line coder and checksum; one shared clock";
+const TESS_COSTS = ["Runs on one of Tessera's own processors; the main computer only sends and receives data.",
+  "Every edge lands on an exact 16.7 ns clock grid.", "A different protocol is a different program, on the same chip."];
 function showProto(p) {
   pick.querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", b.textContent === p.id));
-  const built = { UART: "b-uart", SPI: "b-spi", I2C: "b-i2c" }[p.id];
-  ["b-uart", "b-spi", "b-i2c"].forEach(id => document.getElementById(id).classList.toggle("on", id === built));
+  MCU_BLOCKS.forEach(([id]) => { document.getElementById("m-" + id).setAttribute("class", "blk"); document.getElementById("mt-" + id).setAttribute("class", ""); });
+  const use = MCU_USE[p.id] || (p.mcu === "no" ? [["cpu", "sw"], ["gpio", "sw"]] : []);
+  use.forEach(([id, cls]) => { document.getElementById("m-" + id).setAttribute("class", "blk " + cls); document.getElementById("mt-" + id).setAttribute("class", "on"); });
   const v = document.getElementById("v-word");
   v.className = "verdict " + p.mcu;
-  v.textContent = { yes: "Built in.", maybe: "Only on some chips.", no: "Not supported." }[p.mcu];
+  v.textContent = p.verdict || { yes: "Built in.", maybe: "Only on some chips.", no: "Software only." }[p.mcu];
   document.getElementById("v-text").textContent = p.why;
-  document.getElementById("t-sub").textContent = `${p.id} for ${p.use}: a program and settings.`;
+  const c = document.getElementById("v-costs"); c.className = "costs" + (p.mcu === "no" ? " bad" : "");
+  c.innerHTML = (p.id === "DMX512" ? ["A UART can send the data bytes.", "The long break at the start needs workarounds, such as switching the baud rate."] : COSTS[p.mcu]).map(t => `<p>${t}</p>`).join("");
+  document.getElementById("t-sub").textContent = `${p.id}, for ${p.use}.`;
+  document.getElementById("tp-name-0").textContent = p.id.length > 14 ? "new program" : p.id + " program";
   document.getElementById("t-layers").innerHTML = p.layers.map((t, i) => `<div class="layer"><b><i style="background:${LAYER_NAMES[i][1]}"></i>${LAYER_NAMES[i][0]}</b><span>${t}</span></div>`).join("");
   const lanes = p.lanes(); const svg = document.getElementById("t-wave");
   svg.setAttribute("viewBox", `0 0 600 ${lanes.length > 1 ? 150 : 96}`);
   drawWave(svg, lanes, { labels: true });
   document.getElementById("t-cap").textContent = p.cap;
+  document.getElementById("t-costs").innerHTML = TESS_COSTS.map(t => `<p>${t}</p>`).join("");
   document.getElementById("t-ev").innerHTML = `<b>Tested:</b> ${p.ev}`;
 }
 PROTOS.forEach((p, i) => { const b = document.createElement("button"); b.textContent = p.id; b.onclick = () => showProto(p); pick.appendChild(b); });
+
+/* ---------- support matrix ---------- */
+const MATRIX = [
+  ["UART", "serial consoles", "yes", "Built in"], ["SPI host", "flash, sensors, displays", "yes", "Built in"],
+  ["SPI device", "the chip acting as a sensor", "yes", "Built in"], ["I2C", "sensors, EEPROMs", "yes", "Built in"],
+  ["CAN", "cars, machines", "some", "With a CAN block"], ["USB", "low and full speed", "some", "With a USB block"],
+  ["10BASE-T Ethernet", "wired networking", "some", "With an Ethernet block and a PHY chip"], ["DMX512", "stage lighting", "some", "A UART, with workarounds"],
+  ["JTAG", "chip testing", "sw", "Software only"], ["SWD", "ARM debugging", "sw", "Software only"], ["PS/2", "keyboards and mice", "sw", "Software only"],
+  ["WS2812", "RGB LED strips", "sw", "Software only"], ["1-Wire", "temperature sensors", "sw", "Software only"],
+  ["DALI", "building lighting", "sw", "Software only"], ["NEC infrared", "TV remotes", "sw", "Software only"]
+];
+const ICON = { yes: "✓", some: "◐", sw: "✕" };
+document.querySelector("#matrix tbody").innerHTML = MATRIX.map(([n, u, st, t]) =>
+  `<tr><th scope="row">${n}<span>${u}</span></th><td><span class="st ${st}"><i>${ICON[st]}</i>${t}</span></td><td class="tcol"><span class="st ok"><i>✓</i>Supported</span></td></tr>`).join("") +
+  `<tr class="future"><th scope="row">A protocol nobody has written yet<span>next year's sensor, bus or LED</span></th><td><span class="st sw"><i>✕</i>A new chip</span></td><td class="tcol"><span class="st ok"><i>✓</i>A new program</span></td></tr>`;
 
 /* ---------- line-coding lab ---------- */
 const codesEl = document.getElementById("codes"), bitsEl = document.getElementById("bits");
@@ -615,7 +766,7 @@ try { initGL(); } catch (e) {
   steps.forEach((s, i) => s.style.opacity = i === 0 ? 1 : 0);
 }
 progress = storyProgress();
-showProto(PROTOS[3]); renderLab();
+showProto(PROTOS.find(p => p.id === "WS2812")); renderLab();
 </script>
 </body>
 </html>
