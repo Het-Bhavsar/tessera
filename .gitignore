@@ -27,3 +27,4 @@ fpga/vaaman/synth/utilization.txt
 bringup_report.md
 capture_model.md
 captures_model/
+check_logs/
