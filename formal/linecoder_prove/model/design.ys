@@ -1,8 +1,0 @@
-# running in linecoder_prove/src/
-read -formal linecoder.v
-read -formal top_linecoder.v
-prep -top top_linecoder
-
-hierarchy -smtcheck
-write_jny -no-connections ../model/design.json
-write_rtlil ../model/design.il
