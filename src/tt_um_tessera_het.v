@@ -42,10 +42,19 @@ module tt_um_tessera_het (
   // [16] host status byte, [15:12] RX FIFO address bits, [11:8] program address bits, [3:0] engines
   localparam [31:0] CAPS_VALUE    = (32'd1 << 16) | (RXF_AW << 12) | (IMEM_AW << 8) | NENG;
 
+  // ---------------- reset ----------------
+  // rst_n is registered twice before anything uses it (a reset synchronizer, 2 clocks of latency).
+  // The 20 Dec 16-word RX FIFOs pushed the reset tree past the slow corner when rst_n went straight
+  // from the pad (3.3 ns external input delay) through ~20 buffers to ~11k flops; from a flop the
+  // tree has the whole clock period. These two flops are the reset itself, so they have none.
+  reg  [1:0] rst_sync;
+  always @(posedge clk) rst_sync <= {rst_sync[0], rst_n};
+  wire rst_i = rst_sync[1];
+
   // ---------------- inputs ----------------
   wire [7:0] ui_s, uio_s, ui_s1, uio_s1;
-  sync2 #(.WIDTH(8)) u_sync_ui  (.clk(clk), .rst_n(rst_n), .d_async(ui_in),  .q(ui_s),  .q1(ui_s1));
-  sync2 #(.WIDTH(8)) u_sync_uio (.clk(clk), .rst_n(rst_n), .d_async(uio_in), .q(uio_s), .q1(uio_s1));
+  sync2 #(.WIDTH(8)) u_sync_ui  (.clk(clk), .rst_n(rst_i), .d_async(ui_in),  .q(ui_s),  .q1(ui_s1));
+  sync2 #(.WIDTH(8)) u_sync_uio (.clk(clk), .rst_n(rst_i), .d_async(uio_in), .q(uio_s), .q1(uio_s1));
 
   reg  [7:1] uo_q;
   reg  [7:0] uio_out_q, uio_oe_q;
@@ -58,7 +67,7 @@ module tt_um_tessera_het (
 
   // ---------------- timebase ----------------
   wire [31:0] now;
-  timebase u_timebase (.clk(clk), .rst_n(rst_n), .now(now));
+  timebase u_timebase (.clk(clk), .rst_n(rst_i), .now(now));
 
   // ---------------- host SPI ----------------
   wire [6:0]  reg_addr;
@@ -79,7 +88,7 @@ module tt_um_tessera_het (
   /* verilator lint_on UNUSEDSIGNAL */
 
   host_spi u_host (
-      .clk(clk), .rst_n(rst_n), .status(host_status), .status_q(host_status_q),
+      .clk(clk), .rst_n(rst_i), .status(host_status), .status_q(host_status_q),
       .sck(ui_s[0]), .cs_n(ui_s[1]), .mosi(ui_s[2]), .miso(host_miso),
       .reg_addr(reg_addr), .reg_wdata(reg_wdata), .reg_we(reg_we), .reg_re(reg_re),
       .reg_rdata(reg_rdata));
@@ -114,7 +123,7 @@ module tt_um_tessera_het (
   integer e, ev_i;   // one loop variable per always block
 
   always @(posedge clk) begin
-    if (!rst_n) begin
+    if (!rst_i) begin
       scratch   <= 32'd0;
       gpio_out  <= 24'd0;
       gpio_oe   <= 24'd0;
@@ -175,7 +184,7 @@ module tt_um_tessera_het (
     end
   end
   always @(posedge clk) begin
-    if (!rst_n)                       evt <= 8'd0;
+    if (!rst_i)                       evt <= 8'd0;
     else if (g_we && reg_addr == 7'h0A) evt <= reg_wdata[7:0];
     else                              evt <= (evt | evs_or) & ~evc_or;
   end
@@ -218,11 +227,11 @@ module tt_um_tessera_het (
       assign own_chain[g*24 +: 24] = own_chain[(g+1)*24 +: 24] | mask;
 
       imem #(.AW(IMEM_AW)) u_imem (
-          .clk(clk), .rst_n(rst_n), .we(imem_we), .waddr(imem_addr[IMEM_AW-1:0]),
+          .clk(clk), .rst_n(rst_i), .we(imem_we), .waddr(imem_addr[IMEM_AW-1:0]),
           .wdata(reg_wdata), .raddr(fetch_addr), .rdata(instr));
 
       engine #(.AW(IMEM_AW), .RXF_AW(RXF_AW)) u_engine (
-          .clk(clk), .rst_n(rst_n), .enable(eng_en[g]), .restart(restart), .imem_wr(imem_we),
+          .clk(clk), .rst_n(rst_i), .enable(eng_en[g]), .restart(restart), .imem_wr(imem_we),
           .fetch_addr(fetch_addr), .instr(instr), .pins_s1(pins_s1), .evt_in(evt),
           .evt_set(evt_set_all[g*8 +: 8]), .evt_clr(evt_clr_all[g*8 +: 8]),
           .cfg_pin(cfg_pin[g]), .cfg_side(cfg_side[g]), .cfg_shift(cfg_shift[g]),
@@ -237,7 +246,7 @@ module tt_um_tessera_het (
 
   // ---------------- register reads ----------------
   always @(posedge clk) begin
-    if (!rst_n) begin
+    if (!rst_i) begin
       reg_rdata <= 32'd0;
     end else if (reg_re) begin
       if (!is_eng) begin
@@ -270,7 +279,7 @@ module tt_um_tessera_het (
   wire [23:0] fin_oe  = oe_chain[23:0]  | (~own & gpio_oe);
 
   always @(posedge clk) begin
-    if (!rst_n) begin
+    if (!rst_i) begin
       uo_q      <= 7'd0;
       uio_out_q <= 8'd0;
       uio_oe_q  <= 8'd0;

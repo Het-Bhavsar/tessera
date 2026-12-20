@@ -46,7 +46,7 @@ indexed FIFO access, 4th engine, byte-compare instruction.
 - One module per file; file name = module name.
 - Clocked logic: `always @(posedge clk)` with `<=` only. Combinational: `always @(*)` or `assign` with `=`,
   every output assigned on every path (default at top of the block) — no inferred latches.
-- **Every state flop resets** from `rst_n` (synchronous). No `initial` blocks, no `#` delays, no `$display` in `src/`.
+- **Every state flop resets** (synchronous) from `rst_i`, the top level's registered copy of `rst_n` (two flops, the only flops without a reset; decisions.md 20 Dec). No `initial` blocks, no `#` delays, no `$display` in `src/`.
 - **Single clock domain** (`clk`). No derived clocks, no gated clocks in RTL, no `posedge` on data signals.
 - **Every external input goes through `sync2`** before any logic reads it.
 - Registered outputs to pins where possible. Keep the pin crossbar registered (timing).

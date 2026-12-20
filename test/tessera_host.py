@@ -164,7 +164,9 @@ async def reset(dut):
     dut.rst_n.value = 0
     await ClockCycles(dut.clk, 10)
     dut.rst_n.value = 1
-    await ClockCycles(dut.clk, 4)
+    # 2 clocks for the registered reset (since 20 Dec), then 2 for the input synchronizers
+    # (which read CS_N as 0 during reset) and 2 for the registered MISO pin
+    await ClockCycles(dut.clk, 6)
     return Host(dut)
 
 
