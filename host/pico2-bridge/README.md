@@ -9,25 +9,33 @@ register port (`test_bridge.c`), and the firmware is built for the RP2350 in CI
 (`.github/workflows/pico2-bridge.yaml`, artifact `tessera_bridge.uf2`). It has **not** run on
 hardware yet (FPGA bring-up pending).
 
-## Wiring (3.3 V)
+## Wiring (3.3 V, bridge 3)
 
-| Pico 2 | Tessera (Vaaman FPGA or chip) |
-|---|---|
-| GP18 (SPI0 SCK) | ui[0] SCK |
-| GP17 (CS, GPIO) | ui[1] CS_N |
-| GP19 (SPI0 TX) | ui[2] MOSI |
-| GP16 (SPI0 RX) | uo[0] MISO |
-| GP20 (optional) | rst_n (Vaaman: `rst_n_pin`) |
-| GND | GND |
-| GP21 (optional) | clk, 60 MHz, when built with `-DTESSERA_CLK_OUT=1` |
+Since bridge 3 (20 Dec 2026) the link runs on a PIO state machine (`tessera_spi.pio`) instead of the
+SPI block, so the same pins carry one lane or the quad host link (Tessera VERSION 5, `Q 1`).
 
-SPI mode 0 at 7.5 MHz (host SPI v2 allows up to clk/8); `S <hz>` sets a lower rate for long wires.
+| Pico 2 | Tessera (Vaaman FPGA or chip) | |
+|---|---|---|
+| GP10 | ui[0] SCK | |
+| GP11 | ui[1] CS_N | |
+| GP2 | ui[2] MOSI (lane 0) | |
+| GP6 | uo[0] MISO (lane 0) | |
+| GP3, GP4, GP5 | ui[5], ui[6], ui[7] (MOSI lanes 1-3) | quad only; inputs until `Q 1` |
+| GP7, GP8, GP9 | uo[5], uo[6], uo[7] (MISO lanes 1-3) | quad only |
+| GP20 (optional) | rst_n (Vaaman: `rst_n_pin`) | |
+| GND | GND | |
+| GP21 (optional) | clk, 60 MHz, when built with `-DTESSERA_CLK_OUT=1` | |
+
+SCK 7.5 MHz in both modes (the chip allows up to clk/8); `S <hz>` sets a lower rate for long wires.
+One lane: ~344 chip clocks per register access. Quad: ~104 (about 18.5 Mbit/s of FIFO words), enough
+to stream whole 10BASE-T frames (`EthRx(..., whole=True)`).
 
 ## Commands
 
 | Command | Reply | |
 |---|---|---|
-| `V` | `tessera-bridge 2` | version |
+| `V` | `tessera-bridge 3` | version |
+| `Q 0\|1` | `K` | quad host link off/on: writes HOSTCFG in the current mode, then switches lanes |
 | `S hz` | `hz` | set the SPI clock (hex), returns the rate set |
 | `W aa vvvvvvvv` | `K` | register write |
 | `R aa` | `vvvvvvvv` | register read |

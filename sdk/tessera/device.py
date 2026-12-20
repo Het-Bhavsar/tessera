@@ -14,7 +14,7 @@
 
 from .asm import assemble, assemble_file
 from .regs import (CONFIG_REGS, E_RX, E_STATUS, E_TX, ID_VALUE, R_CAPS, R_CTRL, R_EVT,
-                   R_GPIO_IN, R_GPIO_OE, R_GPIO_OUT, R_ID, R_IMEM_ADDR, R_IMEM_DATA, R_VERSION,
+                   R_GPIO_IN, R_GPIO_OE, R_GPIO_OUT, R_ID, R_IMEM_ADDR, R_IMEM_DATA, R_VERSION, R_HOSTCFG,
                    decode_status, ereg)
 from .transport import ModelTransport, SerialTransport
 
@@ -51,7 +51,19 @@ class Tessera:
         if ident != ID_VALUE:
             raise TesseraError(f"no Tessera found (ID {ident:#010x})")
         return dict(id="TES1", version=ver, engines=caps & 0xF, program_words=1 << ((caps >> 8) & 0xF),
-                    rx_fifo_words=1 << ((caps >> 12) & 0xF), status_byte=bool((caps >> 16) & 1))
+                    rx_fifo_words=1 << ((caps >> 12) & 0xF), status_byte=bool((caps >> 16) & 1),
+                    quad_link=bool((caps >> 17) & 1))
+
+    def set_quad(self, on=True):
+        """Quad host link (VERSION 5): 4 lanes each way, ~104 clocks per register access instead
+        of ~344 (about 18.5 Mbit/s of words at 60 MHz). Takes uo[7:5] and ui[7:5] from the
+        engines while on; the host side must be wired for it (host/pico2-bridge: Q command)."""
+        if on and not (self.t.read(R_CAPS) >> 17) & 1:
+            raise TesseraError("this chip has no quad host link (VERSION < 5)")
+        if hasattr(self.t, "set_quad"):
+            self.t.set_quad(bool(on))         # writes HOSTCFG in the old mode, then switches
+        else:
+            self.t.write(R_HOSTCFG, int(bool(on)))
 
     def time(self):
         return self.t.read(0x02)

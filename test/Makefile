@@ -11,6 +11,9 @@ PROJECT_SOURCES = tt_um_tessera_het.v engine.v linecoder.v linedec.v crc_unit.v 
 # Default: engines use the IHP SRAM macro, simulated with IHP's behavioural model
 # (SIM also skips the blackbox in src/sram_bb.v). FLOP=yes builds the flip-flop fallback.
 COMPILE_ARGS += -DFUNCTIONAL -DSIM
+ifeq ($(FPGA),yes)
+COMPILE_ARGS += -DTESSERA_FPGA
+endif
 ifeq ($(FLOP),yes)
 COMPILE_ARGS += -DTESSERA_FLOP_IMEM
 else
@@ -21,7 +24,7 @@ endif
 ifneq ($(GATES),yes)
 
 # RTL simulation:
-SIM_BUILD				= sim_build/rtl$(if $(filter yes,$(FLOP)),_flop,)
+SIM_BUILD				= sim_build/rtl$(if $(filter yes,$(FLOP)),_flop,)$(if $(filter yes,$(FPGA)),_fpga,)
 VERILOG_SOURCES += $(addprefix $(SRC_DIR)/,$(PROJECT_SOURCES))
 
 else

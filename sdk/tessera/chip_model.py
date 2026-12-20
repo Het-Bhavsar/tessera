@@ -16,7 +16,7 @@ clk/16; ModelTransport adds that time (tessera.transport) so polling loops behav
 from .engine_model import M24, M32, EngineInputs, EngineModel
 from .regs import (CONFIG_REGS, E_RX, E_STATUS, E_TX, ID_VALUE, R_CAPS, R_CTRL, R_EVT,
                    R_GPIO_IN, R_GPIO_OE, R_GPIO_OUT, R_ID, R_IMEM_ADDR, R_IMEM_DATA, R_SCRATCH,
-                   R_TIME, R_VERSION, VERSION_VALUE)
+                   R_TIME, R_VERSION, VERSION_VALUE, R_HOSTCFG)
 
 NENG = 3
 IMEM_AW = 8
@@ -39,6 +39,7 @@ class ChipModel:
         self.now = 0
         self.scratch = self.gpio_out = self.gpio_oe = self.eng_en = 0
         self.imem_addr = self.imem_sel = self.evt = 0
+        self.quad_en = 0
         self.ui_s1 = self.ui_s2 = self.uio_s1 = self.uio_s2 = 0
         self.uo_q = self.uio_out_q = self.uio_oe_q = 0
         self.ui_in = 0b010            # host SPI idle: CS_N high
@@ -53,7 +54,8 @@ class ChipModel:
 
     @property
     def uo_out(self):
-        return self.uo_q << 1          # uo[0] is the host's MISO (0 when idle)
+        # uo[0] is the host's MISO; with the quad link on, uo[7:5] are MISO lanes 1-3 (0 when idle)
+        return (self.uo_q << 1) & (0x1E if self.quad_en else 0xFE)
 
     @property
     def uio_out(self):
@@ -122,7 +124,8 @@ class ChipModel:
                          R_SCRATCH: self.scratch, R_GPIO_OUT: self.gpio_out,
                          R_GPIO_OE: self.gpio_oe, R_GPIO_IN: pins_in, R_CTRL: self.eng_en,
                          R_IMEM_ADDR: self.imem_sel << 8 | self.imem_addr, R_EVT: self.evt,
-                         R_CAPS: 1 << 16 | (4 << 12) | (self.aw << 8) | self.neng}.get(addr, 0)
+                         R_CAPS: 1 << 17 | 1 << 16 | (4 << 12) | (self.aw << 8) | self.neng,
+                         R_HOSTCFG: self.quad_en}.get(addr, 0)
 
         out = oe = own = 0
         for e, (pout, poe) in enumerate(pouts):
@@ -167,6 +170,8 @@ class ChipModel:
                     self.imem_addr, self.imem_sel = wdata & 0xFF, (wdata >> 8) & 3
                 elif addr == R_IMEM_DATA:
                     self.imem_addr = (self.imem_addr + 1) & 0xFF
+                elif addr == R_HOSTCFG:
+                    self.quad_en = wdata & 1
             elif ereg in _OFF_TO_CFG:
                 key = _OFF_TO_CFG[ereg]
                 self.cfg[eidx][key] = wdata & (M24 if key in ("mask", "od") else M32)

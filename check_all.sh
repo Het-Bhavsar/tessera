@@ -33,6 +33,7 @@ cocotb_ok() {  # a cocotb run passed only if test/results.xml has no failure (ma
 step lint            "verilator --lint-only -Wall src/*.v --top-module tt_um_tessera_het"
 step rtl             "cd test && make clean >/dev/null && LOCKSTEP_PROGRAMS=30 make && cd .. && cocotb_ok"
 step rtl_flop_memory "cd test && make FLOP=yes && cd .. && cocotb_ok"
+step rtl_fpga_form   "cd test && make FPGA=yes && cd .. && cocotb_ok"
 step lockstep_long   "cd test && make COCOTB_TEST_MODULES=test_lockstep LOCKSTEP_PROGRAMS=${LOCKSTEP_PROGRAMS:-200} && cd .. && cocotb_ok"
 step sdk             "cd sdk && python3 -m pytest tests -q"
 step full_scale      "PYTHONPATH=sdk python3 sdk/tests/full_scale_trial.py"

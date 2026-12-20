@@ -11,7 +11,7 @@ from tessera_host import (E_RX, E_STATUS, E_TX, R_CTRL, R_IMEM_ADDR, R_IMEM_DATA
                           R_CAPS, SCK_HALF, reset)
 
 ID_VALUE = 0x54455331
-VERSION_VALUE = 0x00000004
+VERSION_VALUE = 0x00000005
 
 
 @cocotb.test()
@@ -24,6 +24,37 @@ async def test_id_and_version(dut):
     assert (caps >> 8) & 0xF in (4, 8), "program address bits"
     assert (caps >> 16) & 1 == 1, "host SPI v2 status byte"
     assert (caps >> 12) & 0xF == 4, "16-word RX FIFOs"
+    assert (caps >> 17) & 1 == 1, "quad host link"
+
+
+@cocotb.test()
+async def test_quad_host_link(dut):
+    """Quad host link (VERSION 5): HOSTCFG[0] switches the next frames to 4 lanes (ui2/5/6/7 in,
+    uo0/5/6/7 out): register reads and writes, the status byte, gated push and pop, and the
+    switch back to one lane. uo7:5 belong to the host while it is on, and idle low."""
+    from tessera_host import R_HOSTCFG
+    host = await reset(dut)
+    await host.set_quad(True)
+    assert await host.read(R_HOSTCFG) == 1
+    assert await host.read(R_ID) == ID_VALUE and host.last_status == 0b10_10_10_01
+    for v in (0xDEADBEEF, 0x0F0F0F0F, 0xF0F0F0F0, 0x12345678, 0x80000001, 0):
+        await host.write(R_SCRATCH, v)
+        assert await host.read(R_SCRATCH) == v
+    assert int(dut.uo_out.value) & 0xE1 == 0, "lanes idle low while CS_N is high"
+    # echo program: pull, mov isr osr, push
+    await host.write(R_IMEM_ADDR, 0 << 8)
+    from tessera.asm import assemble
+    for w in assemble("top: pull block\n mov isr, osr\n push block\n jmp top"):
+        await host.write(R_IMEM_DATA, w)
+    await host.write(R_CTRL, 0x101)
+    words = [0xA5A5_0000 + i for i in range(18)]   # 16 in the RX FIFO, 2 in the TX FIFO
+    for w in words:
+        await host.push(0, w)
+    assert await host.drain(0, 18) == words
+    ok, _ = await host.try_pop(0)
+    assert not ok, "RX FIFO empty: the quad frame's status byte says so"
+    await host.set_quad(False)
+    assert await host.read(R_HOSTCFG) == 0 and await host.read(R_SCRATCH) == 0
 
 
 @cocotb.test()

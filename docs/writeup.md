@@ -91,7 +91,7 @@ engine and receives with it on another (`GL`).
 | PS/2 device and host at once | keyboard emulation; host sends commands (set LEDs, read ID) | model, RTL, GL |
 | CAN 2.0A | 500 kbit/s frames with CRC-15, stuffing, ACK both ways; arbitration inside full frames | model, RTL, GL |
 | USB low and full speed | tokens, data, handshakes, EOP; send and receive (whole packets up to 64 data bytes since 20 Dec; 8 data bytes at GL) | model, RTL, GL |
-| 10BASE-T | frames with FCS, TP_IDL and link pulses; receive with FCS checked on chip and the first 64 bytes of each frame (8 bytes at GL until the 20 Dec layout) | model, RTL, GL |
+| 10BASE-T | frames with FCS, TP_IDL and link pulses; receive with FCS checked on chip: whole frames over the quad host link (RTL, model), the first 64 bytes on one lane (8 bytes at GL until the 20 Dec layout) | model, RTL, GL |
 | WS2812, DMX512, 1-Wire | LED chain, BREAK/MAB/slots, reset/presence/ROM with CRC-8/MAXIM on chip | model, RTL, GL |
 | DALI, NEC infrared | Manchester both ways at 1200 bit/s; 38 kHz carrier made by the engine | model (full scale), RTL and GL (1/20 time scale) |
 | CRC catalogue | CRC-32, CRC-16/IBM-3740, CRC-15/CAN, CRC-5/USB, CRC-16/USB, CRC-8 | model, RTL, GL (CRC-16/USB and CRC-8/SMBUS: model) |
@@ -201,11 +201,11 @@ the real layout flow, and the team reviewed it. Entry by entry: [ai-use.md](ai-u
 - Receiver: edge-resynchronised clock recovery (USB-style), not a filtered DPLL. After the last bit of
   a 1-chip coding (NRZ/NRZI) it decodes idle chips until end of frame (firmware frames by length or
   CRC). No hardware USB EOP detection.
-- Host link: ~5.5 Mbit/s of payload over SPI v2. Since 20 Dec each engine's RX FIFO is 16 words,
-  so a whole USB packet (up to the 64-byte maximum) streams to the host, and 10BASE-T delivers the
-  first 64 bytes of every frame with its length and FCS check. A whole 1,518-byte Ethernet frame
-  needs 10 Mbit/s to the host, about twice what SPI v2 carries: that limit is the link, not the
-  FIFO ([decisions](decisions.md), 18 and 20 Dec).
+- Host link: ~5.5 Mbit/s of payload over SPI v2 on one lane, ~18.5 Mbit/s on the quad link
+  (VERSION 5, opt-in, borrows ui[7:5] and uo[7:5]). Each engine's RX FIFO is 16 words, so a whole
+  USB packet (up to the 64-byte maximum) streams to the host on one lane; whole 10BASE-T frames
+  (up to 1,518 bytes) need the quad link, and on one lane the receiver keeps each frame's first 64
+  bytes with its length and FCS check ([decisions](decisions.md), 18 and 20 Dec).
 - Clock: 10BASE-T needs ±100 ppm. Tiny Tapeout measured the demo board's 60 MHz at +92 ppm, inside the
   limit with almost no margin; for Ethernet use a dedicated oscillator on the clock pin.
 - State is lost when the design is deselected: the host reloads programs and configuration after

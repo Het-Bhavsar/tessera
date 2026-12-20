@@ -230,3 +230,26 @@ def test_10base_t_receive_and_loopback():
     r = rx2.receive()
     assert (r["dst"], r["ethertype"], r["length"], r["fcs_ok"]) == (body[:6], 0x0806, 64, True)
     assert r["head"][:len(body)] == body
+
+
+def test_quad_link_and_whole_ethernet_frames():
+    """Quad host link (VERSION 5): 104 clocks per access instead of 344, enough to stream
+    whole 10BASE-T frames (3 bytes per word, ~13.3 Mbit/s of words) through the RX FIFO."""
+    from tessera.devices import EthPhy
+    from tessera.protocols import EthRx
+    dev, b = board()
+    assert dev.info()["quad_link"]
+    b.net("rd", ui(3), push_pull=True)
+    phy = b.add(EthPhy("rd"))
+    dev.set_quad(True)
+    assert dev.t.access_clocks == 104
+    rx = EthRx(dev, 0, ui(3), whole=True)
+    for n in (46, 300, 1500):                      # minimum, medium and maximum payload
+        payload = bytes((5 * i + n) & 0xFF for i in range(n))
+        frame = EthTx.frame_bytes(b"\x02\x11\x22\x33\x44\x55", b"\x02\x00\x00\x00\x00\x01",
+                                  0x0800, payload)
+        phy.send(frame)
+        r = rx.receive()
+        assert (r["fcs_ok"], r["length"], r["head"][:len(frame)]) == (True, len(frame) + 4, frame)
+    phy.send(frame, corrupt=True)
+    assert rx.receive()["fcs_ok"] is False

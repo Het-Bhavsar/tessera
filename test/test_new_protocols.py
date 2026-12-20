@@ -474,6 +474,40 @@ async def test_usb_receive(dut):
     task.cancel()
 
 
+async def eth_receive_whole(host, eng):
+    words = []
+    while not EthRx.whole_done(words):
+        words += await host.drain(eng, 1)
+        assert len(words) < 700, "no end of frame"
+    return EthRx.unpack_whole(words)
+
+
+@cocotb.test(skip=SRAM_ONLY)
+async def test_10base_t_whole_frames_quad(dut):
+    """Whole 10BASE-T frames over the quad host link (VERSION 5): eth/rx_full.tas streams every
+    byte, 3 per word, through the 16-word RX FIFO while the host reads on 4 lanes (~104 clocks
+    per word against one word every ~144 clocks on the wire). Minimum and maximum size frames
+    (1,518 bytes with FCS) and a corrupted FCS, checked against the PHY model's bytes."""
+    rd = 3
+    host = await setup_engine(dut, 0, EthRx.program_whole, EthRx.regs(rd))
+    await host.set_quad(True)
+    bench = Bench()
+    bench.net("rd", rd, push_pull=True)
+    phy = bench.add(EthPhy("rd"))
+    task = start_bench(dut, host, bench)
+    await host.start(0b0001)
+    small = EthTx.frame_bytes(b"\x02\x11\x22\x33\x44\x55", b"\x02\x00\x00\x00\x00\x01", 0x0800,
+                              bytes(range(46)))
+    big = EthTx.frame_bytes(b"\xff" * 6, b"\x02\xaa\xbb\xcc\xdd\xee", 0x0800,
+                            bytes((7 * i + 1) & 0xFF for i in range(1500)))
+    for frame, bad in ((small, False), (big, False), (small, True)):
+        phy.send(frame, corrupt=bad)
+        r = await eth_receive_whole(host, 0)
+        assert (r["length"], r["fcs_ok"]) == (len(frame) + 4, not bad), (len(frame), r["length"])
+        assert r["head"][:len(frame)] == frame
+    task.cancel()
+
+
 @cocotb.test(skip=SRAM_ONLY)
 async def test_10base_t_receive(dut):
     """10BASE-T receive (logic level): a PHY model sends a 64-byte frame, the same frame with one

@@ -23,8 +23,8 @@ DEFINES = dict(BIT=20, HALF=8, CPOL=0, Q=7, H=16, H2=8, COUNT=3, L=9, CS=5, SCK=
 
 
 def test_info():
-    assert Tessera().info() == dict(id="TES1", version=4, engines=3, program_words=256,
-                                   rx_fifo_words=16, status_byte=True)
+    assert Tessera().info() == dict(id="TES1", version=5, engines=3, program_words=256,
+                                   rx_fifo_words=16, status_byte=True, quad_link=True)
 
 
 @pytest.mark.parametrize("path", sorted(glob.glob(os.path.join(PROGRAMS, "*", "*.tas"))))

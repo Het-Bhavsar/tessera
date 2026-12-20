@@ -19,7 +19,10 @@ and received (logic level), CRC-5/8/15/16/32. Also WS2812 LEDs, DMX512,
 Host SPI (v2): mode 0, SCK at most clk/8 (7.5 MHz), MSB first, 40-bit frames: `{rw, addr[6:0]}` then
 32 data bits (rw = 1 for write; on a read the chip returns data on MISO). During the command byte MISO
 carries a status byte: per engine {TX FIFO space, RX FIFO data}, then `01`; a FIFO push or pop only
-happens if that byte allowed it. Full ISA and register map: `docs/isa.md`.
+happens if that byte allowed it. Quad mode (VERSION 5): writing 1 to HOSTCFG (0x0C) moves the next
+frames onto 4 lanes each way (MOSI = ui[7:5] + ui[2], MISO = uo[7:5] + uo[0], lane 3 = MSB of each
+nibble): the same 40 bits in 10 SCK periods, ~3x the throughput, and uo[7:5] belong to the host
+while it is on. Full ISA and register map: `docs/isa.md`.
 
 ## How to test
 
@@ -33,5 +36,6 @@ project is deselected: reset and load them again after every reselection.
 
 ## External hardware
 
-Raspberry Pi Pico 2 (or any SPI host) on ui[0] SCK, ui[1] CS_N, ui[2] MOSI, uo[0] MISO.
+Raspberry Pi Pico 2 (or any SPI host) on ui[0] SCK, ui[1] CS_N, ui[2] MOSI, uo[0] MISO; for the quad
+link also ui[7:5] and uo[7:5] (`host/pico2-bridge` for the wiring).
 For protocol demos: CAN transceiver (SN65HVD230), RS-485 transceiver (MAX3485), RJ45 MagJack for 10BASE-T.

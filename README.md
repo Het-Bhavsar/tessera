@@ -54,8 +54,8 @@ Every wire protocol has to answer four questions. Tessera has a programmable ans
 | Process | IHP SG13CMOS5L, 130 nm, 1.2 V core |
 | Engines | 3, each with its own 256-instruction program memory |
 | Clock | 60 MHz, checked at the worst case (1.08 V, 125 °C): it would run up to 62.8 MHz |
-| Pins | 24: 4 for the link to the computer, 20 for protocols, shared by all three engines |
-| Connection to a computer | SPI at up to 7.5 MHz, through a Raspberry Pi Pico 2 |
+| Pins | 24: 4 for the link to the computer, 20 for protocols, shared by all three engines (the fast 4-lane link borrows 6 of them while it is on) |
+| Connection to a computer | SPI at up to 7.5 MHz through a Raspberry Pi Pico 2: one lane (~5.5 Mbit/s) or four lanes (~18.5 Mbit/s) |
 | Layout checks | 0 design-rule errors, layout matches the circuit, Tiny Tapeout's final check passes |
 
 ## What it can do
@@ -79,7 +79,7 @@ to the chip.
 | PS/2 ⭐ | keyboards and mice | acting as a keyboard, and as a computer that sends commands to a keyboard | simulation, gate level |
 | CAN ⭐ | cars and industrial machines | 500 kbit/s frames with checksum and acknowledge; two senders at once, the higher-priority one wins | simulation, gate level |
 | USB ⭐ | USB devices (signal level, no USB transceiver on chip) | low and full speed packets, sending and receiving whole packets (up to 64 data bytes) | simulation, gate level |
-| 10BASE-T Ethernet ⭐ | wired networking (needs an external transformer) | sending frames with checksum and link pulses; receiving frames, checking the checksum and keeping the first 64 bytes | simulation, gate level |
+| 10BASE-T Ethernet ⭐ | wired networking (needs an external transformer) | sending frames with checksum and link pulses; receiving frames and checking the checksum; whole frames up to 1,518 bytes over the 4-lane link (first 64 bytes on one lane) | simulation, gate level |
 | WS2812 ⭐ | addressable RGB LED strips | 4 LEDs, every pulse width inside the datasheet limits | simulation, gate level |
 | DMX512 ⭐ | stage lighting | full packets, received by a second engine | simulation, gate level |
 | 1-Wire ⭐ | temperature sensors like the DS18B20 | reset, read the sensor's ID, read its memory, checksum on chip | simulation, gate level |
@@ -152,7 +152,7 @@ The real chip will be made later. Until then we run the same design on an FPGA b
 | Part | Ready | Tested on real hardware |
 |---|---|---|
 | [FPGA build](fpga/vaaman/README.md) for the Vicharak Vaaman board | built and simulated | not yet |
-| [Pico 2 bridge](host/pico2-bridge/README.md) (USB to the chip's SPI port) | built and tested in software | not yet |
+| [Pico 2 bridge](host/pico2-bridge/README.md) (USB to the chip's SPI port, one or four lanes) | built and tested in software | not yet |
 | [Bring-up script](fpga/vaaman/README.md#bring-up-in-order) (checks the link, clock and engines) | runs on the model | not yet |
 | [Logic-analyzer checks](fpga/vaaman/capture/README.md): 13 protocol demos recorded and decoded | 13 of 13 pass on the model | not yet |
 

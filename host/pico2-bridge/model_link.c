@@ -14,6 +14,7 @@
 #include "bridge.h"
 
 uint32_t bridge_set_spi_hz(uint32_t hz) { return hz; }
+int bridge_set_quad(int on) { (void)on; return 1; }   // frames are logical bytes here
 
 void bridge_spi_frame(const uint8_t *tx, uint8_t *rx, size_t n) {
     printf("F ");

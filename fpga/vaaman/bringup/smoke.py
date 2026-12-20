@@ -5,12 +5,13 @@
     python smoke.py --port /dev/ttyACM0             # no wires besides the 5 SPI/reset wires
     python smoke.py --port /dev/ttyACM0 --jumper    # plus uo[1] -> ui[3] jumper
     python smoke.py --model                         # same script on the Python chip model (CI)
+    python smoke.py --port /dev/ttyACM0 --mhz 48    # FPGA built with gen_interface.py --mhz 48
 
 Writes bringup_report.md: every check with its result, so the run is evidence (level FPGA).
 Checks, in order (each needs the previous one):
   1 link        bridge version, chip ID/VERSION/CAPS, status-byte marker on every frame
   2 spi sweep   2,000 random scratch write/read pairs at 1, 2, 4, 6 and 7.5 MHz SCK
-  3 clock       the chip timebase against the PC clock over 2 s (expects 60 MHz +-1 %)
+  3 clock       the chip timebase against the PC clock over 2 s (expects --mhz, default 60, +-1 %)
   4 engines     every engine runs an echo program from block RAM (push -> pop)
   5 internal    UART at 3 Mbaud from uo[1] read back by another engine through the pin vector
                 (the engines see the chip's own outputs), no wire needed
@@ -51,7 +52,7 @@ def check(name, ok, detail=""):
 def link(dev):
     t = dev.t
     if hasattr(t, "_cmd"):
-        check("bridge", t._cmd("V").startswith("tessera-bridge 2"), t._cmd("V"))
+        check("bridge", t._cmd("V").startswith("tessera-bridge"), t._cmd("V"))
     info = dev.info()
     check("chip ID/VERSION/CAPS", info["version"] >= 3 and info["status_byte"] and info["engines"] == 3,
           str(info))
@@ -62,7 +63,9 @@ def link(dev):
 
 def spi_sweep(dev, n=2000):
     t = dev.t
-    rates = [1_000_000, 2_000_000, 4_000_000, 6_000_000, 7_500_000] if hasattr(t, "set_spi_hz") else [None]
+    top = dev.clock_hz // 8                           # SCK <= clk/8 (7.5 MHz at 60, 6 at 48)
+    rates = [r for r in (1_000_000, 2_000_000, 4_000_000, 6_000_000, 7_500_000) if r <= top] \
+        if hasattr(t, "set_spi_hz") else [None]
     rng, best = random.Random(1), None
     for hz in rates:
         if hz:
@@ -88,7 +91,8 @@ def clock(dev):
     time.sleep(2)
     t1, c1 = time.time(), dev.time()
     mhz = ((c1 - c0) & 0xFFFFFFFF) / (t1 - t0) / 1e6
-    return check("clock", abs(mhz - 60) < 0.6, f"{mhz:.3f} MHz")
+    want = dev.clock_hz / 1e6
+    return check("clock", abs(mhz - want) < want / 100, f"{mhz:.3f} MHz (expected {want:g})")
 
 
 def engines(dev):
@@ -152,8 +156,9 @@ def main():
     ap.add_argument("--model", action="store_true")
     ap.add_argument("--jumper", action="store_true")
     ap.add_argument("--report", default="bringup_report.md")
+    ap.add_argument("--mhz", type=float, default=60.0, help="chip clock the FPGA was built for")
     a = ap.parse_args()
-    dev = Tessera() if a.model or not a.port else Tessera.serial(a.port)
+    dev = Tessera() if a.model or not a.port else Tessera.serial(a.port, clock_hz=int(a.mhz * 1e6))
     if a.model and a.jumper:                       # the jumper, on the model's board
         from tessera.bench import Bench, attach_model
         attach_model(Bench(), dev.model).net("jumper", [uo(1), ui(3)], push_pull=True)

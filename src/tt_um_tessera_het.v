@@ -38,9 +38,10 @@ module tt_um_tessera_het (
   localparam RXF_AW = 4;    // RX FIFO 16 words per engine (TX stays 2)
 
   localparam [31:0] ID_VALUE      = 32'h5445_5331;  // "TES1"
-  localparam [31:0] VERSION_VALUE = 32'h0000_0004;   // 4: 16-word RX FIFOs (3: host SPI v2)
-  // [16] host status byte, [15:12] RX FIFO address bits, [11:8] program address bits, [3:0] engines
-  localparam [31:0] CAPS_VALUE    = (32'd1 << 16) | (RXF_AW << 12) | (IMEM_AW << 8) | NENG;
+  localparam [31:0] VERSION_VALUE = 32'h0000_0005;   // 5: quad host link (4: 16-word RX FIFOs, 3: SPI v2)
+  // [17] quad host link, [16] host status byte, [15:12] RX FIFO address bits,
+  // [11:8] program address bits, [3:0] engines
+  localparam [31:0] CAPS_VALUE    = (32'd1 << 17) | (32'd1 << 16) | (RXF_AW << 12) | (IMEM_AW << 8) | NENG;
 
   // ---------------- reset ----------------
   // rst_n is registered twice before anything uses it (a reset synchronizer, 2 clocks of latency).
@@ -87,9 +88,12 @@ module tt_um_tessera_het (
   wire [7:0]  host_status_q;                 // as sampled for the current frame
   /* verilator lint_on UNUSEDSIGNAL */
 
+  reg        quad_en;                        // HOSTCFG[0]: quad host link (ui7:5 in, uo7:5 out)
+  wire [3:1] host_miso_q;
   host_spi u_host (
       .clk(clk), .rst_n(rst_i), .status(host_status), .status_q(host_status_q),
-      .sck(ui_s[0]), .cs_n(ui_s[1]), .mosi(ui_s[2]), .miso(host_miso),
+      .sck(ui_s[0]), .cs_n(ui_s[1]), .mosi(ui_s[2]), .mosi_q(ui_s[7:5]), .miso(host_miso),
+      .miso_q(host_miso_q), .quad_en(quad_en),
       .reg_addr(reg_addr), .reg_wdata(reg_wdata), .reg_we(reg_we), .reg_re(reg_re),
       .reg_rdata(reg_rdata));
 
@@ -109,7 +113,17 @@ module tt_um_tessera_het (
   // per-engine configuration
   reg [31:0] cfg_pin   [0:NENG-1];
   reg [31:0] cfg_side  [0:NENG-1];
-  reg [31:0] cfg_shift [0:NENG-1];
+  reg [31:0] cfg_shift [0:NENG-1];   // [15:0] as written; [27:16] the decoded thresholds (below)
+  // SHIFTCFG's push/pull thresholds (0 or > 32 means 32) are decoded once, when the host writes
+  // the register, into cfg_shift[21:16] (push) and [27:22] (pull), so the engine's IN/OUT/autopull
+  // paths start at a 6-bit register instead of a compare and mux (FPGA timing, 20 Dec 2026).
+  // Same values in every cycle as decoding in the engine: no change in behaviour.
+  function [5:0] thresh6(input [5:0] v);
+    begin
+      thresh6 = (v == 6'd0 || v > 6'd32) ? 6'd32 : v;
+    end
+  endfunction
+  localparam [31:0] SHIFT_RESET = {4'd0, 6'd32, 6'd32, 16'd0};
   reg [23:0] cfg_mask  [0:NENG-1];
   reg [23:0] cfg_od    [0:NENG-1];
   reg [31:0] cfg_lc    [0:NENG-1];
@@ -128,12 +142,13 @@ module tt_um_tessera_het (
       gpio_out  <= 24'd0;
       gpio_oe   <= 24'd0;
       eng_en    <= {NENG{1'b0}};
+      quad_en   <= 1'b0;
       imem_addr <= 8'd0;
       imem_sel  <= 2'd0;
       for (e = 0; e < NENG; e = e + 1) begin
         cfg_pin[e]   <= 32'd0;
         cfg_side[e]  <= 32'd0;
-        cfg_shift[e] <= 32'd0;
+        cfg_shift[e] <= SHIFT_RESET;
         cfg_mask[e]  <= 24'd0;
         cfg_od[e]    <= 24'd0;
         cfg_lc[e]    <= 32'd0;
@@ -152,13 +167,14 @@ module tt_um_tessera_het (
           7'h07: eng_en   <= reg_wdata[NENG-1:0];
           7'h08: begin imem_addr <= reg_wdata[7:0]; imem_sel <= reg_wdata[9:8]; end
           7'h09: imem_addr <= imem_addr + 1'b1;
+          7'h0C: quad_en   <= reg_wdata[0];
           default: ;
         endcase
       end else begin
         case (ereg)
           4'h3: cfg_pin[eidx]   <= reg_wdata;
           4'h4: cfg_side[eidx]  <= reg_wdata;
-          4'h5: cfg_shift[eidx] <= reg_wdata;
+          4'h5: cfg_shift[eidx] <= {4'd0, thresh6(reg_wdata[15:10]), thresh6(reg_wdata[9:4]), reg_wdata[15:0]};
           4'h6: cfg_mask[eidx]  <= reg_wdata[23:0];
           4'h7: cfg_od[eidx]    <= reg_wdata[23:0];
           4'h8: cfg_lc[eidx]    <= reg_wdata;
@@ -262,6 +278,7 @@ module tt_um_tessera_het (
           7'h08:   reg_rdata <= {22'd0, imem_sel, imem_addr};
           7'h0A:   reg_rdata <= {24'd0, evt};
           7'h0B:   reg_rdata <= CAPS_VALUE;
+          7'h0C:   reg_rdata <= {31'd0, quad_en};
           default: reg_rdata <= 32'd0;
         endcase
       end else begin
@@ -290,7 +307,8 @@ module tt_um_tessera_het (
     end
   end
 
-  assign uo_out  = {uo_q, host_miso};
+  // Quad host link: uo7:5 carry MISO lanes 3:1 while HOSTCFG[0] is set (engines lose them)
+  assign uo_out  = {quad_en ? host_miso_q : uo_q[7:5], uo_q[4:1], host_miso};
   assign uio_out = uio_out_q;
   assign uio_oe  = uio_oe_q;
 

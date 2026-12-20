@@ -38,9 +38,9 @@ pinout:
   ui[2]: "HOST_MOSI"
   ui[3]: "LANE_IN3"
   ui[4]: "LANE_IN4"
-  ui[5]: "LANE_IN5"
-  ui[6]: "LANE_IN6"
-  ui[7]: "LANE_IN7"
+  ui[5]: "LANE_IN5 / HOST_MOSI1"
+  ui[6]: "LANE_IN6 / HOST_MOSI2"
+  ui[7]: "LANE_IN7 / HOST_MOSI3"
 
   # Outputs
   uo[0]: "HOST_MISO"
@@ -48,9 +48,9 @@ pinout:
   uo[2]: "LANE_OUT2"
   uo[3]: "LANE_OUT3"
   uo[4]: "LANE_OUT4"
-  uo[5]: "LANE_OUT5"
-  uo[6]: "LANE_OUT6"
-  uo[7]: "LANE_OUT7"
+  uo[5]: "LANE_OUT5 / HOST_MISO1"
+  uo[6]: "LANE_OUT6 / HOST_MISO2"
+  uo[7]: "LANE_OUT7 / HOST_MISO3"
 
   # Bidirectional pins
   uio[0]: "LANE_IO0"

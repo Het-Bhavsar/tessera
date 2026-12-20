@@ -1,0 +1,41 @@
+; 10BASE-T receiver (logic level), whole frames: every byte after the SFD goes to the host,
+; FCS checked by the CRC unit (CRC-32). Needs the quad host link (HOSTCFG = 1, VERSION 5):
+; the bytes travel 3 per word under a marker bit (as in usb/rx.tas), so 10 Mbit/s on the wire
+; is ~13.3 Mbit/s of words; the quad link carries ~18.5 Mbit/s, SPI v2 on one lane ~5.5, so on
+; one lane only frames up to ~120 bytes fit (the 16-word RX FIFO absorbs the rest).
+; Words: a word holding k bytes has its single marker at bit 8k and nothing above it (k = 3 for
+; a full word); first byte highest. The last data word has k < 3 (possibly just the marker),
+; then one more word: the CRC-32 residue over every byte, FCS included (0x2144DF1C when right).
+; The bit or two decoded from TP_IDL at the end come back as a partial byte; the engine keeps a
+; copy of the word in X before each byte and puts it back, so the partial is dropped.
+; Hunting: the preamble alternates 1, 0; the SFD (0xD5) ends with two 1s in a row.
+; Config as eth/rx.tas: LC_CFG = manchester, pin field 31; LC_DIV = 3 | RX pin = RD, align 1,
+; eof_n 4; IN base = RD; JMP_PIN = RXEOF (24); IN shift left, OUT shift right; CRC-32/ISO-HDLC.
+; The host must keep reading while a frame arrives.
+
+pkt:    wait 0 pin 0                ; line idle before arming
+        lc rxon
+        set y, 3
+hunt:   in line, 1
+        mov x, isr
+        and x, 3
+        jmp x!=y, hunt              ; until 1, 1: the end of the SFD
+        crcinit
+word:   set x, 1
+        mov isr, x                  ; marker for this word
+        set y, 2
+byte:   mov x, isr                  ; the word so far, in case this byte is the TP_IDL partial
+        in line, 8
+        jmp pin, last               ; end of frame: this byte was the partial
+        mov osr, isr
+        out crc, 8                  ; the byte, LSB first
+        jmp y--, byte
+        push block                  ; a full word (3 bytes)
+        jmp word
+last:   mov isr, x
+        push block                  ; the last word: k < 3 bytes under the marker
+        mov x, crc
+        mov isr, x
+        push block                  ; CRC residue
+        lc rxoff
+        jmp pkt

@@ -22,6 +22,7 @@ written from the protocol definitions, not from our RTL or tables.
 |---|---|---|---|
 | ID, VERSION, CAPS, SCRATCH, TIMEBASE, GPIO, MISO idle | host interface | RTL | pass |
 | `host_status_byte` | host SPI v2: status byte on every frame (`10101001` at idle), a push into a full TX FIFO is refused and reported in the same frame, a pop of an empty RX FIFO likewise, words then flow through an echo engine | RTL | pass |
+| `quad_host_link` | quad host link (VERSION 5): HOSTCFG on and off, register reads and writes on 4 lanes, the status byte, gated push and pop of 18 words, lanes idle low | RTL | pass |
 | `host_spi_fastest_sck` | 1,000 random scratch write/read pairs at SCK = clk/8, the v2 limit; every other test also runs at clk/8 | RTL | pass |
 | `uart_tx_exact_timing` | UART 8N1 TX; every edge on an exact BIT-clock grid (absolute-time I/O) | RTL | pass |
 | `uart_rx` | UART RX with mid-bit sampling via WAITT | RTL | pass |
@@ -57,6 +58,7 @@ written from the protocol definitions, not from our RTL or tables.
 | `can_arbitration_full_frames` | two engines start CAN frames on the same clock (0x123, 0x122); the loser checks every recessive bit of SOF/ID/RTR (stuff bits included) at 75 %, stops driving at the lost bit, waits for bus idle and retries; engine 2 acknowledges both; decoder sees two clean acknowledged frames in priority order | RTL, GL | pass |
 | `usb_receive` | full and low speed from a USB host model (SETUP, DATA0 with GET_DESCRIPTOR, ACK, empty DATA1) and chip to chip at full speed (OUT, 8-byte DATA0, NAK); PID check bits and CRC residuals checked | RTL, GL | pass |
 | `10base_t_receive` | 64-byte frame, the same with a flipped FCS bit (caught), a 618-byte frame, and chip to chip; FCS residue from the CRC unit, first 64 bytes and length reported (8 bytes at GL before 20 Dec) | RTL, GL | pass |
+| `10base_t_whole_frames_quad` | `eth/rx_full.tas` over the quad host link: 64- and 1,518-byte frames arrive whole and match the PHY model's bytes, a flipped FCS bit is caught | RTL | pass |
 | `ws2812_led_chain` (test_more_firmware) | 4 LEDs, two frames through the `ws2812` table entry; LED-chain model checks every high/low time against the datasheet windows (T0H/T1H ±150 ns) and the 50 µs latch | RTL, GL | pass |
 | `dmx512_send_and_receive` | engine 0 sends two packets (BREAK 176 µs, MAB 12 µs, start code, 8 slots), engine 1 receives them from the same wire; DMX receiver model checks break, MAB and both stop bits of every slot | RTL, GL | pass |
 | `onewire_read_rom_crc` | reset/presence and READ ROM on an open-drain pin with pull-up; 8 ROM bytes equal the device model's; CRC-8/MAXIM residue 0 from the CRC unit; device model logs no timing errors | RTL, GL | pass |
@@ -113,7 +115,7 @@ Simulators: Icarus Verilog 12.0, cocotb 2.1.0, Verilator 5.020.
 
 ## Not yet verified
 
-- Whole 10BASE-T frames longer than 64 bytes (limited by the host SPI link, not by the engines)
+- Whole 10BASE-T frames at gate level, and on any hardware (RTL and model only, over the quad host link)
 - USB packets above 8 data bytes and 64-byte Ethernet heads at gate level: RTL only until the 20 Dec layout's GL run
 - SDK hardware path on hardware: the Pico 2 bridge is tested natively and through the SDK against the chip
   model (CI), not on a board

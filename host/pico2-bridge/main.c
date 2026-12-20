@@ -1,39 +1,87 @@
 // SPDX-FileCopyrightText: 2026 Tessera authors
 // SPDX-License-Identifier: Apache-2.0
 //
-// Raspberry Pi Pico 2 (RP2350) firmware: USB serial line protocol -> Tessera host SPI.
-// Wiring (3.3 V): GP18 -> ui[0] SCK, GP17 -> ui[1] CS_N, GP19 -> ui[2] MOSI,
-// GP16 <- uo[0] MISO, GP20 -> rst_n (optional), GND. SPI mode 0 at 7.5 MHz: host SPI v2
-// allows SCK up to clk/8 (7.5 MHz at 60 MHz); `S <hz>` lowers it for long wires.
+// Raspberry Pi Pico 2 (RP2350) firmware: USB serial line protocol -> Tessera host link.
+// The link runs on a PIO state machine (tessera_spi.pio), on one lane or, after `Q 1`, on the
+// quad host link (Tessera VERSION 5). Wiring (3.3 V, since bridge 3):
+//   GP2  -> ui[2] MOSI (lane 0)        GP6 <- uo[0] MISO (lane 0)
+//   GP3  -> ui[5] MOSI lane 1          GP7 <- uo[5] MISO lane 1      quad link only:
+//   GP4  -> ui[6] MOSI lane 2          GP8 <- uo[6] MISO lane 2      leave unwired for
+//   GP5  -> ui[7] MOSI lane 3          GP9 <- uo[7] MISO lane 3      one-lane use
+//   GP10 -> ui[0] SCK                  GP11 -> ui[1] CS_N
+//   GP20 -> rst_n (optional), GND.
+// GP3-5 stay inputs (high impedance) until `Q 1`, so ui[7:5] remain free for protocols.
+// SCK up to clk/8 (7.5 MHz at 60 MHz) in both modes; `S <hz>` lowers it for long wires.
 // Optional: build with -DTESSERA_CLK_OUT=1 to output a 60 MHz chip clock on GP21 (GPOUT0,
 // system clock set to 120 MHz and divided by 2).
+// Evidence: the command handler (bridge.c) is tested natively in CI; this file and the PIO
+// program are not yet run on hardware.
 
 #include <stdio.h>
 
 #include "bridge.h"
 #include "hardware/clocks.h"
 #include "hardware/gpio.h"
-#include "hardware/spi.h"
+#include "hardware/pio.h"
 #include "pico/stdlib.h"
+#include "tessera_spi.pio.h"
 
-#define PIN_MISO 16
-#define PIN_CS 17
-#define PIN_SCK 18
-#define PIN_MOSI 19
-#define SPI_HZ 7500000
+#define PIN_MOSI0 2
+#define PIN_MISO0 6
+#define PIN_SCK 10
+#define PIN_CS 11
+#define SCK_MAX_HZ 7500000
+
+static PIO pio = pio0;
+static uint sm, off1, off4;
+static uint32_t sck_hz = SCK_MAX_HZ;
+static int quad;
+
+static void link_config(void) {
+    pio_sm_set_enabled(pio, sm, false);
+    pio_sm_config c = quad ? tessera_spi4_program_get_default_config(off4)
+                           : tessera_spi1_program_get_default_config(off1);
+    uint lanes = quad ? 4 : 1;
+    sm_config_set_out_pins(&c, PIN_MOSI0, lanes);
+    sm_config_set_in_pins(&c, PIN_MISO0);
+    sm_config_set_sideset_pins(&c, PIN_SCK);
+    sm_config_set_out_shift(&c, false, true, 8);      // MSB first, autopull every byte
+    sm_config_set_in_shift(&c, false, true, 8);       // autopush every byte
+    sm_config_set_clkdiv(&c, (float)clock_get_hz(clk_sys) / (8.0f * (float)sck_hz));
+    pio_sm_set_consecutive_pindirs(pio, sm, PIN_MOSI0, 4, false);
+    pio_sm_set_consecutive_pindirs(pio, sm, PIN_MOSI0, lanes, true);
+    pio_sm_set_consecutive_pindirs(pio, sm, PIN_MISO0, 4, false);
+    pio_sm_set_consecutive_pindirs(pio, sm, PIN_SCK, 1, true);
+    pio_sm_set_pins_with_mask(pio, sm, 0, (1u << PIN_SCK) | (0xFu << PIN_MOSI0));
+    pio_sm_init(pio, sm, quad ? off4 : off1, &c);
+    pio_sm_set_enabled(pio, sm, true);
+}
 
 uint32_t bridge_set_spi_hz(uint32_t hz) {
-    if (hz > SPI_HZ) hz = SPI_HZ;
-    return spi_set_baudrate(spi0, hz);
+    if (hz == 0) return 0;
+    sck_hz = hz > SCK_MAX_HZ ? SCK_MAX_HZ : hz;
+    link_config();
+    return sck_hz;
+}
+
+int bridge_set_quad(int on) {
+    quad = on;
+    link_config();
+    return 1;
 }
 
 void bridge_spi_frame(const uint8_t *tx, uint8_t *rx, size_t n) {
     gpio_put(PIN_CS, 0);
-    sleep_us(1);                // >= 8 chip clocks before the first SCK edge
-    spi_write_read_blocking(spi0, tx, rx, n);
-    sleep_us(1);
+    sleep_us(1);                            // >= 8 chip clocks before the first SCK edge
+    size_t r = 0;
+    for (size_t i = 0; i < n; i++) {
+        pio_sm_put_blocking(pio, sm, (uint32_t)tx[i] << 24);
+        while (r < n && !pio_sm_is_rx_fifo_empty(pio, sm)) rx[r++] = (uint8_t)pio_sm_get(pio, sm);
+    }
+    while (r < n) rx[r++] = (uint8_t)pio_sm_get_blocking(pio, sm);
+    sleep_us(1);                            // last SCK high phase ends, SCK idles low
     gpio_put(PIN_CS, 1);
-    sleep_us(1);  // CS high for at least 16 chip clocks between frames
+    sleep_us(1);                            // CS high for at least 16 chip clocks between frames
 }
 
 int main(void) {
@@ -42,14 +90,16 @@ int main(void) {
     clock_gpio_init(21, CLOCKS_CLK_GPOUT0_CTRL_AUXSRC_VALUE_CLK_SYS, 2);
 #endif
     stdio_init_all();
-    spi_init(spi0, SPI_HZ);
-    spi_set_format(spi0, 8, SPI_CPOL_0, SPI_CPHA_0, SPI_MSB_FIRST);
-    gpio_set_function(PIN_MISO, GPIO_FUNC_SPI);
-    gpio_set_function(PIN_SCK, GPIO_FUNC_SPI);
-    gpio_set_function(PIN_MOSI, GPIO_FUNC_SPI);
     gpio_init(PIN_CS);
     gpio_set_dir(PIN_CS, GPIO_OUT);
     gpio_put(PIN_CS, 1);
+    for (uint p = PIN_MOSI0; p < PIN_MOSI0 + 4; p++) pio_gpio_init(pio, p);
+    for (uint p = PIN_MISO0; p < PIN_MISO0 + 4; p++) pio_gpio_init(pio, p);
+    pio_gpio_init(pio, PIN_SCK);
+    sm = (uint)pio_claim_unused_sm(pio, true);
+    off1 = pio_add_program(pio, &tessera_spi1_program);
+    off4 = pio_add_program(pio, &tessera_spi4_program);
+    link_config();
 
     static char line[1600], reply[1600];
     size_t len = 0;

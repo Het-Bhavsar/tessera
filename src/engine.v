@@ -103,11 +103,6 @@ module engine #(
     end
   endfunction
 
-  function [5:0] thresh(input [5:0] v);
-    begin
-      thresh = (v == 6'd0 || v > 6'd32) ? 6'd32 : v;
-    end
-  endfunction
 
   function [5:0] sat32(input [6:0] v);
     begin
@@ -129,8 +124,8 @@ module engine #(
   wire       out_right = cfg_shift[1];
   wire       autopush  = cfg_shift[2];
   wire       autopull  = cfg_shift[3];
-  wire [5:0] push_th   = thresh(cfg_shift[9:4]);
-  wire [5:0] pull_th   = thresh(cfg_shift[15:10]);
+  wire [5:0] push_th   = cfg_shift[21:16];   // decoded by the top level when SHIFTCFG is written
+  wire [5:0] pull_th   = cfg_shift[27:22];
   wire [4:0] lc_pin    = cfg_lc[25:21];
   wire       lc_diff   = cfg_lc[20];
   wire       lc_crctap = cfg_lc[26];
@@ -143,6 +138,23 @@ module engine #(
   // -> SRAM path, which was the chip's critical path (slow-corner slack +0.77 ns, then -2.15 ns
   // after an unrelated change moved the placement). Same values every cycle: no ISA change.
   reg          x_zero, y_zero, x_ne_y;
+`ifdef TESSERA_FPGA
+  // FPGA build (Vaaman): the jump conditions come straight from the X/Y flops instead. On the
+  // Trion every one of Efinity's worst 60 MHz paths ended at these flags, after the deep X/Y
+  // next-value logic (20 Dec 2026, fpga/vaaman/efinity/timing-closure-2026-12-20.md), while the
+  // compare from flops is a few LUTs. Same value in every cycle as the flags (the flags are
+  // (x_n == 0) etc. registered with X and Y), so behaviour, ISA and golden model are the same;
+  // the RTL tests and lockstep run on both forms (test/Makefile FPGA=yes). The flags are then
+  // unused and removed by synthesis.
+  wire         j_xz = (x == 32'd0);
+  wire         j_yz = (y == 32'd0);
+  wire         j_ne = (x != y);
+  wire         _unused_flags = &{x_zero, y_zero, x_ne_y, 1'b0};
+`else
+  wire         j_xz = x_zero;
+  wire         j_yz = y_zero;
+  wire         j_ne = x_ne_y;
+`endif
   reg [5:0]    isr_cnt, osr_cnt;
   reg [23:0]   pout, poe;
   reg          lc_en;
@@ -277,6 +289,21 @@ module engine #(
 
   assign commit = exec & ~stall;
 
+  // waitt's test "now - T < 0" (signed) kept as a flag, t_early, written with T: the 32-bit
+  // subtraction moves in front of the flop instead of sitting on the stall -> commit -> fetch
+  // path (FPGA timing, 20 Dec 2026; same idea as x_zero / y_zero). now always steps by 1, so the
+  // flag for the next cycle is (now + 1 - T') < 0 with T' the value T is about to take.
+  wire [31:0] now1      = now + 32'd1;
+  wire [31:0] early_new = now1 - t_n;
+  wire [31:0] early_old = now1 - t;
+  reg         t_early;
+  always @(posedge clk) begin
+    if (!rst_n)       t_early <= 1'b0;                 // T = 0, now = 0
+    else if (restart) t_early <= now1[31];             // T = 0
+    else if (commit)  t_early <= early_new[31];
+    else              t_early <= early_old[31];
+  end
+
   // ---------------- shared datapath (area/routing, 15 Dec 2026) ----------------
   // An instruction is only one of IN / OUT / ALU, so they share two shifters:
   //   A: right shift (IN, OUT, ALU shl/shr; shift-left = right shift of the bit-reversed value)
@@ -359,11 +386,11 @@ module engine #(
       ir_oh[OH_JMP]: begin                                      // always refetches: 2 cycles taken or not
         case (f3)
           3'd0: cond = 1'b1;
-          3'd1: cond = x_zero;
-          3'd2: begin cond = ~x_zero; x_n = x - 1'b1; end
-          3'd3: cond = y_zero;
-          3'd4: begin cond = ~y_zero; y_n = y - 1'b1; end
-          3'd5: cond = x_ne_y;
+          3'd1: cond = j_xz;
+          3'd2: begin cond = ~j_xz; x_n = x - 1'b1; end
+          3'd3: cond = j_yz;
+          3'd4: begin cond = ~j_yz; y_n = y - 1'b1; end
+          3'd5: cond = j_ne;
           3'd6: cond = vpins[jmp_pin];
           default: cond = (osr_cnt < pull_th);
         endcase
@@ -385,7 +412,7 @@ module engine #(
       end
 
       ir_oh[OH_WAITT]: begin
-        if ((now - t) >= 32'h8000_0000) stall = 1'b1;
+        if (t_early) stall = 1'b1;                     // now - T < 0 (signed), from a flag
         else t_n = t + {16'd0, imm16};
       end
 
@@ -710,7 +737,7 @@ module engine #(
     endcase
   end
 
-  wire _unused = &{cfg_lcdiv[31:27], cfg_lcdiv[25:21], cfg_shift[31:16], cfg_pin[31:28], cfg_side[31:13],
+  wire _unused = &{early_new[30:0], early_old[30:0], cfg_lcdiv[31:27], cfg_lcdiv[25:21], cfg_shift[31:28], cfg_shift[15:4], cfg_pin[31:28], cfg_side[31:13],
                    tx_full, rx_empty, ir[17:16], ir[31:27], 1'b0};   // ir[31:27]: kept for debug/lockstep, decoded into ir_oh
 
 endmodule

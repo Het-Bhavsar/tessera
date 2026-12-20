@@ -16,7 +16,7 @@ PC ──USB── Pico 2 (host/pico2-bridge) ──SPI 7.5 MHz + reset── Va
 | The FPGA build (block RAM, Vaaman top level, reset synchronizer) runs the host protocol, every engine fetches across its whole RAM, UART loopback through the pins | `sim/` (cocotb + Icarus), CI `fpga` | pass |
 | Synthesis for Trion: maps to LUT4/FF/adders and **6 × EFX_RAM_5K**; about 17.4k LUT4 (15.5 % of the T120's 112,128 LEs), 4.7k FF (16-word RX FIFOs since 20 Dec; was ~14k LUT4, 3.3k FF) | `synth/` (Yosys `synth_efinix`), CI `fpga` | pass |
 | Bring-up script, run on the Python chip model (link, SPI, engines, internal loopback, jumper loopbacks) | `bringup/smoke.py --model --jumper`, CI `fpga` | pass |
-| Efinity place and route, timing at 60 MHz, Interface Designer script, bitstream | `efinity/` | run 20 Dec 2026 on Windows on main 2f36246 (Efinity 2026.2.305.1.7, not in CI): interface script, synthesis, place and route and bitstream pass; 20,094 LEs (17.92 %), 6 block RAMs, PLL 60.000 MHz; **timing fails at 60 MHz**: setup slack −2.617 ns, Fmax 51.856 MHz (worst path engine 0 `ir_oh[3]` → engine 0 `x_ne_y`, 13 logic levels); hold +0.307 ns; best of the six P&R optimization levels is TIMING_3, Fmax 53.079 MHz (setup −2.173 ns). Report: [`efinity/timing-closure-2026-12-20.md`](efinity/timing-closure-2026-12-20.md) |
+| Efinity place and route, timing at 60 MHz, Interface Designer script, bitstream | `efinity/` | run 20 Dec 2026 on Windows on main 2f36246 (Efinity 2026.2.305.1.7, not in CI): interface script, synthesis, place and route and bitstream pass; 20,094 LEs (17.92 %), 6 block RAMs, PLL 60.000 MHz; **timing fails at 60 MHz**: setup slack −2.617 ns, Fmax 51.856 MHz (worst path engine 0 `ir_oh[3]` → engine 0 `x_ne_y`, 13 logic levels); hold +0.307 ns; best of the six P&R optimization levels is TIMING_3, Fmax 53.079 MHz (setup −2.173 ns). Report: [`efinity/timing-closure-2026-12-20.md`](efinity/timing-closure-2026-12-20.md). Since then (20 Dec): FPGA form of the jump conditions, thresholds decoded at write, waitt flag, P&R TIMING_3 + placer effort 5 in the project — **to be re-run in Efinity**; fallback `gen_interface.py --mhz 48` (period 20.8 ns, above today's 19.3 ns worst path; Ethernet needs 60) |
 | On the board | `bringup/smoke.py --port …` | **not run yet** |
 
 ## Files
@@ -45,15 +45,15 @@ voltage jumpers (banks 1B, 1C, 2F) to **3.3 V**.
 |---|---|---|---|---|
 | `clk_ref` | `GPIOR_188` | pll_clkin | none | board 10 MHz oscillator |
 | `rst_n_pin` | `GPIOT_RXN29` | input | weak pullup | Pico 2 GP20 (optional) |
-| `ui_in[0]` | `GPIOL_72` | input | none | Pico 2 GP18 SPI0 SCK |
-| `ui_in[1]` | `GPIOL_73` | input | none | Pico 2 GP17 CS |
-| `ui_in[2]` | `GPIOL_75` | input | none | Pico 2 GP19 SPI0 TX |
+| `ui_in[0]` | `GPIOL_72` | input | none | Pico 2 GP10 SCK |
+| `ui_in[1]` | `GPIOL_73` | input | none | Pico 2 GP11 CS_N |
+| `ui_in[2]` | `GPIOL_75` | input | none | Pico 2 GP2 MOSI lane 0 |
 | `ui_in[3]` | `GPIOR_168` | input | none | loopback from uo_out[1] |
 | `ui_in[4]` | `GPIOR_173` | input | none | loopback from uo_out[2] |
 | `ui_in[5]` | `GPIOR_174` | input | none | — |
 | `ui_in[6]` | `GPIOR_178` | input | none | — |
 | `ui_in[7]` | `GPIOR_183` | input | none | — |
-| `uo_out[0]` | `GPIOR_187` | output | none | Pico 2 GP16 SPI0 RX |
+| `uo_out[0]` | `GPIOR_187` | output | none | Pico 2 GP6 MISO lane 0 |
 | `uo_out[1]` | `GPIOT_RXP28` | output | none | loopback to ui_in[3] |
 | `uo_out[2]` | `GPIOT_RXN28` | output | none | loopback to ui_in[4] |
 | `uo_out[3]` | `GPIOT_RXP29` | output | none | — |
@@ -99,8 +99,11 @@ python3 fpga/vaaman/bringup/smoke.py --model --jumper        # the bring-up scri
 
 ## Bring-up, in order
 
-1. **Pico 2**: flash `tessera_bridge.uf2` (CI artifact of `pico2-bridge`). Wire GP18→ui[0] SCK,
-   GP17→ui[1] CS_N, GP19→ui[2] MOSI, uo[0] MISO→GP16, GP20→rst_n_pin, GND↔GND.
+1. **Pico 2**: flash `tessera_bridge.uf2` (CI artifact of `pico2-bridge`, bridge 3). Wire GP10→ui[0] SCK,
+   GP11→ui[1] CS_N, GP2→ui[2] MOSI, uo[0] MISO→GP6, GP20→rst_n_pin, GND↔GND
+   (`host/pico2-bridge/README.md`). Quad host link: also GP3-5→ui[5:7] and uo[5:7]→GP7-9. On the
+   Vaaman uo_out[5:7] go to user LEDs today: to use quad, move them to free header GPIOs in
+   `pins.csv` / `efinity/gen_interface.py` (TODO: pick them from Vicharak's pinout guide).
 2. `python3 fpga/vaaman/bringup/smoke.py --port /dev/ttyACM0` checks, and records in
    `bringup_report.md`:
    - link: bridge version, chip ID = `0x54455331`, VERSION = 3, CAPS = `0x10803`, status byte `xxxxxx01`;

@@ -14,6 +14,8 @@ from .chip_model import ChipModel
 # One host SPI v2 frame at SCK = clk/8: CS_N setup 4 + 40 bits x 8 + hold 4 + CS_N high 16.
 # (v1 needed SCK <= clk/16 and a STATUS read before every push or pop: ~1,400 clocks per word.)
 SPI_ACCESS_CLOCKS = 344
+# Quad host link (VERSION 5, HOSTCFG = 1): the same frame on 4 lanes, 10 SCK periods instead of 40.
+QSPI_ACCESS_CLOCKS = 104
 
 
 class Transport:
@@ -60,13 +62,18 @@ class ModelTransport(Transport):
         self.model.write(addr, value)
         self.model.tick(self.access_clocks - 1)
 
+    def set_quad(self, on):
+        self.write(0x0C, int(bool(on)))              # HOSTCFG, sent in the old mode
+        self.access_clocks = QSPI_ACCESS_CLOCKS if on else SPI_ACCESS_CLOCKS
+
     def wait_clocks(self, n):
         self.model.tick(int(n))
 
 
 class SerialTransport(Transport):
     """Line protocol to the bridge firmware (one command per line, hex):
-        V               ->  tessera-bridge 2
+        V               ->  tessera-bridge 3
+        Q 0|1           ->  K          (quad host link: writes HOSTCFG, then frames on 4 lanes)
         S hz            ->  hz         (SPI clock; the chip allows up to clk/8)
         W aa vvvvvvvv   ->  K
         R aa            ->  vvvvvvvv
@@ -85,6 +92,9 @@ class SerialTransport(Transport):
         self.clock_hz = clock_hz
         if spi_hz:
             self.set_spi_hz(spi_hz)
+
+    def set_quad(self, on):
+        self._cmd(f"Q {int(bool(on))}")
 
     def set_spi_hz(self, hz):
         """Set the bridge's SCK; returns the rate it actually set."""

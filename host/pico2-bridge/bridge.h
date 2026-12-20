@@ -20,6 +20,10 @@ extern uint8_t bridge_last_status;
 uint32_t bridge_read(uint8_t addr);
 void bridge_write(uint8_t addr, uint32_t value);
 
+// Platform hook for the Q command: switch bridge_spi_frame between one lane and the quad host
+// link (VERSION 5). Called after HOSTCFG was written in the old mode. Returns 0 if unsupported.
+int bridge_set_quad(int on);
+
 // Platform hook for the S command (SPI clock); returns the rate actually set, 0 if unsupported.
 uint32_t bridge_set_spi_hz(uint32_t hz);
 
@@ -27,7 +31,7 @@ uint32_t bridge_set_spi_hz(uint32_t hz);
 // into out (out_len bytes). Returns the reply length.
 size_t bridge_command(const char *line, char *out, size_t out_len);
 
-#define BRIDGE_VERSION "tessera-bridge 2"
+#define BRIDGE_VERSION "tessera-bridge 3"
 #define BRIDGE_MAX_WORDS 128
 
 #endif

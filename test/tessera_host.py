@@ -28,6 +28,9 @@ CLK_NS = 16          # ~60 MHz (integer period for the simulator)
 # default here, 7.5 MHz at 60 MHz); TESSERA_SCK_HALF=8 runs the old clk/16 rate.
 SCK_HALF = int(os.environ.get("TESSERA_SCK_HALF", "4"))
 SCK, CS_N, MOSI = 0, 1, 2
+QUAD_IN = (2, 5, 6, 7)      # MOSI lanes 0-3 on ui_in (quad host link, VERSION 5)
+QUAD_OUT = (0, 5, 6, 7)     # MISO lanes 0-3 on uo_out
+R_HOSTCFG = 0x0C
 
 
 def prog(name, **defines):
@@ -43,7 +46,24 @@ class Host:
     def __init__(self, dut):
         self.dut = dut
         self.ui = 0
+        self.quad = False
         self.set_ui(CS_N, 1)
+
+    async def set_quad(self, on):
+        """Switch the host link to 4 lanes (HOSTCFG[0]); takes effect from the next frame."""
+        await self.write(R_HOSTCFG, 1 if on else 0)
+        self.quad = bool(on)
+
+    async def _xfer_nibble(self, out):
+        for lane, b in enumerate(QUAD_IN):
+            self.set_ui(b, (out >> lane) & 1)
+        await ClockCycles(self.dut.clk, SCK_HALF)
+        self.set_ui(SCK, 1)
+        uo = int(self.dut.uo_out.value)
+        got = sum(((uo >> b) & 1) << lane for lane, b in enumerate(QUAD_OUT))
+        await ClockCycles(self.dut.clk, SCK_HALF)
+        self.set_ui(SCK, 0)
+        return got
 
     def set_ui(self, bit, val):
         if val:
@@ -64,15 +84,23 @@ class Host:
     async def frame(self, cmd, data_out=0):
         """One 40-bit frame. Returns the 32 data bits; the status byte that came back on MISO
         during the command byte is left in self.last_status (host SPI v2)."""
+        quad = self.quad
         self.set_ui(CS_N, 0)
         await ClockCycles(self.dut.clk, SCK_HALF)
         st = 0
-        for i in range(7, -1, -1):
-            st = (st << 1) | await self._xfer_bit((cmd >> i) & 1)
-        self.last_status = st
         value = 0
-        for i in range(31, -1, -1):
-            value = (value << 1) | await self._xfer_bit((data_out >> i) & 1)
+        if quad:                     # 2 command nibbles, then 8 data nibbles, MSB nibble first
+            for i in (4, 0):
+                st = (st << 4) | await self._xfer_nibble((cmd >> i) & 0xF)
+            self.last_status = st
+            for i in range(28, -1, -4):
+                value = (value << 4) | await self._xfer_nibble((data_out >> i) & 0xF)
+        else:
+            for i in range(7, -1, -1):
+                st = (st << 1) | await self._xfer_bit((cmd >> i) & 1)
+            self.last_status = st
+            for i in range(31, -1, -1):
+                value = (value << 1) | await self._xfer_bit((data_out >> i) & 1)
         await ClockCycles(self.dut.clk, SCK_HALF)
         self.set_ui(CS_N, 1)
         await ClockCycles(self.dut.clk, 4 * SCK_HALF)
@@ -143,7 +171,7 @@ class Host:
         status byte says the FIFO had data (a pop from an empty FIFO changes nothing)."""
         got = []
         # time budget, not a try count: ~(50 n + 50) x 1,400 clocks whatever the SCK rate
-        frame_clocks = 86 * SCK_HALF
+        frame_clocks = (26 if self.quad else 86) * SCK_HALF
         for _ in range((50 * n + 50) * 1400 // frame_clocks):
             if len(got) == n:
                 break

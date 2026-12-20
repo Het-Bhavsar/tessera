@@ -823,21 +823,31 @@ class EthTx(Driver):
 
 
 class EthRx(Driver):
-    """10BASE-T receiver (logic level) with the FCS checked on chip: reports each frame's
-    first 64 bytes (all of a minimum-size frame, or every header of a longer one), its length
-    and whether the FCS is right (see eth/rx.tas). `pin` carries RD (high = positive).
-    `receive` returns dict(dst, src, ethertype, head, length, fcs_ok): head is the first
-    min(64, length) bytes of the frame, FCS included when it falls inside them."""
+    """10BASE-T receiver (logic level) with the FCS checked on chip. `pin` carries RD
+    (high = positive).
 
-    program = "eth/rx.tas"
+    whole=False (eth/rx.tas): each frame's first 64 bytes (all of a minimum-size frame, or every
+    header of a longer one), its length and the FCS check; works on either host link.
+    whole=True (eth/rx_full.tas): every byte of every frame, streamed 3 per word; needs the quad
+    host link (`dev.set_quad()`), which carries ~18.5 Mbit/s against the ~13.3 Mbit/s of words a
+    10 Mbit/s frame makes. On one lane, frames above ~120 bytes overflow.
+
+    `receive` returns dict(dst, src, ethertype, head, length, fcs_ok); head is the first
+    min(64, length) bytes (whole=False) or the whole frame, FCS included (whole=True)."""
+
     WORDS = 16                       # head words per frame (.define WORDS in eth/rx.tas)
     RESIDUE = 0x2144DF1C             # CRC-32/ISO-HDLC over data + a correct FCS
 
-    def __init__(self, dev, eng, pin):
+    def __init__(self, dev, eng, pin, whole=False):
         super().__init__(dev, eng)
+        self.whole = whole
+        self.program = "eth/rx_full.tas" if whole else "eth/rx.tas"
         dev.load(eng, self.program)
         dev.configure(eng, **self.regs(pin))
         self._start()
+
+    program = "eth/rx.tas"
+    program_whole = "eth/rx_full.tas"
 
     @staticmethod
     def regs(pin):
@@ -846,16 +856,42 @@ class EthRx(Driver):
                     lc=lccfg("manchester", 31), lcdiv=3 | rxcfg(pin, align=1, eof_n=4),
                     cpoly=c["cpoly"], cinit=c["cinit"], ccfg=c["ccfg"], cxor=c["cxor"])
 
+    @staticmethod
+    def _fields(head, length, fcs_ok):
+        return dict(dst=head[:6], src=head[6:12], ethertype=int.from_bytes(head[12:14], "big"),
+                    head=head, length=length, fcs_ok=fcs_ok)
+
     @classmethod
     def unpack(cls, words):
+        """The WORDS + 2 words of one frame from eth/rx.tas."""
         n = cls.WORDS
         length = words[n]
         head = b"".join(w.to_bytes(4, "big") for w in words[:n])[:min(4 * n, length)]
-        return dict(dst=head[:6], src=head[6:12], ethertype=int.from_bytes(head[12:14], "big"),
-                    head=head, length=length, fcs_ok=words[n + 1] == cls.RESIDUE)
+        return cls._fields(head, length, words[n + 1] == cls.RESIDUE)
 
-    def receive(self):
-        return self.unpack(self.dev.drain(self.eng, self.WORDS + 2))
+    @classmethod
+    def unpack_whole(cls, words):
+        """The words of one frame from eth/rx_full.tas: data words (3 bytes under a marker, the
+        last with fewer), then the CRC residue."""
+        data = b""
+        for w in words[:-1]:
+            data += bytes(UsbRx.word_bytes(w)[0])
+        return cls._fields(data, len(data), words[-1] == cls.RESIDUE)
+
+    @staticmethod
+    def whole_done(words):
+        """True once `words` holds a whole frame (the short last data word, then the residue)."""
+        return len(words) >= 2 and UsbRx.word_bytes(words[-2])[1]
+
+    def receive(self, tries=2000):
+        if not self.whole:
+            return self.unpack(self.dev.drain(self.eng, self.WORDS + 2))
+        words = []
+        while not self.whole_done(words):
+            words += self.dev.drain(self.eng, 1, tries=tries)
+            if len(words) > 700:
+                raise TesseraError("no end of frame")
+        return self.unpack_whole(words)
 
 
 class Crc(Driver):

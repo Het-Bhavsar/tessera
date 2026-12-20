@@ -83,6 +83,15 @@ clocks after a rising edge and is sampled on the next one. (v1, before 18 Dec: n
 changed after falling edges, SCK up to clk/16, and every push or pop needed a STATUS read first:
 ~1,400 clocks per FIFO word; v2: ~344.)
 
+**Quad mode** (VERSION 5, 20 Dec 2026). HOSTCFG[0] = 1 makes the next frames quad; the mode is
+latched when CS_N falls, so a frame is all one mode, and the frame that writes HOSTCFG still uses the
+old one. The same 40 bits move 4 per rising edge: lanes {3,2,1,0} are MOSI {ui7, ui6, ui5, ui2} and
+MISO {uo7, uo6, uo5, uo0}, lane 3 = the most significant bit of each nibble. Edges 1-2: command
+nibbles in, status nibbles out (bits 7:4 before edge 1); edges 3-10: data nibbles, MSB nibble first.
+Read data is fetched after edge 2 and is on the lanes before edge 3, as in one-lane mode after edge 8.
+Same SCK rule (<= clk/8); a frame is ~104 clocks instead of ~344 (~18.5 Mbit/s of FIFO words at
+60 MHz). The status byte and its push/pop gating are unchanged.
+
 ## Host registers (SPI, 7-bit address)
 
 Global:
@@ -90,7 +99,7 @@ Global:
 | Addr | Name | Access | Bits |
 |---|---|---|---|
 | 0x00 | ID | R | 0x54455331 "TES1" |
-| 0x01 | VERSION | R | 4 (16-word RX FIFOs; 3 = host SPI v2 with 2-word RX FIFOs) |
+| 0x01 | VERSION | R | 5 (quad host link; 4 = 16-word RX FIFOs, 3 = host SPI v2 with 2-word RX FIFOs) |
 | 0x02 | TIMEBASE | R | clocks since reset |
 | 0x03 | SCRATCH | RW | |
 | 0x04 | GPIO_OUT | RW | pin vector bits, for pins no engine owns |
@@ -100,7 +109,8 @@ Global:
 | 0x08 | IMEM_ADDR | RW | [7:0] address, [9:8] engine |
 | 0x09 | IMEM_DATA | W | write instruction, address auto-increments |
 | 0x0A | EVENTS | RW | 8 event lines |
-| 0x0B | CAPS | R | [3:0] engines, [11:8] program address bits (4 = 16 words flop build, 8 = 256 words SRAM build), [15:12] RX FIFO address bits (4 = 16 words), [16] status byte (host SPI v2) |
+| 0x0B | CAPS | R | [3:0] engines, [11:8] program address bits (4 = 16 words flop build, 8 = 256 words SRAM build), [15:12] RX FIFO address bits (4 = 16 words), [16] status byte (host SPI v2), [17] quad host link |
+| 0x0C | HOSTCFG | RW | [0] quad host link: from the next frame, 4 lanes each way (MOSI lanes 3:1 = ui[7:5], MISO lanes 3:1 = uo[7:5]); engines lose uo[7:5] while it is set |
 
 Engine e (0 to NENG-1; NENG = 3, read CAPS) at base 0x10 × (e + 1). Configuration registers are write-only:
 

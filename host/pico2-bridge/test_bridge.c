@@ -25,6 +25,8 @@ static void engine_step(void) {          // the "engine": moves one word per fra
 }
 
 uint32_t bridge_set_spi_hz(uint32_t hz) { return hz; }
+static int quad_ok = 1, quad_on;
+int bridge_set_quad(int on) { if (!quad_ok) return 0; quad_on = on; return 1; }
 
 static uint8_t status_byte(void) {           // engine 0 only in this model
     return (uint8_t)((ntx < 2) << 7 | (nrx > 0) << 6 | 0x28 | 0x01);   // engines 1, 2 idle
@@ -86,6 +88,12 @@ int main(void) {
     assert(!strcmp(cmd("D 0 1"), "0000000d"));
     assert(!strcmp(cmd("D 0 1 50"), "E timeout"));
     assert(!strcmp(cmd("B 09 2 1"), "E short burst at 1"));
+    assert(!strcmp(cmd("Q 1"), "K") && quad_on && regs[0x0C] == 1);
+    assert(!strcmp(cmd("R 03"), "deadbeef"));
+    assert(!strcmp(cmd("Q 0"), "K") && !quad_on && regs[0x0C] == 0);
+    quad_ok = 0;
+    assert(!strcmp(cmd("Q 1"), "E quad not supported") && regs[0x0C] == 0);
+    assert(!strcmp(cmd("Q 2"), "E bad command"));
     assert(!strcmp(cmd("X"), "E bad command"));
     assert(!strcmp(cmd("W 03"), "E bad command"));
     printf("bridge command tests passed (%u SPI frames)\n", frames);

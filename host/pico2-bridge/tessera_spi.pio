@@ -1,0 +1,25 @@
+; SPDX-FileCopyrightText: 2026 Tessera authors
+; SPDX-License-Identifier: Apache-2.0
+;
+; Tessera host link, mode 0, MSB first, SCK on side-set. The CPU drives CS_N and feeds bytes
+; (left-justified in the 32-bit TX FIFO word); autopull and autopush at 8 bits. Each half of an
+; SCK period is 4 PIO cycles, so SCK = PIO clock / 8 (7.5 MHz with the PIO at 60 MHz).
+; The out instruction sets MOSI with SCK low; the in instruction samples MISO as SCK rises
+; (Tessera launches its next MISO bit 3-4 of its clocks after that edge, so it is still settled).
+; While the TX FIFO is empty the out instruction stalls with SCK low.
+
+.program tessera_spi1
+.side_set 1
+.wrap_target
+    out pins, 1   side 0 [3]
+    in  pins, 1   side 1 [3]
+.wrap
+
+; Quad host link (VERSION 5, HOSTCFG = 1): 4 MOSI lanes out, 4 MISO lanes in, lane 3 = the most
+; significant bit of each nibble.
+.program tessera_spi4
+.side_set 1
+.wrap_target
+    out pins, 4   side 0 [3]
+    in  pins, 4   side 1 [3]
+.wrap

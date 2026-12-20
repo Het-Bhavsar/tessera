@@ -16,7 +16,7 @@ decoder), **whether the frame is intact** (a parameterised CRC unit) and **what 
 | Top level | `tt_um_tessera_het.v` | Register file, program loader, 24-pin crossbar (registered both ways), event fabric, CAPS/VERSION |
 | Input synchronisers | `sync2.v` | Two flops on every pin and on the host SPI lines before any logic reads them |
 | Timebase | `timebase.v` | 32-bit clock counter shared by every engine (wraps every ~71.6 s at 60 MHz) |
-| Host port | `host_spi.v` | SPI target, mode 0, SCK up to clk/8; 40-bit frames; returns a FIFO status byte in every frame and gates each push/pop on it (v2, 18 Dec) |
+| Host port | `host_spi.v` | SPI target, mode 0, SCK up to clk/8; 40-bit frames; returns a FIFO status byte in every frame and gates each push/pop on it (v2, 18 Dec); optional quad mode, 4 lanes each way, 10 SCK periods per frame (VERSION 5, 20 Dec) |
 | Engine × 3 (`NENG`) | `engine.v` | One 32-bit instruction per clock (jumps 2), X/Y/ISR/OSR/T registers, side-set and delay, 2-word TX FIFO and 16-word RX FIFO (since 20 Dec), absolute-time `waitt`, edge `stamp` |
 | Program memory | `imem.v`, `sram_bb.v` | One IHP 256 × 32 SRAM per engine; its output goes only into the instruction register |
 | Line coder | `linecoder.v` | Each data bit becomes 1-4 chips from a 16-bit table indexed by {previous bit, bit}; absolute or toggle mode; idle level; differential pair; bit stuffing after N ones (USB, HDLC) or N equal bits (CAN) |

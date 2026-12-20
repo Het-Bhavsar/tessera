@@ -5,7 +5,10 @@ Python API, so the pin plan lives in one reviewable table instead of in the GUI.
 
 Run (Linux), from this folder:
     source <efinity>/bin/setup.sh
-    python3 gen_interface.py
+    python3 gen_interface.py            # 60 MHz chip clock (the ASIC's)
+    python3 gen_interface.py --mhz 48   # 48 MHz: closes timing today (Efinity Fmax ~52-53 MHz on
+                                        # 2f36246); USB still exact (4 clocks per 12 Mbit/s bit),
+                                        # 10BASE-T needs 60. Also rewrites tessera_vaaman.sdc.
 
 Calls used (Efinity Python API user guide): DesignAPI, create, create_input_gpio,
 create_output_gpio, create_inout_gpio, create_pll_input_clock_gpio, create_block("PLL"),
@@ -24,6 +27,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 PLL = dict(REFCLK_SOURCE="EXTERNAL", REFCLK_FREQ="10.0",     # board oscillator on GPIOR_188
            M="96", N="1", O="1", CLKOUT0_DIV="16",            # 10 MHz x 96 = 960 MHz VCO, / 16 = 60 MHz
            CLKOUT0_PIN="clk", LOCKED_PIN="pll_locked")
+DIV_FOR_MHZ = {60: "16", 48: "20"}                            # same 960 MHz VCO, only the divider changes
 PLL_RESOURCE = "PLL_BR2"                                      # as in Vicharak's demos
 IOSTD = "3.3_V_LVTTL_/_LVCMOS"
 
@@ -33,7 +37,23 @@ def rows():
         return list(csv.DictReader(line for line in f if not line.startswith("#")))
 
 
+def write_sdc(mhz):
+    path = os.path.join(HERE, "tessera_vaaman.sdc")
+    with open(path) as f:
+        text = f.read()
+    text = re.sub(r"create_clock -period [0-9.]+", f"create_clock -period {1000.0 / mhz:.3f}", text)
+    text = re.sub(r"one [0-9]+ MHz clock", f"one {mhz} MHz clock", text)
+    with open(path, "w") as f:
+        f.write(text)
+
+
 def main():
+    import argparse
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--mhz", type=int, default=60, choices=sorted(DIV_FOR_MHZ))
+    mhz = ap.parse_args().mhz
+    PLL["CLKOUT0_DIV"] = DIV_FOR_MHZ[mhz]
+    write_sdc(mhz)
     sys.path.append(os.path.join(os.environ["EFXPT_HOME"], "bin"))
     from api_service.design import DesignAPI   # noqa: E402  (Efinity's own module)
 

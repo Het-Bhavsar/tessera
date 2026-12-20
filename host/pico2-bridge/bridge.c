@@ -2,7 +2,9 @@
 // SPDX-License-Identifier: Apache-2.0
 //
 // Commands (one per line, hex numbers, replies end with a newline):
-//   V                    -> tessera-bridge 2
+//   V                    -> tessera-bridge 3
+//   Q 0|1                -> K                      quad host link off/on (VERSION 5): writes
+//                                                  HOSTCFG in the current mode, then switches
 //   S hz                 -> actual hz (hex)              set the SPI clock (chip limit: clk/8)
 //   W aa vvvvvvvv        -> K                      register write
 //   R aa                 -> vvvvvvvv               register read
@@ -71,6 +73,14 @@ size_t bridge_command(const char *line, char *out, size_t n) {
         for (uint32_t i = 0; i < b; i++) {
             if (!parse(&p, &c)) return (size_t)snprintf(out, n, "E short burst at %lu", (unsigned long)i);
             bridge_write((uint8_t)a, c);
+        }
+        return (size_t)snprintf(out, n, "K");
+    case 'Q':
+        if (!parse(&p, &a) || a > 1) break;
+        bridge_write(0x0C, a);                            // HOSTCFG, still in the old mode
+        if (!bridge_set_quad((int)a)) {
+            if (a) bridge_write(0x0C, 0);                 // no quad wiring here: stay on one lane
+            return (size_t)snprintf(out, n, "E quad not supported");
         }
         return (size_t)snprintf(out, n, "K");
     case 'S':
