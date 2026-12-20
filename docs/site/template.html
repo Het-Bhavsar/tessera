@@ -1,0 +1,615 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tessera: one chip, any wire protocol</title>
+<meta name="description" content="Tessera is a programmable protocol chip: timing, bit shape, checksum and meaning are all software. Jane Street protocol emulator ASIC competition entry.">
+<style>
+:root {
+  --black: #000000;
+  --gray: #f5f5f7;
+  --ink: #1d1d1f;
+  --ink-2: #6e6e73;
+  --line: #d2d2d7;
+  --t-when: #2997ff;
+  --t-shape: #ff9f0a;
+  --t-check: #30d158;
+  --t-meaning: #bf5af2;
+  --font: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Helvetica Neue", "Inter", system-ui, sans-serif;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html { scroll-behavior: smooth; }
+body { font-family: var(--font); color: var(--ink); background: var(--black); -webkit-font-smoothing: antialiased; line-height: 1.47; font-size: 17px; letter-spacing: -0.022em; }
+a { color: var(--t-when); text-decoration: none; }
+a:hover { text-decoration: underline; }
+:focus-visible { outline: 2px solid var(--t-when); outline-offset: 3px; border-radius: 4px; }
+
+/* top bar */
+.bar { position: fixed; top: 0; left: 0; right: 0; z-index: 50; height: 48px; display: flex; align-items: center; justify-content: space-between; padding: 0 max(22px, calc(50% - 490px)); background: rgba(22,22,23,.82); backdrop-filter: saturate(180%) blur(20px); -webkit-backdrop-filter: saturate(180%) blur(20px); border-bottom: 1px solid rgba(255,255,255,.08); }
+.bar b { color: #f5f5f7; font-weight: 600; font-size: 19px; letter-spacing: -0.02em; }
+.bar nav { display: flex; gap: 26px; }
+.bar nav a { color: rgba(245,245,247,.8); font-size: 13px; letter-spacing: -0.01em; }
+.bar nav a:hover { color: #fff; text-decoration: none; }
+@media (max-width: 640px) { .bar nav a:not(.keep) { display: none; } }
+
+/* the 3D story */
+#story { position: relative; height: 520vh; background: var(--black); }
+#stage { position: sticky; top: 0; height: 100vh; overflow: hidden; }
+#gl { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+#fallback { display: none; position: absolute; inset: 0; align-items: center; justify-content: center; padding: 80px 24px; }
+#fallback img { max-width: min(980px, 100%); border-radius: 6px; }
+.step { position: absolute; left: 0; right: 0; text-align: center; padding: 0 24px; color: #f5f5f7; pointer-events: none; opacity: 0; will-change: opacity, transform; }
+.step.top { top: 14vh; }
+.step.bottom { bottom: 9vh; }
+.step h1 { font-size: clamp(56px, 11vw, 128px); font-weight: 700; letter-spacing: -0.045em; line-height: 1; }
+.step h2 { font-size: clamp(32px, 5.2vw, 64px); font-weight: 700; letter-spacing: -0.035em; line-height: 1.06; max-width: 15ch; margin: 0 auto; }
+.step p { font-size: clamp(19px, 2.1vw, 24px); color: #a1a1a6; max-width: 34ch; margin: 14px auto 0; line-height: 1.33; font-weight: 500; letter-spacing: -0.015em; }
+.step p.tagline { color: #f5f5f7; font-size: clamp(22px, 3vw, 32px); font-weight: 600; max-width: 26ch; }
+.step .small { font-size: 15px; color: #86868b; margin-top: 18px; font-weight: 400; }
+.scrim { position: absolute; left: 0; right: 0; bottom: 0; height: 52vh; background: linear-gradient(to top, rgba(0,0,0,.92) 0%, rgba(0,0,0,.7) 45%, rgba(0,0,0,0) 100%); pointer-events: none; opacity: 0; }
+.scrim.top { top: 0; bottom: auto; background: linear-gradient(to bottom, rgba(0,0,0,.92) 0%, rgba(0,0,0,.7) 45%, rgba(0,0,0,0) 100%); }
+.hint { position: absolute; bottom: 26px; left: 50%; transform: translateX(-50%); color: #86868b; font-size: 13px; opacity: 0; }
+.tag { position: absolute; top: 0; left: 0; transform: translate(-50%, -50%); pointer-events: none; white-space: nowrap; font-size: 14px; font-weight: 600; color: #f5f5f7; opacity: 0; padding: 6px 12px; border-radius: 980px; background: rgba(29,29,31,.72); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); border: 1px solid rgba(255,255,255,.12); }
+.tag i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 8px; vertical-align: 1px; }
+.tag span { color: #a1a1a6; font-weight: 500; margin-left: 6px; }
+@media (max-width: 640px) { .tag span { display: none; } .tag { font-size: 12px; } }
+
+/* light sections */
+section.light { background: var(--gray); padding: 120px 22px; }
+section.white { background: #fff; padding: 120px 22px; }
+section.dark { background: var(--black); color: #f5f5f7; padding: 120px 22px; }
+.wrap { max-width: 980px; margin: 0 auto; }
+.head { text-align: center; margin-bottom: 56px; }
+.head h2 { font-size: clamp(40px, 5.6vw, 64px); font-weight: 700; letter-spacing: -0.035em; line-height: 1.05; }
+.head p { font-size: clamp(19px, 2vw, 22px); color: var(--ink-2); max-width: 36ch; margin: 18px auto 0; line-height: 1.38; font-weight: 500; }
+section.dark .head p { color: #a1a1a6; }
+
+/* protocol picker */
+.pick { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-bottom: 36px; }
+.pick button, .codes button { font: inherit; font-size: 15px; padding: 9px 18px; border-radius: 980px; border: 1px solid var(--line); background: #fff; color: var(--ink); cursor: pointer; letter-spacing: -0.01em; }
+.pick button[aria-pressed="true"], .codes button[aria-pressed="true"] { background: var(--ink); color: #fff; border-color: var(--ink); }
+.vs { display: grid; grid-template-columns: 1fr 1.35fr; gap: 20px; }
+@media (max-width: 800px) { .vs { grid-template-columns: 1fr; } }
+.panel { background: #fff; border-radius: 28px; padding: 34px 32px; }
+section.white .panel { background: var(--gray); }
+.panel h3 { font-size: 24px; font-weight: 700; letter-spacing: -0.025em; }
+.panel .sub { color: var(--ink-2); font-size: 15px; margin-top: 4px; }
+.blocks { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 28px 0 22px; }
+.blocks div { border-radius: 14px; padding: 18px 8px; text-align: center; font-weight: 600; font-size: 15px; background: #e8e8ed; color: #86868b; transition: background .35s, color .35s; }
+.blocks div.on { background: var(--ink); color: #fff; }
+.verdict { font-size: 19px; font-weight: 600; letter-spacing: -0.02em; line-height: 1.3; }
+.verdict.no { color: #d70015; }
+.verdict.maybe { color: #b25000; }
+.verdict.yes { color: #1d1d1f; }
+.verdict + p { color: var(--ink-2); margin-top: 8px; font-size: 15px; }
+.layers { margin: 22px 0 6px; display: grid; gap: 10px; }
+.layer { display: grid; grid-template-columns: 112px 1fr; gap: 14px; align-items: baseline; padding: 12px 0; border-top: 1px solid #e8e8ed; }
+.layer:first-child { border-top: 0; }
+.layer b { font-size: 15px; font-weight: 600; display: flex; align-items: center; gap: 8px; }
+.layer b i { width: 9px; height: 9px; border-radius: 50%; flex: none; }
+.layer span { font-size: 15px; color: var(--ink); }
+.wave { width: 100%; height: auto; display: block; margin-top: 10px; }
+.wave .lbl { font-size: 11px; fill: #86868b; font-family: var(--font); }
+.cap { font-size: 13px; color: var(--ink-2); margin-top: 6px; }
+.evidence { display: inline-block; margin-top: 16px; font-size: 13px; color: var(--ink-2); }
+.evidence b { color: var(--ink); font-weight: 600; }
+
+/* line-coding lab */
+.lab { background: #fff; border-radius: 28px; padding: 36px 34px; }
+.codes { display: flex; flex-wrap: wrap; gap: 8px; }
+.row { display: flex; flex-wrap: wrap; gap: 26px; align-items: center; margin-top: 26px; }
+.row label { font-size: 15px; color: var(--ink-2); }
+.bits { font: inherit; font-size: 19px; font-weight: 600; letter-spacing: .08em; padding: 8px 14px; border: 1px solid var(--line); border-radius: 12px; width: 15ch; color: var(--ink); }
+.hex { font-size: 15px; color: var(--ink-2); }
+.hex b { font-size: 28px; color: var(--ink); font-weight: 700; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; display: block; }
+.editor { display: none; margin-top: 26px; gap: 30px; flex-wrap: wrap; }
+.editor.show { display: flex; }
+.editor .grp { display: flex; align-items: center; gap: 10px; }
+.editor .grp > span { font-size: 15px; font-weight: 600; width: 64px; }
+.chip { width: 40px; height: 40px; border-radius: 10px; border: 1px solid var(--line); background: #fff; cursor: pointer; font: inherit; font-weight: 600; font-size: 15px; color: var(--ink-2); }
+.chip[aria-pressed="true"] { background: var(--t-shape); color: #fff; border-color: var(--t-shape); }
+.labwave { margin-top: 30px; }
+
+/* compare table */
+.cmp { width: 100%; border-collapse: collapse; font-size: 16px; }
+.cmp th, .cmp td { text-align: left; padding: 18px 14px; vertical-align: top; border-bottom: 1px solid #424245; }
+.cmp thead th { font-size: 17px; font-weight: 600; color: #f5f5f7; border-bottom-color: #6e6e73; }
+.cmp thead th.us { color: #fff; }
+.cmp tbody th { font-weight: 600; color: #f5f5f7; width: 20%; }
+.cmp td { color: #a1a1a6; width: 26.6%; }
+.cmp td.us { color: #f5f5f7; }
+.scroll-x { overflow-x: auto; }
+.note { font-size: 13px; color: #86868b; margin-top: 18px; }
+
+/* proof */
+.stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 60px; }
+@media (max-width: 800px) { .stats { grid-template-columns: repeat(2, 1fr); row-gap: 34px; } }
+.stats div { text-align: center; }
+.stats b { display: block; font-size: clamp(40px, 5vw, 56px); font-weight: 700; letter-spacing: -0.04em; line-height: 1.05; }
+.stats b small { font-size: .45em; letter-spacing: -0.02em; font-weight: 600; }
+.stats span { font-size: 15px; color: var(--ink-2); display: block; max-width: 18ch; margin: 6px auto 0; }
+.status { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
+@media (max-width: 800px) { .status { grid-template-columns: 1fr; } }
+.status div { background: var(--gray); border-radius: 22px; padding: 26px 26px 28px; }
+.status h4 { font-size: 19px; font-weight: 600; letter-spacing: -0.02em; }
+.status p { font-size: 15px; color: var(--ink-2); margin-top: 8px; }
+.status .state { font-size: 13px; font-weight: 600; margin-top: 14px; }
+.state.done { color: #1d8f3c; }
+.state.next { color: #b25000; }
+.state.later { color: var(--ink-2); }
+.protos { columns: 3 220px; column-gap: 30px; margin-top: 54px; }
+.protos p { break-inside: avoid; padding: 10px 0; border-top: 1px solid #e8e8ed; font-size: 15px; }
+.protos p b { font-weight: 600; }
+.protos p span { color: var(--ink-2); }
+
+footer { background: var(--gray); color: var(--ink-2); font-size: 13px; padding: 36px 22px 60px; }
+footer .wrap { border-top: 1px solid var(--line); padding-top: 20px; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; }
+
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+</style>
+</head>
+<body>
+
+<header class="bar">
+  <b>Tessera</b>
+  <nav aria-label="Sections">
+    <a href="#compare">Compare</a>
+    <a href="#lab">Line coding</a>
+    <a href="#table">Versus</a>
+    <a href="#proof">Proof</a>
+    <a class="keep" href="https://github.com/Het-Bhavsar/tessera">GitHub</a>
+  </nav>
+</header>
+
+<main>
+<section id="story" aria-label="Tessera in 3D">
+  <div id="stage">
+    <canvas id="gl" aria-hidden="true"></canvas>
+    <div class="scrim" id="scrim-b"></div><div class="scrim top" id="scrim-t"></div>
+    <div id="fallback"><img alt="The Tessera chip layout" src="data:image/jpeg;base64,%%DIE%%"></div>
+
+    <div class="step top" data-step="0">
+      <h1>Tessera</h1>
+      <p class="tagline">One chip. Any wire protocol.</p>
+      <p class="small">An entry to Jane Street's protocol emulator ASIC competition, made through Tiny Tapeout on a 130 nm process.</p>
+    </div>
+    <div class="step bottom" data-step="1">
+      <h2>Most chips speak a fixed list of protocols.</h2>
+      <p>Each one is a circuit, designed in. If the protocol you need is not on the list, the chip cannot talk to it.</p>
+    </div>
+    <div class="step bottom" data-step="2">
+      <h2>Tessera has no protocol circuits at all.</h2>
+      <p>Inside are three small processors that drive the pins directly, each with its own program memory. This is the real layout, coloured by processor.</p>
+    </div>
+    <div class="step top" data-step="3">
+      <h2>Every protocol answers four questions.</h2>
+      <p>Tessera gives each one its own programmable hardware.</p>
+    </div>
+    <div class="step bottom" data-step="4">
+      <h2>Change the program. Not the chip.</h2>
+      <p>A protocol is a short program and a few settings. Twelve of the fifteen protocols it runs were added after the chip design was finished.</p>
+    </div>
+    <div class="hint" id="hint">Scroll</div>
+
+    <div class="tag" id="tag-e0"><i style="background:#64d2ff"></i>Processor 1</div>
+    <div class="tag" id="tag-e1"><i style="background:#ff375f"></i>Processor 2</div>
+    <div class="tag" id="tag-e2"><i style="background:#ffd60a"></i>Processor 3</div>
+    <div class="tag" id="tag-m"><i style="background:#8e8e93"></i>Program memory</div>
+    <div class="tag" id="tag-l0"><i style="background:var(--t-meaning)"></i>What do the bits mean?<span>Program</span></div>
+    <div class="tag" id="tag-l1"><i style="background:var(--t-check)"></i>Did it arrive intact?<span>Checksum unit</span></div>
+    <div class="tag" id="tag-l2"><i style="background:var(--t-shape)"></i>What does a bit look like?<span>Line coder table</span></div>
+    <div class="tag" id="tag-l3"><i style="background:var(--t-when)"></i>When does it move?<span>Shared clock</span></div>
+  </div>
+</section>
+
+<section class="light" id="compare">
+  <div class="wrap">
+    <div class="head">
+      <h2>Pick a protocol.</h2>
+      <p>See what a usual chip does with it, and what Tessera does instead.</p>
+    </div>
+    <div class="pick" role="group" aria-label="Protocol" id="pick"></div>
+    <div class="vs">
+      <div class="panel" aria-live="polite">
+        <h3>A usual microcontroller</h3>
+        <p class="sub">Fixed blocks for the most common protocols.</p>
+        <div class="blocks"><div id="b-uart">UART</div><div id="b-spi">SPI</div><div id="b-i2c">I2C</div></div>
+        <p class="verdict" id="v-word"></p>
+        <p id="v-text"></p>
+      </div>
+      <div class="panel" aria-live="polite">
+        <h3>Tessera</h3>
+        <p class="sub" id="t-sub"></p>
+        <div class="layers" id="t-layers"></div>
+        <svg class="wave" id="t-wave" viewBox="0 0 600 120" role="img" aria-label="Wire signal"></svg>
+        <p class="cap" id="t-cap"></p>
+        <p class="evidence" id="t-ev"></p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="white" id="lab">
+  <div class="wrap">
+    <div class="head">
+      <h2>A new wire format is 16 bits.</h2>
+      <p>The line coder turns each bit into a short pattern looked up in a table. Pick a format, type some bits, or make up your own.</p>
+    </div>
+    <div class="lab">
+      <div class="codes" role="group" aria-label="Line coding" id="codes"></div>
+      <div class="row">
+        <label>Bits <input class="bits" id="bits" value="10110010" maxlength="16" inputmode="numeric" aria-label="Bits to send"></label>
+        <div class="hex">Table value<b id="hexv">0x0000</b></div>
+        <div class="hex">Pattern length<b id="kv">1</b></div>
+        <div class="hex">A 1 in the pattern<b id="mv">sets high</b></div>
+      </div>
+      <div class="editor" id="editor" aria-label="Your own format">
+        <div class="grp"><span>Bit 0</span><button class="chip" data-b="0" data-i="0">0</button><button class="chip" data-b="0" data-i="1">0</button><button class="chip" data-b="0" data-i="2">0</button></div>
+        <div class="grp"><span>Bit 1</span><button class="chip" data-b="1" data-i="0">0</button><button class="chip" data-b="1" data-i="1">0</button><button class="chip" data-b="1" data-i="2">0</button></div>
+      </div>
+      <svg class="wave labwave" id="lab-wave" viewBox="0 0 900 150" role="img" aria-label="Line coding waveform"></svg>
+      <p class="cap" id="lab-cap"></p>
+    </div>
+  </div>
+</section>
+
+<section class="dark" id="table">
+  <div class="wrap">
+    <div class="head">
+      <h2>Three ways to speak to a wire.</h2>
+      <p>Where each part of a protocol lives.</p>
+    </div>
+    <div class="scroll-x">
+    <table class="cmp">
+      <thead><tr><th scope="col"></th><th scope="col">Fixed blocks<br><span style="font-weight:400;color:#86868b">a usual microcontroller</span></th><th scope="col">Programmable I/O<br><span style="font-weight:400;color:#86868b">such as Raspberry Pi PIO</span></th><th scope="col" class="us">Tessera</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">When bits move</th><td>Fixed in each block</td><td>Programmable: counted instruction by instruction</td><td class="us">Programmable: wait until an exact time on a shared clock</td></tr>
+        <tr><th scope="row">What a bit looks like</th><td>Fixed in each block</td><td>Written out as instructions in the program</td><td class="us">A 16-bit table in hardware, used for sending and receiving</td></tr>
+        <tr><th scope="row">Checksum</th><td>Fixed, where the block has one</td><td>Not in the pin hardware; done elsewhere, such as the CPU</td><td class="us">A checksum unit of any size from 1 to 32 bits, on the wire bits</td></tr>
+        <tr><th scope="row">Receiving</th><td>Fixed in each block</td><td>Written as a program</td><td class="us">The same table read backwards, with clock recovery</td></tr>
+        <tr><th scope="row">Program space</th><td>None</td><td>32 instructions shared by 4 state machines</td><td class="us">256 instructions for each processor</td></tr>
+        <tr><th scope="row">A protocol it was not built for</th><td>A new chip, or slow software toggling pins</td><td>A new program</td><td class="us">A new program and table values</td></tr>
+      </tbody>
+    </table>
+    </div>
+    <p class="note">PIO figures from the RP2350 datasheet, chapter 11.</p>
+  </div>
+</section>
+
+<section class="white" id="proof">
+  <div class="wrap">
+    <div class="head">
+      <h2>Tested before it is made.</h2>
+      <p>Every protocol is checked against a separate checker written from the protocol's own specification, not from Tessera's code.</p>
+    </div>
+    <div class="stats">
+      <div><b>15</b><span>protocols running as programs</span></div>
+      <div><b>12</b><span>of them added after the chip design was finished</span></div>
+      <div><b>62.8<small> MHz</small></b><span>top speed in the worst case (it runs at 60)</span></div>
+      <div><b>38 / 38</b><span>tests pass on the final chip netlist</span></div>
+    </div>
+    <div class="status">
+      <div><h4>Simulation and final netlist</h4><p>Python model and Verilog compared on every clock tick, formal proofs, and the same tests on the netlist after layout.</p><p class="state done">Done</p></div>
+      <div><h4>FPGA board</h4><p>The same design on a Vicharak Vaaman board, checked with a logic analyzer. Scripts are ready.</p><p class="state next">Next</p></div>
+      <div><h4>Real silicon</h4><p>About four designs from the competition are made on the March 2027 run.</p><p class="state later">If selected</p></div>
+    </div>
+    <div class="protos" id="protos"></div>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>Tessera by Het Bhavsar and Krupal. Open source under Apache-2.0.</span>
+    <span><a href="https://github.com/Het-Bhavsar/tessera">Source, tests and write-up on GitHub</a></span>
+  </div>
+</footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const DIE = "data:image/jpeg;base64,%%DIE%%";
+const FLOOR = "data:image/jpeg;base64,%%FLOOR%%";
+const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+/* ---------- waveform drawing (shared) ---------- */
+const NS = "http://www.w3.org/2000/svg";
+function el(tag, attrs, parent) { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; }
+// lanes: [{name, segs:[{v:0|1, w:units, hl:color?, mark:text?}]}]
+function drawWave(svg, lanes, opts = {}) {
+  svg.innerHTML = "";
+  const W = +svg.viewBox.baseVal.width, H = +svg.viewBox.baseVal.height;
+  const left = opts.labels ? 56 : 4, right = 4, laneH = (H - 10) / lanes.length;
+  const total = Math.max(...lanes.map(l => l.segs.reduce((s, g) => s + g.w, 0)));
+  const sx = (W - left - right) / total;
+  lanes.forEach((lane, li) => {
+    const top = 6 + li * laneH, hi = top + laneH * 0.18, lo = top + laneH * 0.78;
+    if (opts.labels) el("text", { x: 0, y: (hi + lo) / 2 + 4, class: "lbl" }, svg).textContent = lane.name;
+    let x = left;
+    lane.segs.forEach(g => {
+      if (g.hl) el("rect", { x, y: hi - 4, width: g.w * sx, height: lo - hi + 8, fill: g.hl, opacity: 0.16, rx: 3 }, svg);
+      if (g.mark) { const t = el("text", { x: x + g.w * sx / 2, y: lo + 15, class: "lbl", "text-anchor": "middle" }, svg); t.textContent = g.mark; }
+      x += g.w * sx;
+    });
+    let d = "", px = left, prev = null;
+    lane.segs.forEach(g => {
+      const y = g.v ? hi : lo;
+      if (prev === null) d += `M${px},${y}`; else if (prev !== g.v) d += `L${px},${y}`;
+      px += g.w * sx; d += `L${px},${y}`; prev = g.v;
+    });
+    const p = el("path", { d, fill: "none", stroke: lane.color || "#1d1d1f", "stroke-width": 2.2, "stroke-linejoin": "round" }, svg);
+    if (!reduce) { const L = p.getTotalLength(); p.style.strokeDasharray = L; p.style.strokeDashoffset = L; p.getBoundingClientRect(); p.style.transition = "stroke-dashoffset 1.1s cubic-bezier(.3,.7,.2,1)"; p.style.strokeDashoffset = 0; }
+  });
+}
+const seg = (v, w = 1, hl, mark) => ({ v, w, hl, mark });
+const bitsOf = (n, len, lsbFirst) => { const b = []; for (let i = 0; i < len; i++) b.push((n >> (lsbFirst ? i : len - 1 - i)) & 1); return b; };
+
+/* ---------- line coder: the same table format as the chip ---------- */
+function tableOf(entries) { let t = 0; for (const [key, chips] of Object.entries(entries)) { const [p, b] = key.split(",").map(Number); const e = p << 1 | b; chips.forEach((c, i) => { t |= c << (4 * e + i); }); } return t >>> 0; }
+function all(f) { const o = {}; for (const p of [0, 1]) for (const b of [0, 1]) o[p + "," + b] = f(p, b); return o; }
+const CODES = {
+  "NRZ": { t: tableOf(all((p, b) => [b])), k: 1, tog: 0, note: "Plain high for 1, low for 0. Used by UART, SPI and CAN." },
+  "NRZI": { t: tableOf(all((p, b) => [1 - b])), k: 1, tog: 1, note: "A 0 flips the line, a 1 leaves it alone. Used by USB." },
+  "Manchester": { t: tableOf(all((p, b) => b ? [0, 1] : [1, 0])), k: 2, tog: 0, note: "Every bit has an edge in the middle, so the receiver can find the clock. Used by 10BASE-T Ethernet and DALI." },
+  "Differential Manchester": { t: tableOf(all((p, b) => b ? [0, 1] : [1, 1])), k: 2, tog: 1, note: "Always an edge in the middle; a 0 adds one at the start. Polarity does not matter." },
+  "Biphase mark": { t: tableOf(all((p, b) => b ? [1, 1] : [1, 0])), k: 2, tog: 1, note: "An edge at every bit start; a 1 adds one in the middle. Used by S/PDIF audio." },
+  "Miller": { t: tableOf({ "0,1": [0, 1], "1,1": [0, 1], "0,0": [1, 0], "1,0": [0, 0] }), k: 2, tog: 1, note: "Fewer edges than Manchester: the pattern depends on the previous bit too." },
+  "WS2812 LEDs": { t: tableOf(all((p, b) => b ? [1, 1, 0] : [1, 0, 0])), k: 3, tog: 0, note: "A short pulse for 0, a long one for 1. Added after the chip design was finished, as this one table value." },
+  "Your own": { custom: true, note: "Click the squares to choose the pattern for a 0 and a 1. The table value updates; a chip loaded with it would send and receive this format." }
+};
+let custom = { 0: [1, 0, 0], 1: [1, 1, 1] };
+function encode(bits, code) {
+  let lvl = 0, prev = 0; const out = [];
+  bits.forEach((b, i) => {
+    const e = prev << 1 | b; const chips = [];
+    for (let c = 0; c < code.k; c++) chips.push((code.t >> (4 * e + c)) & 1);
+    chips.forEach((c, ci) => { lvl = code.tog ? lvl ^ c : c; out.push(seg(lvl, 1, i % 2 ? "#ff9f0a" : null, ci === 0 ? String(b) : "")); });
+    prev = b;
+  });
+  return out;
+}
+function codeFor(name) {
+  if (!CODES[name].custom) return CODES[name];
+  const k = 3; return { t: tableOf(all((p, b) => custom[b])), k, tog: 0, note: CODES[name].note };
+}
+
+/* ---------- protocol picker ---------- */
+function uartSegs(byte, stop = 1) { const s = [seg(1, 2), seg(0, 1, "#2997ff", "start")]; bitsOf(byte, 8, true).forEach(b => s.push(seg(b, 1, null))); for (let i = 0; i < stop; i++) s.push(seg(1, 1, "#2997ff", i ? "" : "stop")); s.push(seg(1, 2)); return s; }
+function stuffCAN(bits) { const out = []; let run = 0, last = -1; bits.forEach(b => { out.push(seg(b, 1)); run = b === last ? run + 1 : 1; last = b; if (run === 5) { out.push(seg(1 - b, 1, "#ff9f0a", "stuff")); last = 1 - b; run = 1; } }); return out; }
+function nrzi(bits, stuffAfterOnes) { let lvl = 1, ones = 0; const out = []; const push = (b, hl, mark) => { if (b === 0) lvl ^= 1; out.push(seg(lvl, 1, hl, mark)); }; bits.forEach(b => { push(b); ones = b ? ones + 1 : 0; if (ones === stuffAfterOnes) { push(0, "#ff9f0a", "stuff"); ones = 0; } }); return out; }
+function manch(bits, oneRising = true) { const o = []; bits.forEach(b => { const r = oneRising ? b : 1 - b; o.push(seg(r ? 0 : 1), seg(r ? 1 : 0)); }); return o; }
+function clockLanes(bytes, cpol = 0) { const sck = [seg(cpol, 2)], mosi = [seg(0, 2)]; bytes.forEach(by => bitsOf(by, 8, false).forEach(b => { sck.push(seg(cpol, 1), seg(1 - cpol, 1)); mosi.push(seg(b, 2)); })); sck.push(seg(cpol, 2)); mosi.push(seg(0, 2)); return [sck, mosi]; }
+
+const PROTOS = [
+  { id: "UART", use: "serial consoles", mcu: "yes", why: "A UART block is built in.",
+    layers: ["A bit every 8.68 µs at 115,200 baud", "Plain high and low (NRZ)", "None, or a parity bit", "Start bit, 8 data bits, stop bit"],
+    lanes: () => [{ name: "TX", segs: uartSegs(0x48) }], cap: "The letter H, least significant bit first.", ev: "Simulation and final netlist, at 3 Mbaud, 1 Mbaud and 115,200 baud" },
+  { id: "SPI", use: "flash, sensors, displays", mcu: "yes", why: "An SPI block is built in.",
+    layers: ["A clock edge every 133 ns at 3.75 MHz", "Plain high and low, one clock pin and one data pin", "None", "Bytes shifted out on one clock edge, in on the other"],
+    lanes: () => { const [s, m] = clockLanes([0x9F]); return [{ name: "SCK", segs: s }, { name: "MOSI", segs: m }]; }, cap: "The byte 0x9F in mode 0. All four modes are tested.", ev: "Simulation and final netlist, modes 0 to 3, host and device" },
+  { id: "I2C", use: "sensors, EEPROMs", mcu: "yes", why: "An I2C block is built in.",
+    layers: ["400 kHz, the clock stretches if the device holds it", "Open drain: pull low or let go", "None; every byte gets an acknowledge", "Start, address, read or write, data, stop"],
+    lanes: () => { const scl = [seg(1, 2), seg(1, 1)], sda = [seg(1, 2), seg(0, 1, "#2997ff", "start")]; bitsOf(0xA0, 8, false).concat([0]).forEach((b, i) => { scl.push(seg(0, 1), seg(1, 1)); sda.push(seg(b, 2, i === 8 ? "#30d158" : null, i === 8 ? "ack" : "")); }); scl.push(seg(0, 1), seg(1, 2)); sda.push(seg(0, 1), seg(1, 2)); return [{ name: "SCL", segs: scl }, { name: "SDA", segs: sda }]; },
+    cap: "Start, then address 0x50 for writing, then the device's acknowledge.", ev: "Simulation and final netlist; reads, repeated start and clock stretching added after the design was finished" },
+  { id: "CAN", use: "cars, machines", mcu: "maybe", why: "Only on chips that include a CAN controller.",
+    layers: ["A bit every 2 µs at 500 kbit/s", "NRZ, plus an extra opposite bit after 5 equal bits", "CRC-15, computed on chip", "Identifier, length, data, acknowledge slot"],
+    lanes: () => [{ name: "CAN", segs: [seg(1, 2)].concat(stuffCAN([0].concat(bitsOf(0x020, 11, false))), [seg(1, 2)]) }], cap: "Start of frame and identifier 0x020. The highlighted bits are added by the line coder and removed again on receive.", ev: "Simulation and final netlist, with two senders competing for the bus" },
+  { id: "USB", use: "USB devices", mcu: "maybe", why: "Only on chips with a USB controller and transceiver.",
+    layers: ["12 Mbit/s or 1.5 Mbit/s", "NRZI, plus a 0 after six 1s", "CRC-5 for tokens, CRC-16 for data", "Sync, packet ID, data, end of packet"],
+    lanes: () => [{ name: "D+", segs: [seg(1, 1)].concat(nrzi([0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1], 6), [seg(0, 2, "#2997ff", "end")]) }], cap: "The sync pattern, then eight 1s: the line coder adds a 0 after the sixth. Signal level; a real USB port needs a transceiver.", ev: "Simulation and final netlist, sending and receiving" },
+  { id: "Ethernet", use: "10BASE-T networking", mcu: "maybe", why: "Only with an Ethernet controller and a separate PHY chip.",
+    layers: ["A bit every 100 ns at 10 Mbit/s", "Manchester: an edge in every bit", "CRC-32 frame check, computed on chip", "Preamble, addresses, length, data"],
+    lanes: () => [{ name: "TX", segs: [seg(0, 1)].concat(manch(bitsOf(0xD5, 8, true)), [seg(0, 1)]) }], cap: "The start-of-frame byte 0xD5. Needs a transformer on the board.", ev: "Simulation and final netlist, sending and receiving" },
+  { id: "WS2812", use: "RGB LED strips", mcu: "no", why: "No block for it. Usually done with timer or SPI tricks, or by software toggling a pin.",
+    layers: ["A bit every 1.2 µs", "A table value: short pulse for 0, long pulse for 1", "None", "24 bits of colour per LED, then a pause to latch"],
+    lanes: () => [{ name: "DIN", segs: [seg(0, 2)].concat(encode(bitsOf(0xA5, 8, false), CODES["WS2812 LEDs"]).map(s => ({ ...s, hl: null })), [seg(0, 3)]) }], cap: "The byte 0xA5. Added after the chip design was finished: one table value and a 9-instruction program.", ev: "Simulation and final netlist, checked against the LED datasheet timing" },
+  { id: "DMX512", use: "stage lighting", mcu: "maybe", why: "A UART can do it with workarounds for the long break at the start.",
+    layers: ["A bit every 4 µs, a break of 176 µs", "Plain high and low", "None", "Break, mark, start code, up to 512 slots"],
+    lanes: () => [{ name: "DMX", segs: [seg(1, 2), seg(0, 10, "#2997ff", "break"), seg(1, 2, null, "mark")].concat(uartSegs(0x00, 2).slice(1)) }], cap: "The break, the mark after break, and the start code.", ev: "Simulation and final netlist, received by a second processor" },
+  { id: "1-Wire", use: "temperature sensors", mcu: "no", why: "No block for it. Usually software toggling a pin with careful timing.",
+    layers: ["Time slots of 60 µs, a reset of 480 µs", "Open drain: a short low is 1, a long low is 0", "CRC-8, computed on chip", "Reset, presence, ROM command, data"],
+    lanes: () => [{ name: "DQ", segs: [seg(1, 2), seg(0, 8, "#2997ff", "reset"), seg(1, 1), seg(0, 3, "#30d158", "presence"), seg(1, 3), seg(0, 0.4), seg(1, 1.6, null, "1"), seg(0, 1.6), seg(1, 0.4, null, "0"), seg(0, 0.4), seg(1, 1.6, null, "1"), seg(1, 1)] }], cap: "Reset, the sensor's presence pulse, then write slots 1, 0, 1.", ev: "Simulation and final netlist, against a DS18B20-like device model" },
+  { id: "DALI", use: "building lighting", mcu: "no", why: "No block for it. Usually a UART at an odd speed or software.",
+    layers: ["A bit every 833 µs at 1,200 bit/s", "Manchester, idle high", "None", "Address byte, command byte; replies from the lamp"],
+    lanes: () => [{ name: "DALI", segs: [seg(1, 2)].concat(manch([1].concat(bitsOf(0xFE, 8, false))), [seg(1, 3)]) }], cap: "Start bit and an address byte. The same table also decodes the lamp's answer.", ev: "Simulation at full speed; final netlist at 20 times speed" },
+  { id: "TV remote", use: "NEC infrared", mcu: "no", why: "No block for it. Needs a timer for the 38 kHz carrier plus software.",
+    layers: ["A 38 kHz carrier, made by the program's timing", "Bursts of carrier and gaps", "Each byte is followed by its inverse", "Leader, address, command"],
+    lanes: () => { const s = []; const burst = n => { for (let i = 0; i < n; i++) s.push(seg(1, 0.25), seg(0, 0.25)); }; s.push(seg(0, 1)); burst(16); s.push(seg(0, 4, null, "leader")); [1, 0, 1].forEach(b => { burst(2); s.push(seg(0, b ? 3 : 1, null, String(b))); }); return [{ name: "IR", segs: s }]; }, cap: "Not to scale: the carrier is much finer than shown.", ev: "Simulation at full speed; final netlist at 20 times speed" },
+  { id: "Next year's protocol", use: "one nobody has written yet", mcu: "no", why: "Needs a new chip.",
+    layers: ["Any timing the clock can count", "Any pattern a 16-bit table can describe", "Any CRC from 1 to 32 bits", "Whatever the program says"],
+    lanes: () => [{ name: "?", segs: [seg(0, 1)].concat(encode([1, 0, 1, 1, 0], { t: tableOf(all((p, b) => b ? [1, 0, 1] : [0, 1, 1])), k: 3, tog: 0 }).map(s => ({ ...s, hl: null })), [seg(0, 1)]) }], cap: "A made-up format. The tests do exactly this: they define a coding the chip was never told about and send it.", ev: "A coding defined inside a test is sent and received on the final netlist" }
+];
+const LAYER_NAMES = [["When", "var(--t-when)"], ["Bit shape", "var(--t-shape)"], ["Checksum", "var(--t-check)"], ["Meaning", "var(--t-meaning)"]];
+const pick = document.getElementById("pick");
+function showProto(p) {
+  pick.querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", b.textContent === p.id));
+  const built = { UART: "b-uart", SPI: "b-spi", I2C: "b-i2c" }[p.id];
+  ["b-uart", "b-spi", "b-i2c"].forEach(id => document.getElementById(id).classList.toggle("on", id === built));
+  const v = document.getElementById("v-word");
+  v.className = "verdict " + p.mcu;
+  v.textContent = { yes: "Built in.", maybe: "Only on some chips.", no: "Not supported." }[p.mcu];
+  document.getElementById("v-text").textContent = p.why;
+  document.getElementById("t-sub").textContent = `${p.id} for ${p.use}: a program and settings.`;
+  document.getElementById("t-layers").innerHTML = p.layers.map((t, i) => `<div class="layer"><b><i style="background:${LAYER_NAMES[i][1]}"></i>${LAYER_NAMES[i][0]}</b><span>${t}</span></div>`).join("");
+  const lanes = p.lanes(); const svg = document.getElementById("t-wave");
+  svg.setAttribute("viewBox", `0 0 600 ${lanes.length > 1 ? 150 : 96}`);
+  drawWave(svg, lanes, { labels: true });
+  document.getElementById("t-cap").textContent = p.cap;
+  document.getElementById("t-ev").innerHTML = `<b>Tested:</b> ${p.ev}`;
+}
+PROTOS.forEach((p, i) => { const b = document.createElement("button"); b.textContent = p.id; b.onclick = () => showProto(p); pick.appendChild(b); });
+
+/* ---------- line-coding lab ---------- */
+const codesEl = document.getElementById("codes"), bitsEl = document.getElementById("bits");
+let current = "Manchester";
+function renderLab() {
+  codesEl.querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", b.textContent === current));
+  const code = codeFor(current);
+  document.getElementById("editor").classList.toggle("show", !!CODES[current].custom);
+  document.querySelectorAll(".chip").forEach(c => { const on = custom[c.dataset.b][c.dataset.i]; c.setAttribute("aria-pressed", !!on); c.textContent = on; });
+  const bits = (bitsEl.value.replace(/[^01]/g, "") || "0").split("").map(Number);
+  document.getElementById("hexv").textContent = "0x" + code.t.toString(16).toUpperCase().padStart(4, "0");
+  document.getElementById("kv").textContent = code.k;
+  document.getElementById("mv").textContent = code.tog ? "flips the line" : "sets it high";
+  drawWave(document.getElementById("lab-wave"), [{ name: "line", segs: encode(bits, code), color: "#1d1d1f" }]);
+  document.getElementById("lab-cap").textContent = CODES[current].note;
+}
+Object.keys(CODES).forEach(n => { const b = document.createElement("button"); b.textContent = n; b.onclick = () => { current = n; renderLab(); }; codesEl.appendChild(b); });
+bitsEl.addEventListener("input", () => { bitsEl.value = bitsEl.value.replace(/[^01]/g, ""); renderLab(); });
+document.querySelectorAll(".chip").forEach(c => c.onclick = () => { custom[c.dataset.b][c.dataset.i] ^= 1; renderLab(); });
+
+/* ---------- protocol list ---------- */
+document.getElementById("protos").innerHTML = [
+  ["UART", "serial ports"], ["SPI, host and device", "flash, sensors"], ["I2C", "sensors, EEPROMs"], ["JTAG", "chip testing"],
+  ["SWD", "ARM debugging"], ["PS/2", "keyboards"], ["CAN", "cars, machines"], ["USB", "low and full speed"],
+  ["10BASE-T", "Ethernet"], ["WS2812", "LED strips"], ["DMX512", "stage lighting"], ["1-Wire", "temperature sensors"],
+  ["DALI", "building lighting"], ["NEC infrared", "TV remotes"], ["Six line codings", "plus one made up in a test"]
+].map(([a, b]) => `<p><b>${a}</b> <span>${b}</span></p>`).join("");
+
+/* ---------- 3D story ---------- */
+const steps = [...document.querySelectorAll(".step")];
+const tags = Object.fromEntries([...document.querySelectorAll(".tag")].map(t => [t.id, t]));
+const story = document.getElementById("story");
+let progress = 0;
+function storyProgress() { const r = story.getBoundingClientRect(); const span = story.offsetHeight - innerHeight; return Math.min(1, Math.max(0, -r.top / span)); }
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const ramp = (p, a, b) => clamp((p - a) / (b - a));
+const ease = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+const lerp = (a, b, t) => a + (b - a) * t;
+// visibility windows for the five captions
+const WIN = [[-1, 0, .06, .12], [.12, .16, .24, .29], [.29, .33, .46, .51], [.51, .55, .76, .8], [.82, .87, 1.1, 1.2]];
+function stepOpacity(i, p) { const [a, b, c, d] = WIN[i]; return p < a || p > d ? 0 : p < b ? (p - a) / (b - a) : p <= c ? 1 : 1 - (p - c) / (d - c); }
+
+function initGL() {
+  if (!window.THREE) throw new Error("no three");
+  const canvas = document.getElementById("gl");
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false });
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  renderer.outputEncoding = THREE.sRGBEncoding;
+  renderer.setClearColor(0x000000, 1);
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(32, 1, 0.1, 200);
+  const loader = new THREE.TextureLoader();
+  const dieTex = loader.load(DIE, () => draw()); dieTex.encoding = THREE.sRGBEncoding; dieTex.anisotropy = renderer.capabilities.getMaxAnisotropy();
+  const floorTex = loader.load(FLOOR, () => draw()); floorTex.encoding = THREE.sRGBEncoding; floorTex.anisotropy = dieTex.anisotropy;
+
+  scene.add(new THREE.AmbientLight(0xffffff, 0.35));
+  const key = new THREE.DirectionalLight(0xffffff, 0.95); key.position.set(-6, 14, 10); scene.add(key);
+  const rim = new THREE.DirectionalLight(0x88aaff, 0.6); rim.position.set(10, 4, -12); scene.add(rim);
+
+  const chip = new THREE.Group(); scene.add(chip);
+  const DW = 16, DH = 16 * 710.64 / 1724.16;   // the die, to scale
+  // package
+  const pkg = new THREE.Mesh(new THREE.BoxGeometry(DW + 3.4, 0.9, DH + 3.4), new THREE.MeshStandardMaterial({ color: 0x0a0a0b, roughness: 0.62, metalness: 0.15 }));
+  pkg.position.y = -0.45; chip.add(pkg);
+  const cavity = new THREE.Mesh(new THREE.BoxGeometry(DW + 1.6, 0.02, DH + 1.6), new THREE.MeshStandardMaterial({ color: 0x141416, roughness: 0.85 }));
+  cavity.position.y = 0.011; chip.add(cavity);
+  // gold pads and bond wires
+  const gold = new THREE.MeshStandardMaterial({ color: 0xd4a94f, roughness: 0.3, metalness: 1 });
+  const padGeo = new THREE.BoxGeometry(0.34, 0.04, 0.8);
+  const wireMat = new THREE.MeshStandardMaterial({ color: 0xe8c372, roughness: 0.25, metalness: 1 });
+  const N = 20;
+  for (const side of [-1, 1]) for (let i = 0; i < N; i++) {
+    const x = -DW / 2 + 0.5 + i * (DW - 1) / (N - 1);
+    const pad = new THREE.Mesh(padGeo, gold); pad.position.set(x * 1.06, 0.02, side * (DH / 2 + 1.25)); chip.add(pad);
+    const a = new THREE.Vector3(x, 0.14, side * (DH / 2 - 0.12)), b = new THREE.Vector3(x * 1.06, 0.05, side * (DH / 2 + 1.05));
+    const mid = a.clone().lerp(b, 0.4); mid.y = 0.75;
+    const tube = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([a, mid, b]), 16, 0.016, 5, false), wireMat); chip.add(tube);
+  }
+  for (const side of [-1, 1]) for (let i = 0; i < 6; i++) {
+    const z = -DH / 2 + 0.6 + i * (DH - 1.2) / 5;
+    const pad = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.04, 0.34), gold); pad.position.set(side * (DW / 2 + 1.25), 0.02, z); chip.add(pad);
+  }
+  // the die: real layout on top
+  const sideMat = new THREE.MeshStandardMaterial({ color: 0x3a3a3c, roughness: 0.4, metalness: 0.5 });
+  const dieTop = new THREE.MeshStandardMaterial({ map: dieTex, roughness: 0.35, metalness: 0.35, emissive: 0xffffff, emissiveMap: dieTex, emissiveIntensity: 0.18 });
+  const die = new THREE.Mesh(new THREE.BoxGeometry(DW, 0.12, DH), [sideMat, sideMat, dieTop, sideMat, sideMat, sideMat]);
+  die.position.y = 0.08; chip.add(die);
+  const floorMat = new THREE.MeshBasicMaterial({ map: floorTex, transparent: true, opacity: 0 });
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(DW, DH), floorMat); floor.rotation.x = -Math.PI / 2; floor.position.y = 0.145; chip.add(floor);
+
+  // four layers
+  const LCOL = [0xbf5af2, 0x30d158, 0xff9f0a, 0x2997ff];   // meaning, check, shape, when (top to bottom)
+  function layerTexture(kind, col) {
+    const c = document.createElement("canvas"); c.width = 1024; c.height = 422; const g = c.getContext("2d");
+    const css = "#" + col.toString(16).padStart(6, "0");
+    g.fillStyle = "rgba(255,255,255,0.03)"; g.fillRect(0, 0, 1024, 422);
+    g.strokeStyle = css; g.fillStyle = css; g.lineWidth = 3;
+    if (kind === 3) { for (let x = 24; x < 1024; x += 24) { g.globalAlpha = x % 120 === 0 ? .9 : .35; g.beginPath(); g.moveTo(x, 0); g.lineTo(x, x % 120 === 0 ? 70 : 34); g.stroke(); g.beginPath(); g.moveTo(x, 422); g.lineTo(x, 422 - (x % 120 === 0 ? 70 : 34)); g.stroke(); } }
+    if (kind === 2) { g.globalAlpha = .85; g.lineWidth = 5; for (let r = 0; r < 3; r++) { const y0 = 110 + r * 100; g.beginPath(); let lvl = 0, x = 40; g.moveTo(x, y0 + 30); const pat = [0, 1, 1, 0, 1, 0, 0, 1, 0, 1, 1, 0, 1, 0, 0, 1, 1, 0, 1, 0, 0, 1, 0, 1, 1, 0, 1, 0, 0, 1, 1, 0, 1, 0, 0, 1]; pat.forEach(v => { const y = v ? y0 - 30 : y0 + 30; g.lineTo(x, y); x += 26; g.lineTo(x, y); }); g.stroke(); } }
+    if (kind === 1) { g.globalAlpha = .7; g.font = "600 34px -apple-system, Helvetica, sans-serif"; const hex = "0123456789ABCDEF"; for (let y = 70; y < 422; y += 64) for (let x = 30; x < 1000; x += 120) { let s = ""; for (let k = 0; k < 4; k++) s += hex[(x * 7 + y * 13 + k * 5) % 16]; g.fillText(s, x, y); } }
+    if (kind === 0) { g.globalAlpha = .8; const lens = [520, 380, 610, 300, 440, 560, 260, 480]; lens.forEach((L, i) => { g.fillRect(60 + (i % 3) * 40, 52 + i * 42, L, 14); }); }
+    g.globalAlpha = 1; g.lineWidth = 6; g.strokeRect(3, 3, 1018, 416);
+    const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding; t.anisotropy = dieTex.anisotropy; return t;
+  }
+  const layers = LCOL.map((col, i) => {
+    const m = new THREE.MeshBasicMaterial({ map: layerTexture(i, col), transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide });
+    const glass = new THREE.MeshPhysicalMaterial({ color: col, transparent: true, opacity: 0, roughness: 0.15, metalness: 0, clearcoat: 1, depthWrite: false });
+    const g = new THREE.Group();
+    const slab = new THREE.Mesh(new THREE.BoxGeometry(DW, 0.06, DH), glass);
+    const face = new THREE.Mesh(new THREE.PlaneGeometry(DW, DH), m); face.rotation.x = -Math.PI / 2; face.position.y = 0.035;
+    g.add(slab, face); g.userData = { glass, m }; g.position.y = 0.15; chip.add(g); return g;
+  });
+
+  const anchors = {
+    "tag-e0": new THREE.Vector3(-DW * 0.36, 0.2, -DH * 0.12), "tag-e1": new THREE.Vector3(-DW * 0.02, 0.2, -DH * 0.02),
+    "tag-e2": new THREE.Vector3(DW * 0.36, 0.2, -DH * 0.12), "tag-m": new THREE.Vector3(DW * 0.0, 0.2, DH * 0.41)
+  };
+
+  function resize() { const w = canvas.clientWidth, h = canvas.clientHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); camera.userData.fit = w / h < 0.7 ? 2.6 : w / h < 1 ? 1.9 : w / h < 1.4 ? 1.3 : 1; draw(); }
+  const t0 = performance.now();
+  function draw() {
+    const p = progress, now = (performance.now() - t0) / 1000, fit = camera.userData.fit || 1;
+    // camera path: hero three-quarter view -> top-down on the die -> side view of the layers -> back
+    const pTop = ease(ramp(p, .14, .33)), pSide = ease(ramp(p, .5, .62)), pBack = ease(ramp(p, .8, .95));
+    let dist = lerp(lerp(31, 27, pTop), 37, pSide); dist = lerp(dist, 31, pBack); dist *= fit;
+    let elev = lerp(lerp(0.62, 1.48, pTop), 0.36, pSide); elev = lerp(elev, 0.62, pBack);
+    const spin = reduce ? 0 : (1 - pTop) * Math.sin(now * 0.25) * 0.35 + pBack * Math.sin(now * 0.25) * 0.2;
+    let az = lerp(lerp(-0.5, 0, pTop), -0.42, pSide); az = lerp(az, -0.5, pBack); az += spin;
+    // the point the camera circles: raised in the hero and side views so the chip sits low in the
+    // frame, moved toward the viewer in the top view so the die sits above the caption
+    const ty = lerp(lerp(lerp(3.2, 0, pTop), 5.2, pSide), 1.6, pBack), tz = lerp(0, 3.0, pTop) * (1 - pSide);
+    camera.position.set(Math.sin(az) * Math.cos(elev) * dist, ty + Math.sin(elev) * dist, tz + Math.cos(az) * Math.cos(elev) * dist);
+    camera.lookAt(0, ty, tz);
+    floorMat.opacity = ramp(p, .3, .38) * (1 - ramp(p, .5, .56));
+    // layers rise one by one, then settle back
+    layers.forEach((g, i) => {
+      const k = 3 - i;  // bottom (when) first
+      const rise = ease(ramp(p, .53 + k * .045, .6 + k * .045)), fall = ease(ramp(p, .8, .9));
+      const h = rise * (1 - fall);
+      g.position.y = 0.15 + h * (0.9 + k * (canvas.clientWidth < 700 ? 2.3 : 1.35));
+      g.userData.glass.opacity = 0.18 * h; g.userData.m.opacity = 0.95 * h;
+    });
+    die.material[2].emissiveIntensity = 0.18 + 0.25 * ramp(p, .86, .92) * (1 - ramp(p, .94, 1));
+    renderer.render(scene, camera);
+    // captions and tags
+    steps.forEach((s, i) => { const o = stepOpacity(i, p); s.style.opacity = o; s.style.transform = `translateY(${(1 - o) * 12}px)`; });
+    document.getElementById("hint").style.opacity = 1 - ramp(p, 0.01, 0.05);
+    document.getElementById("scrim-b").style.opacity = Math.max(stepOpacity(1, p), stepOpacity(2, p), stepOpacity(4, p));
+    document.getElementById("scrim-t").style.opacity = Math.max(stepOpacity(0, p), stepOpacity(3, p)) * 0.9;
+    const proj = v => { const w = v.clone(); chip.localToWorld(w); w.project(camera); return [(w.x + 1) / 2 * canvas.clientWidth, (1 - w.y) / 2 * canvas.clientHeight]; };
+    const eo = ramp(p, .36, .4) * (1 - ramp(p, .47, .5));
+    for (const id in anchors) { const [x, y] = proj(anchors[id]); tags[id].style.transform = `translate(${x}px, ${y}px) translate(-50%, -50%)`; tags[id].style.opacity = eo; }
+    layers.forEach((g, i) => {
+      const k = 3 - i, t = tags["tag-l" + i];
+      const narrow = canvas.clientWidth < 700;
+      const v = narrow ? new THREE.Vector3(0, g.position.y + 0.1, -DH / 2) : new THREE.Vector3(DW / 2 + 0.4, g.position.y, 0);
+      const [x, y] = proj(v);
+      t.style.transform = narrow ? `translate(${x}px, ${y}px) translate(-50%, -110%)` : `translate(${x}px, ${y}px) translate(0, -50%)`;
+      t.style.opacity = ramp(p, .57 + k * .045, .61 + k * .045) * (1 - ramp(p, .77, .8));
+    });
+  }
+  addEventListener("resize", resize); resize();
+  let pending = false;
+  addEventListener("scroll", () => { progress = storyProgress(); if (!pending) { pending = true; requestAnimationFrame(() => { pending = false; draw(); }); } }, { passive: true });
+  if (!reduce) (function loop() { if (progress < 0.33 || progress > 0.8) draw(); requestAnimationFrame(loop); })();
+}
+try { initGL(); } catch (e) {
+  document.getElementById("gl").style.display = "none"; document.getElementById("fallback").style.display = "flex";
+  steps.forEach((s, i) => s.style.opacity = i === 0 ? 1 : 0);
+}
+progress = storyProgress();
+showProto(PROTOS[3]); renderLab();
+</script>
+</body>
+</html>

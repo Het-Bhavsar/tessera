@@ -8,7 +8,7 @@ repo's tests and CI runs; nothing is claimed beyond its level.*
 | | |
 |---|---|
 | What | 3 protocol engines, a table-driven line coder **and** decoder, a parameterised CRC unit and absolute-time I/O, on 8 × 4 tiles of IHP SG13CMOS5L |
-| Protocols | 15 protocols, from UART to USB, CAN, 10BASE-T, WS2812, DALI and NEC IR, all firmware; 13 of them added after the engines' Verilog was finished, with no RTL change |
+| Protocols | 15 protocols, from UART to USB, CAN, 10BASE-T, WS2812, DALI and NEC IR, all firmware; 12 of them (and full I2C transactions) added after the engines' Verilog was finished, with no RTL change |
 | Evidence | every protocol at `GL`; golden model checked against the RTL clock by clock; formal proofs on the FIFO, CRC, coder and decoder; hardware kit ready (FPGA run pending) |
 | Physical | 60 MHz at every corner (62.8 MHz at 1.08 V, 125 °C), 0 DRC, LVS clean, precheck passes, 0.23 mV static IR drop |
 
@@ -166,7 +166,7 @@ configuration bug found by the formal proof, a host-link race found by RTL tests
   WS2812 is a seventh table entry; a test defines a coding nobody put in the chip and sends and receives it.
 - **New CRC = new configuration.** One program computes every catalogue CRC.
 - **Receive reuses transmit.** The decoder reads the coder's table.
-- **13 protocols after the RTL was finished.** The engines were feature-complete at commit `a9c56e8`
+- **12 protocols, and full I2C transactions, after the RTL was finished.** The engines were feature-complete at commit `a9c56e8`
   (17 Dec). The commits that added protocols since (`84d0d69`, `ce72130`, `0c990ba`, `4d7016e`) touch no
   file in `src/` (`git diff --stat <commit>^ <commit> -- src` is empty). The RTL changed twice
   afterwards, for the host link and for timing, never for a protocol: SPI v2 (`80d7abf`) and registered
