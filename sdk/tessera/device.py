@@ -51,7 +51,7 @@ class Tessera:
         if ident != ID_VALUE:
             raise TesseraError(f"no Tessera found (ID {ident:#010x})")
         return dict(id="TES1", version=ver, engines=caps & 0xF, program_words=1 << ((caps >> 8) & 0xF),
-                    status_byte=bool((caps >> 16) & 1))
+                    rx_fifo_words=1 << ((caps >> 12) & 0xF), status_byte=bool((caps >> 16) & 1))
 
     def time(self):
         return self.t.read(0x02)

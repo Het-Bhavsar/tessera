@@ -6,7 +6,7 @@ Changes after the freeze go in `docs/decisions.md` with a reason.
 ## Engine model
 
 Each engine has X, Y (32-bit scratch), ISR and OSR (32-bit shift registers with bit counters),
-T (32-bit time target), PC, a 2-entry TX FIFO (host → engine) and a 2-entry RX FIFO (engine → host),
+T (32-bit time target), PC, a 2-entry TX FIFO (host → engine) and a 16-entry RX FIFO (engine → host; 2 entries before VERSION 4),
 a CRC unit and a line coder. A stalled instruction retries every clock.
 
 **Cycle rules (v0.1, 16 Dec 2026; deterministic, never data-dependent):**
@@ -90,7 +90,7 @@ Global:
 | Addr | Name | Access | Bits |
 |---|---|---|---|
 | 0x00 | ID | R | 0x54455331 "TES1" |
-| 0x01 | VERSION | R | 3 (host SPI v2) |
+| 0x01 | VERSION | R | 4 (16-word RX FIFOs; 3 = host SPI v2 with 2-word RX FIFOs) |
 | 0x02 | TIMEBASE | R | clocks since reset |
 | 0x03 | SCRATCH | RW | |
 | 0x04 | GPIO_OUT | RW | pin vector bits, for pins no engine owns |
@@ -100,7 +100,7 @@ Global:
 | 0x08 | IMEM_ADDR | RW | [7:0] address, [9:8] engine |
 | 0x09 | IMEM_DATA | W | write instruction, address auto-increments |
 | 0x0A | EVENTS | RW | 8 event lines |
-| 0x0B | CAPS | R | [3:0] engines, [11:8] program address bits (4 = 16 words flop build, 8 = 256 words SRAM build), [16] status byte (host SPI v2) |
+| 0x0B | CAPS | R | [3:0] engines, [11:8] program address bits (4 = 16 words flop build, 8 = 256 words SRAM build), [15:12] RX FIFO address bits (4 = 16 words), [16] status byte (host SPI v2) |
 
 Engine e (0 to NENG-1; NENG = 3, read CAPS) at base 0x10 × (e + 1). Configuration registers are write-only:
 
@@ -108,7 +108,7 @@ Engine e (0 to NENG-1; NENG = 3, read CAPS) at base 0x10 × (e + 1). Configurati
 |---|---|---|---|
 | 0x0 | TXFIFO | W | push, if the frame's status byte showed space |
 | 0x1 | RXFIFO | R | pop, if the frame's status byte showed data |
-| 0x2 | STATUS | R | [7:0] PC, [8] valid, [9] stalled, [10] coder idle, [11] CRC busy, [14:12] TX count, [17:15] RX count, [18] coder on, [19] RX active, [20] RX end of frame, [21] RX error, [27:22] RX bits waiting |
+| 0x2 | STATUS | R | [7:0] PC, [8] valid, [9] stalled, [10] coder idle, [11] CRC busy, [14:12] TX count, [17:15] RX count (saturates at 7: 7 means 7 or more words waiting), [18] coder on, [19] RX active, [20] RX end of frame, [21] RX error, [27:22] RX bits waiting |
 | 0x3 | PINCFG | W | [4:0] OUT_BASE, [9:5] OUT_COUNT, [14:10] IN_BASE, [19:15] SET_BASE, [22:20] SET_COUNT, [27:23] JMP_PIN |
 | 0x4 | SIDECFG | W | [4:0] SIDE_BASE, [7:5] SIDESET_BITS (0-4), [12:8] EDGE_PIN |
 | 0x5 | SHIFTCFG | W | [0] IN shift right, [1] OUT shift right, [2] autopush, [3] autopull, [9:4] PUSH_TH, [15:10] PULL_TH (0 = 32) |

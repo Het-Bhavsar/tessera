@@ -1,8 +1,11 @@
+# prove: the 2-word TX FIFO; prove16: the 16-word RX FIFO (since 20 Dec 2026)
 [tasks]
 prove
+prove16
 
 [options]
 prove: mode prove
+prove16: mode prove
 depth 8
 
 [engines]
@@ -11,6 +14,8 @@ smtbmc z3
 [script]
 read -formal fifo.v
 read -formal top_fifo.v
+prove: chparam -set AW 1 top_fifo
+prove16: chparam -set AW 4 top_fifo
 prep -top top_fifo
 
 [files]

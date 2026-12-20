@@ -101,7 +101,7 @@ A red `gds`/precheck is a stop-the-line event: fix it before adding features.
 - `sdk/tessera/engine_model.py` (and `chip_model.py`, checked by `test_model_vs_rtl`) must stay cycle-exact with `src/engine.v`: any RTL behaviour change updates the model, and the lockstep test must pass.
 - Every always block gets its own loop variables (a shared `integer` made a stray flip-flop in synthesis).
 - Never feed a block's own outputs back into it through another block in the same cycle (see decisions.md: `can_push`).
-- FIFOs are 2 deep. Host SPI v2: every frame returns a status byte (captured at CS_N fall) and the push/pop only
+- TX FIFOs are 2 deep, RX FIFOs 16 (STATUS RX count saturates at 7). Host SPI v2: every frame returns a status byte (captured at CS_N fall) and the push/pop only
   happens if that byte allowed it; host code must use it for flow control (see `Host.push`, `Host.try_pop`, `Host.drain`).
 - Formal (SymbiYosys) targets: FIFOs, crossbar, line coder encode∘decode = identity, stuffer max-run, CRC vs reference.
 - Gate-level simulation with the same tests before every milestone.

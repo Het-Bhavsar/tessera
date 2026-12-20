@@ -1,77 +1,30 @@
-; USB receiver (low or full speed). The line decoder undoes NRZI and the bit stuffing and
-; recovers the clock from the edges; the engine packs the decoded bytes 3 per word under a
-; marker bit: a word holding k bytes has its single marker at bit 8k (k = 3 for a full word)
-; and nothing above it, so the host always knows how many bytes a word carries.
+; USB receiver (low or full speed), whole packets. The line decoder undoes NRZI and the bit
+; stuffing and recovers the clock from the edges; the engine packs the decoded bytes 3 per word
+; under a marker bit: a word holding k bytes has its single marker at bit 8k (k = 3 for a full
+; word) and nothing above it, so the host always knows how many bytes a word carries.
 ; The end of a packet is the decoder's end of frame (no edge for EOF_N bit times after the
 ; EOP); the last word (k < 3) is pushed then. Bytes keep their first wire bit lowest (USB
 ; order): SYNC (0x80), PID, ... The EOP itself decodes as junk bits that end up in the last
 ; byte or two; the SDK drops them using the PID and the CRC.
-; The host link is slower than USB, so the engine never waits on the FIFO inside a packet:
-; words 1-2 go to the (empty) FIFO, words 3-4 wait in X and OSR, word 5 in ISR. That holds
-; 15 bytes: SYNC + PID + up to 8 data bytes + CRC16 + two bytes of EOP junk (8 is also the
-; largest low-speed packet and a valid endpoint-0 size at full speed). A longer packet is read
-; to its end and reported as a single word 0 (overflow).
+; Words go to the 16-word RX FIFO as they fill (since 20 Dec 2026; the FIFO was 2 words before
+; and packets were capped at 8 data bytes). A full-speed packet with the largest data payload
+; (64 bytes) is 23 words; a host draining over SPI v2 at 7.5 MHz removes about 8 of them while
+; the packet is on the wire, so 16 words are enough. The host must keep draining.
 ; Config: LC_CFG = nrzi (toggle), idle 1, stuff 6 mode 0, pin field 31 (the coder drives
 ; nothing); LC_DIV = clocks per bit | RX pin = the line that is high for J (D+ at full speed,
 ; D- at low speed), eof_n = 8; IN base = that same pin; JMP_PIN = RXEOF (virtual pin 24);
-; IN shift left. The host must
-; read a packet's words before the next packet ends.
+; IN shift left.
 
 pkt:    wait 1 pin 0                ; bus idle (J) before arming: the next edge is SYNC
         lc rxon
-        set x, 1
-        mov isr, x                  ; marker for word 1
+word:   set x, 1
+        mov isr, x                  ; marker for this word
         set y, 2
-w1:     jmp pin, e1
+byte:   jmp pin, last               ; end of frame: push what this word holds
         in line, 8
-        jmp y--, w1
-        push block                  ; word 1 -> FIFO
-        set x, 1
-        mov isr, x
-        set y, 2
-w2:     jmp pin, e1
-        in line, 8
-        jmp y--, w2
-        push block                  ; word 2 -> FIFO
-        set x, 1
-        mov isr, x
-        set y, 2
-w3:     jmp pin, e1
-        in line, 8
-        jmp y--, w3
-        mov x, isr                  ; word 3 -> X
-        set y, 1
-        mov isr, y
-        set y, 2
-w4:     jmp pin, e3
-        in line, 8
-        jmp y--, w4
-        mov osr, isr                ; word 4 -> OSR
-        set y, 1
-        mov isr, y
-        set y, 2
-w5:     jmp pin, e4
-        in line, 8
-        jmp y--, w5
-long:   jmp pin, over               ; more than 15 bytes: read on to the end of the frame
-        in line, 8
-        jmp long
-over:   set x, 0
-        mov isr, x
-        push block                  ; overflow: a single 0 word
-        jmp done
-e4:     mov y, isr                  ; end during word 5: X, OSR, then the last word
-        mov isr, x
-        push block
-        mov isr, osr
-        push block
-        mov isr, y
-        push block
-        jmp done
-e3:     mov y, isr                  ; end during word 4: X, then the last word
-        mov isr, x
-        push block
-        mov isr, y
-e1:     push block                  ; end during words 1-3: the last word
-done:   lc rxoff
+        jmp y--, byte
+        push block                  ; a full word (3 bytes)
+        jmp word
+last:   push block                  ; the last word: k < 3 bytes under the marker
+        lc rxoff
         jmp pkt

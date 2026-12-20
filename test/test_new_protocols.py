@@ -444,6 +444,13 @@ async def test_usb_receive(dut):
             [("SETUP", True, True), ("DATA0", True, True), ("ACK", True, None), ("DATA1", True, True)], got
         assert (got[0]["addr"], got[0]["endp"]) == (0x15, 0xE)
         assert got[1]["data"] == setup and got[3]["data"] == b""
+        if not low:
+            # a full-speed maximum packet (64 data bytes, 23 words) streams through the 16-word
+            # RX FIFO while the host reads it over SPI
+            big = bytes((7 * i + 3) & 0xFF for i in range(64))
+            usb.send(0x3, None, None, big)
+            p = await usb_receive(host, 0)
+            assert (p["name"], p["pid_ok"], p["crc_ok"], p["data"]) == ("DATA0", True, True, big), p
         task.cancel()
     # chip to chip at full speed: uo pins 10/11 looped to ui 3/4 on the board
     bit, p = 5, 10
@@ -471,8 +478,8 @@ async def test_usb_receive(dut):
 async def test_10base_t_receive(dut):
     """10BASE-T receive (logic level): a PHY model sends a 64-byte frame, the same frame with one
     FCS bit flipped, and a 618-byte frame; the line decoder recovers Manchester at 3 clocks per
-    chip, the engine finds the SFD, feeds every byte to the CRC unit and reports the first 8
-    bytes, the length and the CRC residue. Then engine 1's transmitter is looped back into
+    chip, the engine finds the SFD, feeds every byte to the CRC unit and reports the first 64
+    bytes (16 words in the RX FIFO), the length and the CRC residue. Then engine 1's transmitter is looped back into
     engine 0 through the board (chip to chip)."""
     rd = 3
     host = await setup_engine(dut, 0, EthRx.program, EthRx.regs(rd))
@@ -487,10 +494,11 @@ async def test_10base_t_receive(dut):
     got = []
     for frame, bad in ((small, False), (small, True), (big, False)):
         phy.send(frame, corrupt=bad)
-        got.append(EthRx.unpack(await host.drain(0, 4)))
+        got.append(EthRx.unpack(await host.drain(0, EthRx.WORDS + 2)))
     assert [(g["dst"], g["length"], g["fcs_ok"]) for g in got] == [
         (small[:6], 64, True), (small[:6], 64, False), (big[:6], len(big) + 4, True)], got
-    assert got[2]["src_start"] == big[6:8]
+    assert got[0]["head"][:60] == small and got[2]["head"] == big[:64]
+    assert (got[2]["src"], got[2]["ethertype"]) == (big[6:12], 0x86DD)
     task.cancel()
     # chip to chip: TD+ (uo 10) looped to RD (ui 3)
     host = await setup_engine(dut, 0, EthRx.program, EthRx.regs(rd))
@@ -502,6 +510,7 @@ async def test_10base_t_receive(dut):
     await host.load(1, EthTx.program_text(body, nlp_interval=16_000))
     await host.config(1, **EthTx.regs(10))
     await host.start(0b0011)
-    r = EthRx.unpack(await host.drain(0, 4))
+    r = EthRx.unpack(await host.drain(0, EthRx.WORDS + 2))
     assert (r["dst"], r["length"], r["fcs_ok"]) == (body[:6], 64, True), r
+    assert r["head"][:len(body)] == body
     task.cancel()

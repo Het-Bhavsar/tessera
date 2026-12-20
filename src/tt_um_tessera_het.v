@@ -35,9 +35,12 @@ module tt_um_tessera_het (
   localparam IMEM_AW = 8;   // IHP SRAM: 256 words per engine
 `endif
 
+  localparam RXF_AW = 4;    // RX FIFO 16 words per engine (TX stays 2)
+
   localparam [31:0] ID_VALUE      = 32'h5445_5331;  // "TES1"
-  localparam [31:0] VERSION_VALUE = 32'h0000_0003;   // 3: host SPI v2 (status byte, SCK up to clk/8)
-  localparam [31:0] CAPS_VALUE    = (32'd1 << 16) | (IMEM_AW << 8) | NENG;  // [16] host status byte, [11:8] program address bits, [3:0] engines
+  localparam [31:0] VERSION_VALUE = 32'h0000_0004;   // 4: 16-word RX FIFOs (3: host SPI v2)
+  // [16] host status byte, [15:12] RX FIFO address bits, [11:8] program address bits, [3:0] engines
+  localparam [31:0] CAPS_VALUE    = (32'd1 << 16) | (RXF_AW << 12) | (IMEM_AW << 8) | NENG;
 
   // ---------------- inputs ----------------
   wire [7:0] ui_s, uio_s, ui_s1, uio_s1;
@@ -218,7 +221,7 @@ module tt_um_tessera_het (
           .clk(clk), .rst_n(rst_n), .we(imem_we), .waddr(imem_addr[IMEM_AW-1:0]),
           .wdata(reg_wdata), .raddr(fetch_addr), .rdata(instr));
 
-      engine #(.AW(IMEM_AW)) u_engine (
+      engine #(.AW(IMEM_AW), .RXF_AW(RXF_AW)) u_engine (
           .clk(clk), .rst_n(rst_n), .enable(eng_en[g]), .restart(restart), .imem_wr(imem_we),
           .fetch_addr(fetch_addr), .instr(instr), .pins_s1(pins_s1), .evt_in(evt),
           .evt_set(evt_set_all[g*8 +: 8]), .evt_clr(evt_clr_all[g*8 +: 8]),

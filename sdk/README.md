@@ -63,15 +63,16 @@ Vaaman FPGA build once the bridge exists.
 
 - Each register access costs ~344 chip clocks over host SPI v2 at SCK = clk/8
   (`ModelTransport(access_clocks=344)` models this); a push or pop is one access, flow-controlled by the
-  status byte that comes back in the same frame (v1 needed a STATUS read too: ~1,400 clocks per word). The FIFOs are 2 deep, so a host cannot keep a fast line coder fed for long frames:
+  status byte that comes back in the same frame (v1 needed a STATUS read too: ~1,400 clocks per word). The TX FIFO is 2 deep, so a host cannot keep a fast line coder fed for long frames:
   `LineTx` sends 3 words per frame at most at high chip rates. Streaming needs firmware that
   generates the data on the engine.
 - `SpiHost` half period is 3-16 clocks (up to 10 MHz SCK at 60 MHz). `SpiTarget` follows an
   outside SCK up to 2.5 MHz (3 clocks of input synchronizer per edge) and holds 2 reply bytes.
 - At 400 kHz the host cannot feed `I2cBus` one command per byte, so SCL pauses (held low)
   between bytes; inside a byte the timing is exact. At 100 kHz there are no pauses.
-- `UsbRx` holds 8 data bytes per packet; `EthRx` reports a frame's first 8 bytes, length and FCS
-  check, not the payload: the host SPI link is slower than either wire.
+- The RX FIFO is 16 words. `UsbRx` receives whole packets (up to 64 data bytes; keep reading while
+  the packet arrives). `EthRx` reports each frame's first 64 bytes, its length and the FCS check,
+  not a whole long frame: the host SPI link is about half the speed of 10BASE-T.
 
 ## Tests
 

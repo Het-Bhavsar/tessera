@@ -28,4 +28,4 @@ bringup_report.md
 capture_model.md
 captures_model/
 check_logs/
-formal/*_prove/
+formal/*_prove*/

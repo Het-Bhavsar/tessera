@@ -200,6 +200,11 @@ def test_usb_receive_full_and_low_speed():
         h.send(0x3, data=bytes(range(8)))
         p = rx.receive()
         assert (p["name"], p["data"], p["crc_ok"]) == ("DATA0", bytes(range(8)), True)
+        if not low:                  # a full-speed maximum packet streams through the RX FIFO
+            big = bytes((7 * i + 3) & 0xFF for i in range(64))
+            h.send(0xB, data=big)
+            p = rx.receive()
+            assert (p["name"], p["data"], p["crc_ok"]) == ("DATA1", big, True)
 
 
 def test_10base_t_receive_and_loopback():
@@ -212,11 +217,16 @@ def test_10base_t_receive_and_loopback():
     frame = EthTx.frame_bytes(b"\x02\x11\x22\x33\x44\x55", b"\x02\x00\x00\x00\x00\x01", 0x0800,
                               b"hello")
     phy.send(frame)
-    assert rx.receive() == dict(dst=frame[:6], src_start=frame[6:8], length=64, fcs_ok=True)
+    r = rx.receive()
+    assert (r["dst"], r["src"], r["ethertype"], r["length"], r["fcs_ok"]) == \
+        (frame[:6], frame[6:12], 0x0800, 64, True)
+    assert r["head"][:60] == frame[:60]          # the whole frame, FCS in the last 4 bytes
     phy.send(frame, corrupt=True)
     assert rx.receive()["fcs_ok"] is False
     dev2, b2 = board()
     b2.net("p", [uo(2), ui(3)])
     rx2 = EthRx(dev2, 0, ui(3))
     body = EthTx(dev2, 1, uo(2)).send(b"\x02" * 6, b"\x02\x00\x00\x00\x00\x01", 0x0806, b"x")
-    assert rx2.receive() == dict(dst=body[:6], src_start=body[6:8], length=64, fcs_ok=True)
+    r = rx2.receive()
+    assert (r["dst"], r["ethertype"], r["length"], r["fcs_ok"]) == (body[:6], 0x0806, 64, True)
+    assert r["head"][:len(body)] == body

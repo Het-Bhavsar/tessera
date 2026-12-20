@@ -1,11 +1,18 @@
 ; 10BASE-T receiver (logic level): Manchester from the line decoder (3 clocks per chip at
 ; 60 MHz, clock recovery on every edge), preamble and SFD found by the engine, FCS checked by
-; the CRC unit (CRC-32), the frame's first 8 bytes and its length reported.
-; The host link cannot carry 10 Mbit/s, so the engine keeps what a MAC filter needs:
-;   word 1: bytes 0-3 (destination address, first byte in bits 31:24)
-;   word 2: bytes 4-7 (rest of the destination, first two source bytes)
-;   word 3: the number of bytes after those 8 (FCS included)
-;   word 4: CRC-32 over every byte after the SFD, FCS included: 0x2144DF1C when the FCS is right
+; the CRC unit (CRC-32), the frame's first 64 bytes and its length reported.
+; The host link cannot carry 10 Mbit/s, so the engine sends the start of each frame and a
+; summary. Each frame gives WORDS + 2 words (18):
+;   words 1-16: the frame's first 64 bytes, 4 per word, first byte in bits 31:24. 64 bytes is a
+;               whole minimum-size frame (an ARP request, say, FCS included) and every header up
+;               to and including TCP. 16 words fit the 16-word RX FIFO with no reading during
+;               the frame (since 20 Dec 2026; before that the FIFO held 2 words and only the
+;               first 8 bytes were kept). A frame shorter than 64 bytes (a runt) still gives 16
+;               words; the bytes past its length are junk.
+;   word 17:    the frame's length in bytes (FCS included)
+;   word 18:    CRC-32 over every byte after the SFD, FCS included: 0x2144DF1C when the FCS is right
+; The host must read a frame's 18 words before the next frame starts. WORDS can be lowered
+; (fewer bytes, more frames per second) by changing the .define below.
 ; Hunting: the preamble alternates 1, 0; the SFD (0xD5) ends with two 1s in a row.
 ; The frame ends at the decoder's end of frame (no edge for 4 chips in TP_IDL); the bit or two
 ; decoded from TP_IDL itself come back as a partial byte that is not counted.
@@ -13,6 +20,8 @@
 ; RX pin = RD (high for positive), align 1 (the first edge after idle is the middle of the
 ; first preamble bit), eof_n 4; IN base = RD; JMP_PIN = RXEOF (24); IN shift left,
 ; OUT shift right; CRC-32/ISO-HDLC.
+
+.define WORDS 16
 
 pkt:    wait 0 pin 0                ; line idle before arming
         lc rxon
@@ -22,27 +31,40 @@ hunt:   in line, 1
         and x, 3
         jmp x!=y, hunt              ; until 1, 1: the end of the SFD
         crcinit
-        set y, 3
-hdr1:   in line, 8
+        set x, WORDS - 1            ; words still to capture, minus one
+        set y, 0                    ; bytes counted
+cap:    in line, 8                  ; four bytes per word, unrolled
+        jmp pin, runt               ; end of frame inside the first 64 bytes
         mov osr, isr
         out crc, 8                  ; the byte, LSB first
-        jmp y--, hdr1
-        push block                  ; bytes 0-3
-        set y, 3
-hdr2:   in line, 8
+        add y, 1
+        in line, 8
+        jmp pin, runt
         mov osr, isr
         out crc, 8
-        jmp y--, hdr2
-        push block                  ; bytes 4-7
-        set y, 0
+        add y, 1
+        in line, 8
+        jmp pin, runt
+        mov osr, isr
+        out crc, 8
+        add y, 1
+        in line, 8
+        jmp pin, runt
+        mov osr, isr
+        out crc, 8
+        add y, 1
+        push block                  ; four bytes
+        jmp x--, cap
 rest:   in line, 8
         jmp pin, end                ; end of frame: this was the TP_IDL partial
         mov osr, isr
         out crc, 8
         add y, 1
         jmp rest
+runt:   push block                  ; pad to WORDS words so the host always reads the same number
+        jmp x--, runt
 end:    mov isr, y
-        push block                  ; bytes after the first 8
+        push block                  ; frame length
         mov x, crc
         mov isr, x
         push block                  ; CRC residue

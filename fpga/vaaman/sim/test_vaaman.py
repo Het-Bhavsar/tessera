@@ -24,7 +24,7 @@ async def fpga_reset(dut):
 async def test_fpga_id_caps(dut):
     host = await fpga_reset(dut)
     assert await host.read(R_ID) == 0x54455331
-    assert await host.read(R_VERSION) == 3
+    assert await host.read(R_VERSION) == 4
     caps = await host.read(R_CAPS)
     assert caps & 0xF == 3 and (caps >> 8) & 0xF == 8 and (caps >> 16) & 1, hex(caps)
     assert host.last_status == 0b10101001

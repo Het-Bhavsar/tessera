@@ -56,7 +56,7 @@ written from the protocol definitions, not from our RTL or tables.
 | `can_frames` | CAN 2.0A at 500 kbit/s: chip TX to chip RX (8 bytes), node model to chip RX, and a frame nobody ACKs; an independent decoder checks stuffing, CRC-15, delimiters, ACK and EOF; ACK slot measured exactly on the slot and sampled at 75 % | RTL, GL | pass |
 | `can_arbitration_full_frames` | two engines start CAN frames on the same clock (0x123, 0x122); the loser checks every recessive bit of SOF/ID/RTR (stuff bits included) at 75 %, stops driving at the lost bit, waits for bus idle and retries; engine 2 acknowledges both; decoder sees two clean acknowledged frames in priority order | RTL, GL | pass |
 | `usb_receive` | full and low speed from a USB host model (SETUP, DATA0 with GET_DESCRIPTOR, ACK, empty DATA1) and chip to chip at full speed (OUT, 8-byte DATA0, NAK); PID check bits and CRC residuals checked | RTL, GL | pass |
-| `10base_t_receive` | 64-byte frame, the same with a flipped FCS bit (caught), a 618-byte frame, and chip to chip; FCS residue from the CRC unit, first 8 bytes and length reported | RTL, GL | pass |
+| `10base_t_receive` | 64-byte frame, the same with a flipped FCS bit (caught), a 618-byte frame, and chip to chip; FCS residue from the CRC unit, first 64 bytes and length reported (8 bytes at GL before 20 Dec) | RTL, GL | pass |
 | `ws2812_led_chain` (test_more_firmware) | 4 LEDs, two frames through the `ws2812` table entry; LED-chain model checks every high/low time against the datasheet windows (T0H/T1H ±150 ns) and the 50 µs latch | RTL, GL | pass |
 | `dmx512_send_and_receive` | engine 0 sends two packets (BREAK 176 µs, MAB 12 µs, start code, 8 slots), engine 1 receives them from the same wire; DMX receiver model checks break, MAB and both stop bits of every slot | RTL, GL | pass |
 | `onewire_read_rom_crc` | reset/presence and READ ROM on an open-drain pin with pull-up; 8 ROM bytes equal the device model's; CRC-8/MAXIM residue 0 from the CRC unit; device model logs no timing errors | RTL, GL | pass |
@@ -113,7 +113,8 @@ Simulators: Icarus Verilog 12.0, cocotb 2.1.0, Verilator 5.020.
 
 ## Not yet verified
 
-- USB packets above 8 data bytes and 10BASE-T payload delivery (limited by the host SPI link, not by the engines)
+- Whole 10BASE-T frames longer than 64 bytes (limited by the host SPI link, not by the engines)
+- USB packets above 8 data bytes and 64-byte Ethernet heads at gate level: RTL only until the 20 Dec layout's GL run
 - SDK hardware path on hardware: the Pico 2 bridge is tested natively and through the SDK against the chip
   model (CI), not on a board
 - FPGA: simulated and synthesized for Trion in CI (`fpga/vaaman`); Efinity place and route, timing and the board

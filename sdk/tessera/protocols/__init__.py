@@ -681,10 +681,10 @@ class UsbTx(Driver):
 
 class UsbRx(Driver):
     """USB 1.x/2.0 packet receiver, low or full speed: the line decoder undoes NRZI and bit
-    stuffing with clock recovery; packets of up to 8 data bytes (see usb/rx.tas). `pin` is the
+    stuffing with clock recovery; whole packets, up to the 64-byte full-speed maximum (see
+    usb/rx.tas: words stream through the 16-word RX FIFO, so keep calling `receive`). `pin` is the
     line that is high for J: D+ at full speed, D- at low speed. `receive` returns one packet
-    as a dict: pid, name, pid_ok, and addr/endp + crc_ok (tokens) or data + crc_ok (data);
-    or {"overflow": True}."""
+    as a dict: pid, name, pid_ok, and addr/endp + crc_ok (tokens) or data + crc_ok (data)."""
 
     program = "usb/rx.tas"
 
@@ -824,10 +824,13 @@ class EthTx(Driver):
 
 class EthRx(Driver):
     """10BASE-T receiver (logic level) with the FCS checked on chip: reports each frame's
-    first 8 bytes (destination address, start of the source), its length and whether the FCS
-    is right (see eth/rx.tas). `pin` carries RD (high = positive)."""
+    first 64 bytes (all of a minimum-size frame, or every header of a longer one), its length
+    and whether the FCS is right (see eth/rx.tas). `pin` carries RD (high = positive).
+    `receive` returns dict(dst, src, ethertype, head, length, fcs_ok): head is the first
+    min(64, length) bytes of the frame, FCS included when it falls inside them."""
 
     program = "eth/rx.tas"
+    WORDS = 16                       # head words per frame (.define WORDS in eth/rx.tas)
     RESIDUE = 0x2144DF1C             # CRC-32/ISO-HDLC over data + a correct FCS
 
     def __init__(self, dev, eng, pin):
@@ -845,12 +848,14 @@ class EthRx(Driver):
 
     @classmethod
     def unpack(cls, words):
-        head = words[0].to_bytes(4, "big") + words[1].to_bytes(4, "big")
-        return dict(dst=head[:6], src_start=head[6:8], length=8 + words[2],
-                    fcs_ok=words[3] == cls.RESIDUE)
+        n = cls.WORDS
+        length = words[n]
+        head = b"".join(w.to_bytes(4, "big") for w in words[:n])[:min(4 * n, length)]
+        return dict(dst=head[:6], src=head[6:12], ethertype=int.from_bytes(head[12:14], "big"),
+                    head=head, length=length, fcs_ok=words[n + 1] == cls.RESIDUE)
 
     def receive(self):
-        return self.unpack(self.dev.drain(self.eng, 4))
+        return self.unpack(self.dev.drain(self.eng, self.WORDS + 2))
 
 
 class Crc(Driver):

@@ -44,6 +44,9 @@ def bit(v, i):
     return (v >> i) & 1
 
 
+RX_FIFO_DEPTH = 16   # words; must match RXF_AW in src/tt_um_tessera_het.v (TX FIFO: 2)
+
+
 # ---------------------------------------------------------------- FIFO
 class Fifo:
     def __init__(self, depth=2):
@@ -319,7 +322,7 @@ class EngineModel:
         self.pout = self.poe = self.lc_en = self.rx_en = self.edge_prev = self.stalled = 0
         self.rx = LineDec()
         self.evt_set = self.evt_clr = 0
-        self.txf, self.rxf = Fifo(), Fifo()
+        self.txf, self.rxf = Fifo(2), Fifo(RX_FIFO_DEPTH)
         self.crc, self.lc = Crc(), LineCoder()
 
     # outputs (combinational from state)

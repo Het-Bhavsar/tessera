@@ -35,7 +35,7 @@ because the decoder reads the same table as the coder, anything Tessera can send
 ![Block diagram](images/architecture.png)
 
 Three engines (a parameter) share 24 pins, a 32-bit timebase and 8 event lines. Each engine has a
-256 × 32 IHP SRAM for its program, X/Y/ISR/OSR/T registers, side-set and delay, 2-deep FIFOs each way,
+256 × 32 IHP SRAM for its program, X/Y/ISR/OSR/T registers, side-set and delay, a 2-word TX FIFO and a 16-word RX FIFO,
 a line coder, a line decoder with clock recovery and a CRC unit. A host (a Raspberry Pi Pico 2 on the
 demo board) loads programs and moves data over SPI. The host link (v2) returns a status byte with every
 engine's FIFO flags in each 40-bit frame and performs the frame's push or pop only if that byte allowed
@@ -90,8 +90,8 @@ engine and receives with it on another (`GL`).
 | SWD host | line reset, JTAG-to-SWD, DPIDR, CTRL/STAT, FAULT; no contention at turnarounds | model, RTL, GL |
 | PS/2 device and host at once | keyboard emulation; host sends commands (set LEDs, read ID) | model, RTL, GL |
 | CAN 2.0A | 500 kbit/s frames with CRC-15, stuffing, ACK both ways; arbitration inside full frames | model, RTL, GL |
-| USB low and full speed | tokens, data, handshakes, EOP; send and receive (8 data bytes per packet) | model, RTL, GL |
-| 10BASE-T | frames with FCS, TP_IDL and link pulses; receive with FCS checked on chip | model, RTL, GL |
+| USB low and full speed | tokens, data, handshakes, EOP; send and receive (whole packets up to 64 data bytes since 20 Dec; 8 data bytes at GL) | model, RTL, GL |
+| 10BASE-T | frames with FCS, TP_IDL and link pulses; receive with FCS checked on chip and the first 64 bytes of each frame (8 bytes at GL until the 20 Dec layout) | model, RTL, GL |
 | WS2812, DMX512, 1-Wire | LED chain, BREAK/MAB/slots, reset/presence/ROM with CRC-8/MAXIM on chip | model, RTL, GL |
 | DALI, NEC infrared | Manchester both ways at 1200 bit/s; 38 kHz carrier made by the engine | model (full scale), RTL and GL (1/20 time scale) |
 | CRC catalogue | CRC-32, CRC-16/IBM-3740, CRC-15/CAN, CRC-5/USB, CRC-16/USB, CRC-8 | model, RTL, GL (CRC-16/USB and CRC-8/SMBUS: model) |
@@ -201,9 +201,11 @@ the real layout flow, and the team reviewed it. Entry by entry: [ai-use.md](ai-u
 - Receiver: edge-resynchronised clock recovery (USB-style), not a filtered DPLL. After the last bit of
   a 1-chip coding (NRZ/NRZI) it decodes idle chips until end of frame (firmware frames by length or
   CRC). No hardware USB EOP detection.
-- Host link: ~5.5 Mbit/s of payload over SPI v2, so packet receivers keep what fits in the engine (USB:
-  8 data bytes; 10BASE-T: header, length, FCS check). A deeper FIFO was measured and rejected: the
-  port, not the FIFO, is the limit ([decisions](decisions.md), 18 Dec).
+- Host link: ~5.5 Mbit/s of payload over SPI v2. Since 20 Dec each engine's RX FIFO is 16 words,
+  so a whole USB packet (up to the 64-byte maximum) streams to the host, and 10BASE-T delivers the
+  first 64 bytes of every frame with its length and FCS check. A whole 1,518-byte Ethernet frame
+  needs 10 Mbit/s to the host, about twice what SPI v2 carries: that limit is the link, not the
+  FIFO ([decisions](decisions.md), 18 and 20 Dec).
 - Clock: 10BASE-T needs ±100 ppm. Tiny Tapeout measured the demo board's 60 MHz at +92 ppm, inside the
   limit with almost no margin; for Ethernet use a dedicated oscillator on the clock pin.
 - State is lost when the design is deselected: the host reloads programs and configuration after

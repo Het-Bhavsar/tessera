@@ -78,8 +78,8 @@ to the chip.
 | SWD ⭐ | debugging ARM microcontrollers | connect, read the debug ID, read/write a register, error reply | simulation, gate level |
 | PS/2 ⭐ | keyboards and mice | acting as a keyboard, and as a computer that sends commands to a keyboard | simulation, gate level |
 | CAN ⭐ | cars and industrial machines | 500 kbit/s frames with checksum and acknowledge; two senders at once, the higher-priority one wins | simulation, gate level |
-| USB ⭐ | USB devices (signal level, no USB transceiver on chip) | low and full speed packets, sending and receiving (receive keeps up to 8 data bytes) | simulation, gate level |
-| 10BASE-T Ethernet ⭐ | wired networking (needs an external transformer) | sending frames with checksum and link pulses; receiving frames and checking the checksum | simulation, gate level |
+| USB ⭐ | USB devices (signal level, no USB transceiver on chip) | low and full speed packets, sending and receiving whole packets (up to 64 data bytes) | simulation, gate level |
+| 10BASE-T Ethernet ⭐ | wired networking (needs an external transformer) | sending frames with checksum and link pulses; receiving frames, checking the checksum and keeping the first 64 bytes | simulation, gate level |
 | WS2812 ⭐ | addressable RGB LED strips | 4 LEDs, every pulse width inside the datasheet limits | simulation, gate level |
 | DMX512 ⭐ | stage lighting | full packets, received by a second engine | simulation, gate level |
 | 1-Wire ⭐ | temperature sensors like the DS18B20 | reset, read the sensor's ID, read its memory, checksum on chip | simulation, gate level |

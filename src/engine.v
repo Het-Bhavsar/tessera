@@ -22,7 +22,8 @@
 `default_nettype none
 
 module engine #(
-    parameter AW = 5
+    parameter AW     = 5,
+    parameter RXF_AW = 4    // RX FIFO: 2**RXF_AW words (16), so a whole USB packet fits while the host drains it
 ) (
     input  wire          clk,
     input  wire          rst_n,
@@ -172,7 +173,10 @@ module engine #(
 
   // ---------------- FIFOs ----------------
   wire        tx_full, tx_empty, rx_full, rx_empty;
-  wire [1:0]  tx_count, rx_count;
+  wire [1:0]        tx_count;
+  wire [RXF_AW:0]   rx_count;
+  // STATUS keeps its 3-bit RX count field: it saturates at 7 (the host status byte still says "has data")
+  wire [2:0]        rx_count_sat = (rx_count > 7) ? 3'd7 : rx_count[2:0];
   wire [31:0] tx_dout;
   reg         tx_pop_c, rx_push_c;
   reg  [31:0] rx_din_c;
@@ -181,7 +185,7 @@ module engine #(
   fifo #(.WIDTH(32), .AW(1)) u_txf (
       .clk(clk), .rst_n(rst_n), .push(tx_push), .din(tx_wdata), .pop(tx_pop_c & commit),
       .dout(tx_dout), .full(tx_full), .empty(tx_empty), .count(tx_count));
-  fifo #(.WIDTH(32), .AW(1)) u_rxf (
+  fifo #(.WIDTH(32), .AW(RXF_AW)) u_rxf (
       .clk(clk), .rst_n(rst_n), .push(rx_push_c & commit), .din(rx_din_c), .pop(rx_pop),
       .dout(rx_rdata), .full(rx_full), .empty(rx_empty), .count(rx_count));
 
@@ -693,7 +697,7 @@ module engine #(
     pins_oe  = poe | lc_mask;
   end
 
-  assign status = {4'd0, rx_cnt, rx_err, rx_eof, rx_active, lc_en, 1'b0, rx_count, 1'b0, tx_count,
+  assign status = {4'd0, rx_cnt, rx_err, rx_eof, rx_active, lc_en, rx_count_sat, 1'b0, tx_count,
                    crc_busy, lc_idle, stalled, ir_v,
                    {(8 - AW){1'b0}}, ir_pc};
   always @(*) begin

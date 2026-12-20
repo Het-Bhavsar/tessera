@@ -73,7 +73,7 @@ class ChipModel:
         m = self.engines[e]
         rx = m.rx
         return ((m.ir_pc & 0xFF) | m.ir_v << 8 | m.stalled << 9 | m.lc.idle() << 10
-                | int(m.crc.busy()) << 11 | m.txf.count << 12 | m.rxf.count << 15
+                | int(m.crc.busy()) << 11 | m.txf.count << 12 | min(m.rxf.count, 7) << 15
                 | m.lc_en << 18 | rx.active << 19 | rx.eof << 20 | rx.err << 21
                 | (rx.rcnt & 63) << 22)
 
@@ -122,7 +122,7 @@ class ChipModel:
                          R_SCRATCH: self.scratch, R_GPIO_OUT: self.gpio_out,
                          R_GPIO_OE: self.gpio_oe, R_GPIO_IN: pins_in, R_CTRL: self.eng_en,
                          R_IMEM_ADDR: self.imem_sel << 8 | self.imem_addr, R_EVT: self.evt,
-                         R_CAPS: 1 << 16 | (self.aw << 8) | self.neng}.get(addr, 0)
+                         R_CAPS: 1 << 16 | (4 << 12) | (self.aw << 8) | self.neng}.get(addr, 0)
 
         out = oe = own = 0
         for e, (pout, poe) in enumerate(pouts):

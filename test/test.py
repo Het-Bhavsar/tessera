@@ -11,7 +11,7 @@ from tessera_host import (E_RX, E_STATUS, E_TX, R_CTRL, R_IMEM_ADDR, R_IMEM_DATA
                           R_CAPS, SCK_HALF, reset)
 
 ID_VALUE = 0x54455331
-VERSION_VALUE = 0x00000003
+VERSION_VALUE = 0x00000004
 
 
 @cocotb.test()
@@ -23,6 +23,7 @@ async def test_id_and_version(dut):
     assert caps & 0xF == 3, "expected 3 engines"
     assert (caps >> 8) & 0xF in (4, 8), "program address bits"
     assert (caps >> 16) & 1 == 1, "host SPI v2 status byte"
+    assert (caps >> 12) & 0xF == 4, "16-word RX FIFOs"
 
 
 @cocotb.test()
