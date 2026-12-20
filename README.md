@@ -114,7 +114,7 @@ The same 16 bits sent with six different table settings:
 
 | Check | What it means | Result |
 |---|---|---|
-| Reference model | A Python model of the chip is compared with the Verilog design on every clock tick. | 30 programs, about 120,000 instructions: no differences |
+| Reference model | A Python model of the chip is compared with the Verilog design on every clock tick. | 200 programs (199 random): no differences |
 | Verilog tests | Every feature and protocol run on the Verilog design. | 39 of 39 pass |
 | Gate-level tests | The same tests on the final chip netlist from the layout, with the real cell models. | 38 of 38 pass (the reference-model comparison needs internal signals, so it runs only on the Verilog) |
 | Formal proofs | A tool checks every possible input, not just test cases: FIFOs, checksum unit, line coder and decoder. | 4 of 4 proved |
@@ -122,7 +122,7 @@ The same 16 bits sent with six different table settings:
 | Layout checks | Design rules, layout vs. circuit, antenna rules, Tiny Tapeout's final check. | all pass, 0 errors |
 | Power supply drop | How much the supply voltage sags across the chip. | 0.23 mV at most (about 0.02 %) |
 
-What the tests found along the way, and what is still not tested: [verification.md](docs/verification.md).
+Run all of it with `./check_all.sh` ([last full run](docs/reports/check-all-2026-12-20.md)). What the tests found along the way, and what is still not tested: [verification.md](docs/verification.md).
 
 ## The chip layout
 
