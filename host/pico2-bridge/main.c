@@ -15,7 +15,8 @@
 // Optional: build with -DTESSERA_CLK_OUT=1 to output a 60 MHz chip clock on GP21 (GPOUT0,
 // system clock set to 120 MHz and divided by 2).
 // Evidence: the command handler (bridge.c) is tested natively in CI; the one-lane link ran
-// against the Vaaman FPGA on 21 Dec 2026. The quad link and GP20 are not yet run on hardware.
+// against the Vaaman FPGA on 21 Dec 2026. GP20 too (reset wire connected); the quad
+// link has not run on hardware.
 
 #include <stdio.h>
 
@@ -76,8 +77,11 @@ void bridge_spi_frame(const uint8_t *tx, uint8_t *rx, size_t n) {
     sleep_us(1);                            // >= 8 chip clocks before the first SCK edge
     size_t r = 0;
     for (size_t i = 0; i < n; i++) {
+        // At most 4 bytes in flight: that is the depth of the PIO's RX FIFO. With a 5th, a USB
+        // interrupt here let the FIFO fill, the PIO stalled on the frame's last bit and sampled it
+        // after the chip had moved on: bit 0 read as 0 (seen on the Vaaman, 21 Dec 2026).
+        while (i - r >= 4) rx[r++] = (uint8_t)pio_sm_get_blocking(pio, sm);
         pio_sm_put_blocking(pio, sm, (uint32_t)tx[i] << 24);
-        while (r < n && !pio_sm_is_rx_fifo_empty(pio, sm)) rx[r++] = (uint8_t)pio_sm_get(pio, sm);
     }
     while (r < n) rx[r++] = (uint8_t)pio_sm_get_blocking(pio, sm);
     sleep_us(1);                            // last SCK high phase ends, SCK idles low

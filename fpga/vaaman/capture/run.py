@@ -46,12 +46,13 @@ def reset(dev):
 
 
 def span(trans, end, before=50e-6, after=1e-3):
-    """The part of a capture worth decoding: 50 us before the first edge to 1 ms after the last
-    (the first entry of each signal is its level when the capture started, not an edge)."""
+    """The part of a capture worth decoding: 50 us before the first edge to 1 ms after the last,
+    never past the end of the recording (the first entry of each signal is its level when the
+    capture started, not an edge)."""
     edges = [t for tr in trans.values() for t, _ in tr[1:]]
     if not edges:
         return 0.0, end
-    return max(0.0, min(edges) - before), max(edges) + after
+    return max(0.0, min(edges) - before), min(end, max(edges) + after)
 
 
 def pin_name(p):

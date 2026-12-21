@@ -16,7 +16,7 @@ protocols run at 1/20 time scale to keep CI short; on hardware everything runs a
 from tessera.decode import i2c_decode, spi_decode, uart_decode, usb_decode
 from tessera.devices import DmxReceiver, IrReceiver, Ws2812Chain
 from tessera.protocols import DmxTx, I2cBus, LineTx, NecTx, SpiHost, UartTx, UsbTx, Ws2812
-from tessera.regs import line_table, ui, uio, uo
+from tessera.regs import line_table, pincfg, shiftcfg, ui, uio, uo
 
 DEMOS = []
 
@@ -278,3 +278,115 @@ class Three:
         leds = replay(Ws2812Chain("din", 2, clock_hz=ctx.clock_hz), "din", sig["din"])
         led = leds.frames[0] if leds.frames else None
         return (u, s, led) == want, f"UART {u!r}, SPI {s.hex()}, LEDs {led}"
+
+
+# Engine 0: a UART transmitter that needs no host: 8N1 bytes counting 0, 1, 2, ..., one every
+# 20 bit times (10 of frame, 10 of idle) on the absolute-time grid.
+COUNTER_UART = """
+        set x, 0
+        set pins, 1
+        set t, 1000             ; idle high before the first start bit
+byte:   mov osr, x
+        set y, 7
+        waitt BIT
+        set pins, 0             ; start bit
+bit:    waitt BIT
+        out pins, 1
+        jmp y--, bit
+        waitt BIT * 11          ; stop bit and 10 idle bits
+        set pins, 1
+        add x, 1
+        jmp byte
+"""
+
+# Engine 2: a WS2812 LED that needs no host: its 24-bit colour counts 0, 1, 2, ..., one frame
+# every PERIOD clocks (30 us of data, then low for longer than the 50 us latch time).
+COUNTER_LED = """
+        set x, 0
+        set t, 1000
+frame:  mov osr, x
+        out line, 24            ; coder still off: fills its buffer
+        waitt PERIOD
+        lc on
+        wait 1 lcidle
+        lc off
+        add x, 256              ; the colour is in bits 31:8
+        jmp frame
+"""
+
+
+@demo("live_reprogram", {"uart": uo(1), "load": uo(2), "a": uo(4), "b": uo(5), "led": uo(6)}, 0.001)
+class LiveReprogram:
+    """Engine 1 is given four protocols in a row on the same two pins, with no chip reset, while
+    engines 0 and 2 keep transmitting. Those two run without the host, so a pause of any length
+    would show as a missing count or a stretched interval. uo[2] is high while engine 1 is being
+    reprogrammed (a host GPIO), which splits the capture into the four protocols."""
+    uart_bytes, spi0, spi3 = b"\x5a\xe1", b"\x96\x0f", b"\xa5\x3c"
+    chip = 12               # 6 analyzer samples at 48 MHz; 3 are too few to count chips reliably
+
+    def prepare(self, dev, ctx):
+        self.bit, self.period = dev.clocks(500_000), dev.clocks(10_000)
+        dev.gpio(out=0)
+        dev.load(0, COUNTER_UART, BIT=self.bit)
+        dev.configure(0, pin=pincfg(out_base=uo(1), out_count=1, set_base=uo(1), set_count=1),
+                      shift=shiftcfg(out_right=1), mask=1 << uo(1))
+        dev.load(2, COUNTER_LED, PERIOD=self.period)
+        dev.configure(2, **Ws2812.regs(uo(6), round(ctx.clock_hz * 400e-9)))
+
+    def go(self, dev, ctx):
+        def reprogram(driver, *args, **kw):
+            dev.gpio(out=1 << uo(2))
+            d = driver(dev, 1, *args, **kw)
+            dev.gpio(out=0)
+            return d
+
+        dev.start(0b101)
+        reprogram(SpiHost, mosi=uo(4), sck=uo(5), miso=ui(4)).transfer(self.spi0)
+        u = reprogram(UartTx, uo(4), baud=1_000_000)
+        self.bit1 = u.bit
+        u.write(self.uart_bytes)
+        dev.wait(30 * u.bit)
+        reprogram(LineTx, uo(4), code=THOMAS, chip_clocks=self.chip).send([0xDEADBEEF])
+        dev.wait(80 * self.chip)
+        reprogram(SpiHost, mosi=uo(4), sck=uo(5), miso=ui(4), mode=3).transfer(self.spi3)
+
+    def check(self, sig, ctx, want):
+        # engine 1: the four stretches where the marker is low after a reload
+        load = sig["load"]
+        edges = [k for k in range(1, len(load)) if load[k] != load[k - 1]]
+        if len(edges) != 8:
+            return False, f"{len(edges) // 2} of 4 reloads in the capture"
+        ups, downs = edges[::2], edges[1::2]
+        runs = [(sig["a"][s:e], sig["b"][s:e]) for s, e in zip(downs, ups[1:] + [len(load)])]
+        line = [c for k in range(32) for c in ([1, 0] if 0xDEADBEEF >> k & 1 else [0, 1])]
+        got = chips(runs[2][0], self.chip)
+        if got[:63] != line[:63]:               # the first chip is at the idle level: no edge to see
+            got = [line[0]] + got
+        ok1 = [bytes(spi_decode(*runs[0])) == self.spi0,
+               bytes(uart_decode(runs[1][0], self.bit1)[0]) == self.uart_bytes,
+               got[:63] == line[:63],                  # the last chip runs into the idle level
+               bytes(spi_decode(*runs[3], cpol=1, cpha=1)) == self.spi3]
+
+        # engines 0 and 2: every count present, evenly spaced to one analyzer sample per edge
+        slack = 2 * (ctx.clock_hz / ctx.rate) + 1
+        data, starts = uart_decode(sig["uart"], self.bit)
+        off0 = max((abs(b - a - 20 * self.bit) for a, b in zip(starts, starts[1:])), default=1e9)
+        ok0 = data == [k & 0xFF for k in range(len(data))] and off0 <= slack
+        leds = replay(Ws2812Chain("led", 1, clock_hz=ctx.clock_hz), "led", sig["led"])
+        counts = [g << 16 | r << 8 | b for ((r, g, b),) in leds.frames]
+        rises = [k for k in range(1, len(sig["led"])) if sig["led"][k] > sig["led"][k - 1]]
+        firsts = rises[::24]
+        off2 = max((abs(b - a - self.period) for a, b in zip(firsts, firsts[1:])), default=1e9)
+        ok2 = counts == list(range(len(counts))) and not leds.errors and off2 <= slack
+        covered = bool(starts and firsts) and max(starts[0], firsts[0]) < ups[0] + 20 * self.period \
+            and min(starts[-1], firsts[-1]) > downs[-1]
+        ms = "/".join(f"{(d - u) / ctx.clock_hz * 1e3:.2f}" for u, d in zip(ups, downs))
+        return all(ok1) and ok0 and ok2 and covered, (
+            f"engine 1 SPI mode 0, UART, new line coding, SPI mode 3: {ok1}, reloads {ms} ms; meanwhile "
+            f"engine 0 sent {len(data)} UART bytes (in order {ok0}, spacing within {off0:.0f} clocks), "
+            f"engine 2 {len(counts)} LED frames (in order {ok2}, spacing within {off2:.0f} clocks)")
+
+
+# The demos added on 22 Dec 2026 (atlas line codes, newer protocols, the identifier) live in
+# demos_more.py and register themselves in DEMOS when it is imported.
+import demos_more  # noqa: E402,F401

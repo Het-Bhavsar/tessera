@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //
 // Commands (one per line, hex numbers, replies end with a newline):
-//   V                    -> tessera-bridge 3
+//   V                    -> tessera-bridge 3.1
 //   Q 0|1                -> K                      quad host link off/on (VERSION 5): writes
 //                                                  HOSTCFG in the current mode, then switches
 //   S hz                 -> actual hz (hex)              set the SPI clock (chip limit: clk/8)

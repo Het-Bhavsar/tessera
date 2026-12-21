@@ -16,24 +16,28 @@ PC ──USB── Pico 2 (host/pico2-bridge) ──SPI 7.5 MHz + reset── Va
 | The FPGA build (block RAM, Vaaman top level, reset synchronizer) runs the host protocol, every engine fetches across its whole RAM, UART loopback through the pins | `sim/` (cocotb + Icarus), CI `fpga` | pass |
 | Synthesis for Trion: maps to LUT4/FF/adders and **6 × EFX_RAM_5K**; 15.3k LUT4 (13.7 % of the T120's 112,128 LEs), 4.1k FF, 2.2k adders (21 Dec, main d15e68f: RX FIFO 16 words on engine 0 and 4 on engines 1-2, quad host link, FPGA form of the jump conditions) | `synth/` (Yosys `synth_efinix`), CI `fpga` | pass |
 | Bring-up script, run on the Python chip model (link, SPI, engines, internal loopback, jumper loopbacks) | `bringup/smoke.py --model --jumper`, CI `fpga` | pass |
-| Efinity place and route, timing at 60 MHz, Interface Designer script, bitstream | `efinity/` | run 21 Dec 2026 on Windows on main c773eff (Efinity 2026.2.305.1.7, not in CI): interface script, synthesis, place and route and bitstream pass; 18,130 LEs (16.17 %), 6 block RAMs. **Timing fails at 60 MHz**: setup slack −1.994 ns, Fmax 53.588 MHz (worst path `cfg_pin[2][11]` → engine 2 `pout[22]`, 14 logic levels). **48 MHz build (`gen_interface.py --mhz 48`) passes**: setup +2.403 ns, hold +0.307 ns; use it for bring-up (Ethernet needs 60). Reports: [21 Dec](efinity/timing-closure-2026-12-21.md), [20 Dec, main 2f36246](efinity/timing-closure-2026-12-20.md) |
-| On the board (level FPGA) | `bringup/smoke.py --port … --mhz 48 --jumper` | run 21 Dec 2026 on the 48 MHz build: **all 14 checks pass** ([report](bringup/reports/2026-12-21-48mhz.md)): link, SPI 1-6 MHz, clock, all three engines, UART at 1 and 3 Mbaud and Manchester at 16 Mchip/s through real pins. Not run on the board: 60 MHz, the quad link |
-| Protocol demos on real pins (level FPGA) | `capture/run.py --port … --mhz 48` | run 21 Dec 2026, 48 MHz build, 24 MS/s analyzer: **12 of 12 pass** ([report](capture/reports/2026-12-21-48mhz/capture_report.md)); `i2c_400k` not run (no pull-ups fitted) |
+| Efinity place and route, timing at 60 MHz, Interface Designer script, bitstream | `efinity/` | run 21 Dec 2026 on Windows (Efinity 2026.2.305.1.7, not in CI): interface script, synthesis, place and route and bitstream pass. **60 MHz passes since commit 3cababf on ten of ten placement seeds**: setup slack +0.826 to +1.469 ns, Fmax 63.1 to 65.8 MHz; 24,489 LEs (21.84 %), 6 block RAMs ([report](efinity/timing-closure-60mhz.md)). Before it, main c773eff reached 53.588 MHz and the 48 MHz build (`gen_interface.py --mhz 48`) was used for bring-up. Older reports: [21 Dec](efinity/timing-closure-2026-12-21.md), [20 Dec, main 2f36246](efinity/timing-closure-2026-12-20.md) |
+| On the board (level FPGA) | `bringup/smoke.py --port … --mhz 48 --jumper` | run 21 Dec 2026 on the 48 MHz build: **all 14 checks pass** ([report](bringup/reports/2026-12-21-48mhz.md)): link, SPI 1-6 MHz, clock, all three engines, UART at 1 and 3 Mbaud and Manchester at 16 Mchip/s through real pins. **60 MHz build (commit 3cababf, seed 4): 12 of 12** without the jumper, SPI up to 7.5 MHz ([report](bringup/reports/2026-12-21-60mhz.md)). Not run on the board: the quad link |
+| Protocol demos on real pins (level FPGA) | `capture/run.py --port … --mhz 48` | run 21 Dec 2026, 48 MHz build, 24 MS/s analyzer: **13 of 13 pass** ([report](capture/reports/2026-12-21-48mhz-bridge31/capture_report.md); [first run](capture/reports/2026-12-21-48mhz/capture_report.md)), among them `live_reprogram`: engine 1 given four protocols in a row on the same pins (3-11 ms per reload over USB) while engines 0 and 2 kept transmitting with no count missing; `i2c_400k` not run (no pull-ups fitted). **60 MHz build: 13 of 13** ([report](capture/reports/2026-12-21-60mhz/capture_report.md)) |
+| FIFO limits and stress on the board (level FPGA) | `bringup/stress.py --port … --mhz 48` | run 21 Dec 2026: TX and RX depths, dropped-word flag, flush pass on all three engines (12 of 12); then 30 minutes of random programs and data, one engine reprogrammed in each of 41,647 rounds: 1,332,577 words, 0 errors ([report](bringup/reports/2026-12-21-48mhz-stress.md)). 60 MHz build: 12 of 12, then 1 minute, 51,264 words, 0 errors ([report](bringup/reports/2026-12-21-60mhz-stress.md)) |
+| Real part: CP2102 USB-serial adapter (level FPGA) | `parts/uart.py --port … --uart … --mhz 48 --la fx2lafw` | run 21 Dec 2026: **15 of 15** at 115200, 460800 and 921600 baud, each direction alone, then three engines at once (UART out, UART in, WS2812) ([report](parts/reports/2026-12-21-48mhz-uart/uart_report.md), with one open observation on the adapter side). 60 MHz build: 15 of 15 ([report](parts/reports/2026-12-21-60mhz-uart/uart_report.md)) |
+| Real parts: two SN65HVD230 CAN transceivers (level FPGA) | `parts/can.py --port … --mhz 48 --la fx2lafw` | run 21 Dec 2026: **22 of 22**, CANL decoded independently, frames with ACK both ways up to 1 Mbit/s, arbitration with ACK up to 250 kbit/s ([report](parts/reports/2026-12-21-48mhz-can/can_report.md), with the limits found). 60 MHz build: 22 of 22 ([report](parts/reports/2026-12-21-60mhz-can/can_report.md)) |
 
 ## What is left on the board
 
-State on 21 Dec 2026: the 48 MHz build of main c773eff runs on the Vaaman. Bring-up passes 14 of 14 and
-12 protocol demos pass on the pins (reports linked above). Open items, in the order that helps most:
+State on 21 Dec 2026: the 48 MHz build of main c773eff and the 60 MHz build of 3cababf run on the Vaaman. Bring-up passes 14 of 14 (48 MHz) and
+13 demos pass on the pins, live reprogramming included (reports linked above). The Pico 2 firmware that drives `rst_n` high
+works with the reset wire connected (60 of 60 demo runs). Open items, in the order that helps most:
 
 | # | What | How | Who |
 |---|---|---|---|
-| 1 | Rebuild from current main, so the board runs the same RTL as the chip layout (d15e68f added the FIFO flush bit, the RX overflow flag and the CS_N reset value) | `python gen_interface.py --mhz 48`, compile, load, then both scripts below; save the reports in new dated folders | Krupal |
-| 2 | New Pico 2 firmware (drives `rst_n` high) and the reset wire back on | flash the `.uf2` from CI `pico2-bridge`; `bringup/smoke.py --port ... --mhz 48 --jumper` | Krupal |
-| 3 | I2C on real pins | 4.7 kOhm pull-ups to 3.3 V on `uio[0]` (SDA) and `uio[1]` (SCL), two analyzer channels in `capture/wiring.json`, a 24C02 at 0x50 if there is one; `capture/run.py --port ... --mhz 48 --only i2c_400k` | Krupal |
-| 4 | Real devices on the pins, with photos: a USB-serial adapter reading the UART, a WS2812 strip, the EEPROM | the same demos; the devices replace the decoder as the judge | Krupal |
-| 5 | Quad host link on the board | `uo_out[5:7]` are on the user LEDs: move them to three free header GPIOs in `pins.csv` (TODO: choose them from Vicharak's pinout guide), rebuild, wire GP3-5 and GP7-9 | Krupal, after 1-4 |
-| 6 | 60 MHz on the FPGA (fails: 53.6 MHz, worst path pin configuration to `pout`). 10BASE-T needs it: 3 clocks per chip | an FPGA-only change under `TESSERA_FPGA`, or placement seeds; the ASIC is not touched | open |
-| 7 | Demos the capture kit does not have yet: CAN, JTAG, SWD, PS/2, 1-Wire, DALI, USB full speed, 10BASE-T | new entries in `capture/demos.py`, checked on the model first | open |
+| 1 | The chip receiving on real pins: SPI data in, DMX512, IR, USB low speed, SPI target (UART and Manchester receive pass) | jumpers from outputs to inputs; scripts to be written | Krupal |
+| 2 | I2C on real pins | 4.7 kOhm pull-ups to 3.3 V on `uio[0]` (SDA) and `uio[1]` (SCL), two analyzer channels in `capture/wiring.json`, a 24C02 at 0x50 if there is one; `capture/run.py --port ... --mhz 48 --only i2c_400k` | Krupal |
+| 3 | Real devices on the pins, with photos. UART with the CP2102 and CAN over 2 x SN65HVD230 done 21 Dec. In hand: 2 x MAX3485 (DMX512 over RS-485), a second Pico 2 (I2C and SPI device, SWD target). Not in hand: 4.7 kOhm resistors, a WS2812 strip | power the modules from 3.3 V, never from header pins 1 and 3 (5 V); scripts to be written | Krupal |
+| 4 | Quad host link on the board | `uo_out[5:7]` are on the user LEDs: move them to three free header GPIOs in `pins.csv` (TODO: choose them from Vicharak's pinout guide), rebuild, wire GP3-5 and GP7-9 | Krupal, after 1-3 |
+| 5 | 10BASE-T on the board: it needs 60 MHz (3 clocks per chip), which now closes and runs (reports above) | an RJ45 magjack is in hand; an Ethernet cable is not | open |
+| 6 | Run the 13 demos added on 22 Dec on the board: six atlas line codes, MIDI, LIN, Modbus RTU, I2S, MDIO, Wiegand, `identify_fm0` (they pass on the model at 48 and 60 MHz) | `capture/run.py --port ... --mhz 60 --only line_fm0 line_miller line_biphase_mark line_diff_manchester line_pwm_quarter line_no_name_1537 midi lin_frame modbus_request i2s wiegand`; `mdio_write` after the pull-ups of item 2; `identify_fm0` with a jumper `uo[1]` to `ui[3]` | Krupal |
+| 7 | Demos the capture kit does not have yet: SPI target, JTAG, SWD, PS/2, 1-Wire, DALI, SMBus, DHT22, USB full speed, 10BASE-T | each needs a device on the far end (the second Pico 2 can play it) or a faster analyzer; new entries in `capture/demos_more.py`, checked on the model first | open |
 
 What to send back for each run: the report file the script writes, the `.vcd` captures, a photo of the
 wiring, and the commit of main that the bitstream was built from.
@@ -51,6 +55,9 @@ wiring, and the commit of main that the bitstream was built from.
 | `sim/` | cocotb tests of the FPGA build |
 | `synth/` | Yosys Trion synthesis + fit check |
 | `bringup/smoke.py` | first-power-on checks; writes `bringup_report.md` |
+| `parts/uart.py` | UART with a CP2102 adapter, alone and with all three engines busy; writes `uart_report.md` |
+| `parts/can.py` | CAN over two SN65HVD230 transceivers: both directions with ACK, arbitration, CANL decoded from the analyzer; writes `can_report.md` |
+| `bringup/stress.py` | FIFO limits, overflow flag, flush, then random programs and data for 30 minutes; writes `stress_report.md` |
 
 ## Pin plan
 
@@ -108,8 +115,8 @@ python3 gen_interface.py                      # pins.csv -> tessera_vaaman.peri.
 efx_run.py tessera_vaaman.xml --flow compile  # or open tessera_vaaman.xml in the Efinity IDE
 ```
 Check the timing report for the 60 MHz `clk` (the ASIC meets 62.1 MHz at its worst corner; the
-FPGA has its own margin). For bring-up use the 48 MHz build (`gen_interface.py --mhz 48`): the 60 MHz
-build fails timing today.
+FPGA has its own margin: at least +0.826 ns on ten seeds, 21 Dec 2026). `gen_interface.py --mhz 48` makes a
+48 MHz build with more margin.
 
 ### Loading the bitstream
 
@@ -149,7 +156,7 @@ python3 fpga/vaaman/bringup/smoke.py --model --jumper        # the bring-up scri
 
 ## Bring-up, in order
 
-1. **Pico 2**: flash `tessera_bridge.uf2` (CI artifact of `pico2-bridge`, bridge 3). Wire GP10→ui[0] SCK,
+1. **Pico 2**: flash `tessera_bridge.uf2` (CI artifact of `pico2-bridge`, bridge 3.1; bridge 3 can misread bit 0, see `docs/verification.md`). Wire GP10→ui[0] SCK,
    GP11→ui[1] CS_N, GP2→ui[2] MOSI, uo[0] MISO→GP6, GND↔GND, and optionally GP20→rst_n_pin
    (`host/pico2-bridge/README.md`): FPGA header pins 10, 7, 8, 30, 19 and 23 in that order.
    **Leave GP20 off with bridge firmware built before 21 Dec 2026** (it also says `tessera-bridge 3`): it
