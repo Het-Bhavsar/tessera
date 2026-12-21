@@ -21,6 +21,7 @@ PC ──USB── Pico 2 (host/pico2-bridge) ──SPI 7.5 MHz + reset── Va
 | Protocol demos on real pins (level FPGA) | `capture/run.py --port … --mhz 48` | run 21 Dec 2026, 48 MHz build, 24 MS/s analyzer: **13 of 13 pass** ([report](capture/reports/2026-12-21-48mhz-bridge31/capture_report.md); [first run](capture/reports/2026-12-21-48mhz/capture_report.md)), among them `live_reprogram`: engine 1 given four protocols in a row on the same pins (3-11 ms per reload over USB) while engines 0 and 2 kept transmitting with no count missing; `i2c_400k` not run (no pull-ups fitted) |
 | FIFO limits and stress on the board (level FPGA) | `bringup/stress.py --port … --mhz 48` | run 21 Dec 2026: TX and RX depths, dropped-word flag, flush pass on all three engines (12 of 12); then 30 minutes of random programs and data, one engine reprogrammed in each of 41,647 rounds: 1,332,577 words, 0 errors ([report](bringup/reports/2026-12-21-48mhz-stress.md)) |
 | Real part: CP2102 USB-serial adapter (level FPGA) | `parts/uart.py --port … --uart … --mhz 48 --la fx2lafw` | run 21 Dec 2026: **15 of 15** at 115200, 460800 and 921600 baud, each direction alone, then three engines at once (UART out, UART in, WS2812) ([report](parts/reports/2026-12-21-48mhz-uart/uart_report.md), with one open observation on the adapter side) |
+| Real parts: two SN65HVD230 CAN transceivers (level FPGA) | `parts/can.py --port … --mhz 48 --la fx2lafw` | run 21 Dec 2026: **22 of 22**, CANL decoded independently, frames with ACK both ways up to 1 Mbit/s, arbitration with ACK up to 250 kbit/s ([report](parts/reports/2026-12-21-48mhz-can/can_report.md), with the limits found) |
 
 ## What is left on the board
 
@@ -32,7 +33,7 @@ works with the reset wire connected (60 of 60 demo runs). Open items, in the ord
 |---|---|---|---|
 | 1 | The chip receiving on real pins: SPI data in, DMX512, IR, USB low speed, SPI target (UART and Manchester receive pass) | jumpers from outputs to inputs; scripts to be written | Krupal |
 | 2 | I2C on real pins | 4.7 kOhm pull-ups to 3.3 V on `uio[0]` (SDA) and `uio[1]` (SCL), two analyzer channels in `capture/wiring.json`, a 24C02 at 0x50 if there is one; `capture/run.py --port ... --mhz 48 --only i2c_400k` | Krupal |
-| 3 | Real devices on the pins, with photos. UART with the CP2102 done 21 Dec. In hand: 2 x MAX3485 (DMX512 over RS-485), 2 x SN65HVD230 (CAN), a second Pico 2 (I2C and SPI device, SWD target). Not in hand: 4.7 kOhm resistors, a WS2812 strip | power the modules from 3.3 V, never from header pins 1 and 3 (5 V); scripts to be written | Krupal |
+| 3 | Real devices on the pins, with photos. UART with the CP2102 and CAN over 2 x SN65HVD230 done 21 Dec. In hand: 2 x MAX3485 (DMX512 over RS-485), a second Pico 2 (I2C and SPI device, SWD target). Not in hand: 4.7 kOhm resistors, a WS2812 strip | power the modules from 3.3 V, never from header pins 1 and 3 (5 V); scripts to be written | Krupal |
 | 4 | Quad host link on the board | `uo_out[5:7]` are on the user LEDs: move them to three free header GPIOs in `pins.csv` (TODO: choose them from Vicharak's pinout guide), rebuild, wire GP3-5 and GP7-9 | Krupal, after 1-3 |
 | 5 | 60 MHz on the FPGA (fails: 53.6 MHz, worst path pin configuration to `pout`). 10BASE-T needs it: 3 clocks per chip | an FPGA-only change under `TESSERA_FPGA`; the ASIC is not touched. Ten placement seeds tried on 21 Dec (main 27a0590): best 57.7 MHz | open |
 | 6 | Demos the capture kit does not have yet: CAN, JTAG, SWD, PS/2, 1-Wire, DALI, USB full speed, 10BASE-T | new entries in `capture/demos.py`, checked on the model first | open |
@@ -54,6 +55,7 @@ wiring, and the commit of main that the bitstream was built from.
 | `synth/` | Yosys Trion synthesis + fit check |
 | `bringup/smoke.py` | first-power-on checks; writes `bringup_report.md` |
 | `parts/uart.py` | UART with a CP2102 adapter, alone and with all three engines busy; writes `uart_report.md` |
+| `parts/can.py` | CAN over two SN65HVD230 transceivers: both directions with ACK, arbitration, CANL decoded from the analyzer; writes `can_report.md` |
 | `bringup/stress.py` | FIFO limits, overflow flag, flush, then random programs and data for 30 minutes; writes `stress_report.md` |
 
 ## Pin plan
