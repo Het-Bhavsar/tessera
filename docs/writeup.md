@@ -170,6 +170,15 @@ configuration bug found by the formal proof, a host-link race found by RTL tests
 
 - **New line coding = a new 16-bit table.** Six standard codings run one program (`line/stream.tas`);
   WS2812 is a seventh table entry; a test defines a coding nobody put in the chip and sends and receives it.
+- **Every table, not a sample.** The table is 16 bits, so all of it can be checked. The
+  [Line Code Atlas](line-code-atlas.md) lists the 139,808 distinct codings (1 to 4 chips per bit, two
+  modes), runs each through the Verilog coder and decoder (15,099,264 runs) and compares every run with
+  four rules coded separately from the Verilog: 0 differences. 96,230 codings carry any
+  data. The script finds FM0, Miller/MFM, biphase-mark, differential Manchester and both Manchester
+  conventions by searching for their waveforms; it also reports what a table cannot do (CMI, three-level
+  and block codes). Ten of the codes run engine to engine through the pins with the same two programs
+  (`test/test_atlas.py`), and a bounded formal check covers every decodable table at once (RTL and formal;
+  not yet gate level or FPGA).
 - **New CRC = new configuration.** One program computes every catalogue CRC.
 - **Receive reuses transmit.** The decoder reads the coder's table.
 - **12 protocols, and full I2C transactions, after the RTL was finished.** The engines were feature-complete at commit `a9c56e8`

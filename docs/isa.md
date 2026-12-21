@@ -154,3 +154,6 @@ Entry `{prev, bit}` → chips (chip 0 first). Toggle mode: 1 = flip the line.
 | Differential Manchester | toggle | 2 | 11 | 01 | |
 | Biphase-mark | toggle | 2 | 10 | 11 | S/PDIF, AES3 |
 | Miller | toggle | 2 | (0,0)=10, (1,0)=00 | 01 | needs the previous bit |
+
+Every possible table (139,808 distinct codings) is classified and run through the coder and decoder in the
+[Line Code Atlas](line-code-atlas.md), which also lists FM0, pulse-width codes and what a table cannot express.
