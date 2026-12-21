@@ -1,4 +1,4 @@
-"""Cycle-accurate golden model of one Tessera engine (ISA v0, docs/isa.md).
+"""Cycle-accurate golden model of one Tessera engine (ISA v1, docs/isa.md).
 
 This model is the specification. `test/test_lockstep.py` runs it next to the RTL
 and compares the full architectural state every clock. It mirrors, block for block:
@@ -16,7 +16,7 @@ M32 = 0xFFFFFFFF
 M24 = 0xFFFFFF
 
 OP_JMP, OP_WAIT, OP_WAITT, OP_IN, OP_OUT, OP_PUSH, OP_PULL = range(7)
-OP_MOV, OP_SET, OP_ALU, OP_STAMP, OP_CRC, OP_LC, OP_EVT = range(7, 14)
+OP_MOV, OP_SET, OP_ALU, OP_STAMP, OP_CRC, OP_LC, OP_EVT, OP_LD, OP_ST = range(7, 16)
 
 
 def shl24(v, s):
@@ -298,7 +298,8 @@ class EngineInputs:
     enable: int = 0
     restart: int = 0
     flush: int = 0
-    imem_wr: int = 0
+    imem_wr: int = 0                          # host writes this engine's memory
+    host_wr: int = 0                          # host writes its memory or configuration
     imem_waddr: int = 0
     imem_wdata: int = 0
     now: int = 0
@@ -312,7 +313,8 @@ class EngineInputs:
 
 class EngineModel:
     STATE = ("fpc", "fv", "ir_pc", "ir_v", "ir", "ir_widx", "ir_wzero", "dcnt", "x", "y", "isr", "osr", "t", "stamp", "isr_cnt",
-             "osr_cnt", "pout", "poe", "lc_en", "rx_en", "stalled", "rx_drop")
+             "osr_cnt", "pout", "poe", "lc_en", "rx_en", "stalled", "rx_drop",
+             "ld_b", "ld_c", "ld_dst", "ld_byte", "ld_sel")
 
     def __init__(self, aw=8, rx_depth=RX_FIFO_DEPTH):
         self.aw = aw
@@ -327,6 +329,8 @@ class EngineModel:
         self.isr_cnt, self.osr_cnt = 0, 32
         self.pout = self.poe = self.lc_en = self.rx_en = self.edge_prev = self.stalled = 0
         self.rx_drop = 0                     # sticky: a non-blocking PUSH lost its word (STATUS[28])
+        self.ld_b = self.ld_c = self.ld_dst = self.ld_byte = self.ld_sel = 0   # ld in flight
+        self.st_cfg = None                   # (register offset, value) written by `st cfg.NAME`
         self.rx = LineDec()
         self.evt_set = self.evt_clr = 0
         self.txf, self.rxf = Fifo(2), Fifo(self.rx_depth)
@@ -534,8 +538,9 @@ class EngineModel:
             else:
                 t = (self.t + imm16) & M32
         elif op == OP_ALU:
-            a = self.y if bit(ins, 18) else self.x
-            r = {0: a + imm16, 1: a - imm16, 2: a & imm16, 3: a | imm16, 4: a ^ imm16,
+            a, other = (self.y, self.x) if bit(ins, 18) else (self.x, self.y)
+            b = other if bit(ins, 17) else imm16         # ISA v1: the other scratch register
+            r = {0: a + b, 1: a - b, 2: a & b, 3: a | b, 4: a ^ b,
                  5: a << (imm16 & 31), 6: a >> (imm16 & 31)}.get(f3, a) & M32
             if bit(ins, 18):
                 y = r
@@ -555,6 +560,16 @@ class EngineModel:
                 evs = 1 << (ins & 7)
             else:
                 evc = 1 << (ins & 7)
+        elif op in (OP_LD, OP_ST):
+            base, m_byte, m_inc = (ins >> 20) & 3, bit(ins, 19), bit(ins, 18)
+            reg = {1: self.x, 2: self.y}.get(base, 0)
+            baddr = ((reg | ins) & 0x3FF) if m_byte else ((reg | ins) & 0xFF) << 2
+            stall = int(bool(i.host_wr) or (op == OP_ST and ssel == 6 and crc_busy))
+            jump, target = 1, (baddr >> 2) & amask       # the memory port carries the data address
+            if m_inc and base == 1:
+                x = (x & ~0x3FF) | ((x + 1) & 0x3FF)
+            if m_inc and base == 2:
+                y = (y & ~0x3FF) | ((y + 1) & 0x3FF)
 
         m24 = shl24(mask24(pw_count), pw_base)
         if pw_en:
@@ -566,6 +581,17 @@ class EngineModel:
 
         commit = bool(exec_) and not stall
         redirect = commit and bool(jump)
+        mem_go = commit and op in (OP_LD, OP_ST)
+        self.st_cfg = None
+        st_mem = None
+        if mem_go and op == OP_ST:
+            if (ins >> 20) & 3 == 3:
+                self.st_cfg = (ins & 15, ((src_v & 0xFF) * 0x01010101) if bit(ins, 19) else src_v)
+            elif bit(ins, 19):                           # one byte of the word
+                sh = 8 * (baddr & 3)
+                st_mem = (target, 0xFF << sh, (src_v & 0xFF) << sh)
+            else:
+                st_mem = (target, M32, src_v)
         ir_free = (not self.ir_v) or (commit and not jump)
         take = bool(i.enable) and ir_free and bool(self.fv)
         if redirect:
@@ -598,6 +624,10 @@ class EngineModel:
         if i.imem_wr:
             self.mem[i.imem_waddr & amask] = i.imem_wdata & M32
             self.written.add(i.imem_waddr & amask)
+        elif st_mem is not None:
+            a_, m_, v_ = st_mem
+            self.mem[a_] = (self.mem[a_] & ~m_ & M32) | v_
+            self.written.add(a_)
         else:
             self.instr = self.mem[fetch]
 
@@ -611,11 +641,15 @@ class EngineModel:
             self.fpc = self.fv = self.ir_v = self.dcnt = 0
             self.x = self.y = self.isr = self.osr = self.t = 0
             self.isr_cnt, self.osr_cnt, self.lc_en, self.stalled = 0, 32, 0, 0
-            self.rx_en = self.rx_drop = 0
+            self.rx_en = self.rx_drop = self.ld_b = self.ld_c = 0
             return
+        ld_dst0, ld_byte0, ld_sel0 = self.ld_dst, self.ld_byte, self.ld_sel
+        ld_c0, held = self.ld_c, self.ir     # clock 3 of an ld: IR holds the loaded word
         ir_v0 = self.ir_v                    # registers update together: use pre-edge values below
         if redirect:
             self.ir_v = 0
+        elif self.ld_b:
+            self.ir = dout                   # the loaded word, not an instruction
         elif take:
             self.ir, self.ir_pc, self.ir_v = dout, self.fpc, 1
             idx = dout & 31
@@ -626,8 +660,12 @@ class EngineModel:
                 self.ir_widx, self.ir_wzero = idx, 0
         elif ir_free:
             self.ir_v = 0
-        self.fpc = fetch
-        self.fv = int(bool(i.enable) and not i.imem_wr)
+        if not mem_go:                       # an ld or st took the port: fetch the same PC again
+            self.fpc = fetch
+        self.fv = int(bool(i.enable) and not i.imem_wr and not mem_go)
+        self.ld_c, self.ld_b = self.ld_b, int(mem_go and op == OP_LD)
+        if mem_go:
+            self.ld_dst, self.ld_byte, self.ld_sel = (ins >> 14) & 3, bit(ins, 19), baddr & 3
         self.stalled = int(bool(exec_) and bool(stall))
         if exec_:
             self.pout = pout_next
@@ -641,3 +679,13 @@ class EngineModel:
                 self.evt_set, self.evt_clr = evs, evc
         elif i.enable and ir_v0 and self.dcnt != 0:
             self.dcnt -= 1
+        if ld_c0:                            # never together with exec_ (IR held no instruction)
+            v = (held >> (8 * ld_sel0)) & 0xFF if ld_byte0 else held
+            if ld_dst0 == 0:
+                self.x = v
+            elif ld_dst0 == 1:
+                self.y = v
+            elif ld_dst0 == 2:
+                self.isr, self.isr_cnt = v, 0
+            else:
+                self.osr, self.osr_cnt = v, 0

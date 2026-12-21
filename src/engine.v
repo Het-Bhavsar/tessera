@@ -16,7 +16,16 @@
  * Cycle rules (deterministic, independent of data):
  *   - every instruction takes 1 cycle + its delay, plus any stall cycles;
  *   - every jmp (taken or not), `out pc` and `mov pc` takes 2 cycles + its delay;
+ *   - every ld / st takes 3 cycles + its delay (22 Dec 2026, ISA v1);
  *   - after reset/restart the first instruction executes on the 3rd clock.
+ *
+ * Data memory (ISA v1): `ld` and `st` use the engine's own 1 KB memory, the one its program is
+ * in, through the same single port:
+ *   clock 1  the instruction commits; the memory gets the data address instead of the next PC
+ *   clock 2  ld: the word is on `instr` and goes into IR (used as a holding register here), so
+ *            memory output still ends at IR only; the next instruction is fetched
+ *   clock 3  ld: IR -> byte select -> register; the next instruction loads into IR
+ * `st cfg.NAME` writes this engine's own configuration registers instead of memory.
  */
 
 `default_nettype none
@@ -31,9 +40,15 @@ module engine #(
     input  wire          restart,     // pulse: PC = 0, clear registers, refetch
     input  wire          flush,       // pulse: empty both FIFOs and the line coder's and decoder's bit
                                       // buffers (a clean start for a new program)
-    input  wire          imem_wr,     // host wrote program memory this cycle
+    input  wire          imem_wr,     // host wrote this engine's memory this cycle
+    input  wire          host_wr,     // host wrote this engine's memory or configuration this cycle
     output reg  [AW-1:0] fetch_addr,
     input  wire [31:0]   instr,
+    output wire          st_mem,      // `st` to memory this cycle (address on fetch_addr)
+    output wire          st_cfg,      // `st` to configuration register st_off this cycle
+    output wire [3:0]    st_off,
+    output wire [3:0]    st_ben,      // byte enables
+    output wire [31:0]   st_data,
     input  wire [23:0]   pins_s1,     // ui/uio: first sync stage; uo (15:8): output register
     input  wire [7:0]    evt_in,
     output reg  [7:0]    evt_set,
@@ -65,7 +80,7 @@ module engine #(
 );
 
   // ---------------- opcodes ----------------
-  // Opcode k (docs/isa.md) is bit k of the one-hot register ir_oh; 14-31 are reserved (no-op).
+  // Opcode k (docs/isa.md) is bit k of the one-hot register ir_oh; 16-31 are reserved (no-op).
   localparam integer OH_JMP   = 0;
   localparam integer OH_WAIT  = 1;
   localparam integer OH_WAITT = 2;
@@ -80,6 +95,8 @@ module engine #(
   localparam integer OH_CRC   = 11;
   localparam integer OH_LC    = 12;
   localparam integer OH_EVT   = 13;
+  localparam integer OH_LD    = 14;
+  localparam integer OH_ST    = 15;
 
   // ---------------- helpers ----------------
   // Pin groups do not wrap: base + count must stay within pins 0-23 (bits past 23 are dropped).
@@ -226,6 +243,11 @@ module engine #(
   reg          stalled;
   reg          rx_drop;     // sticky: a non-blocking PUSH met a full RX FIFO and its word was lost
   reg          rx_drop_c;
+  // ld in flight: ld_b = its word is on `instr`, ld_c = its word is in IR (write back now)
+  reg          ld_b, ld_c;
+  reg [1:0]    ld_dst;      // 0 x, 1 y, 2 isr, 3 osr
+  reg          ld_byte;
+  reg [1:0]    ld_sel;
 
   // ---------------- local pin synchronizer stage 2 ----------------
 `ifdef TESSERA_FPGA
@@ -284,7 +306,7 @@ module engine #(
 `endif
   reg  [4:0]  ir_widx;              // WAIT gpio/pin: absolute index into vpins (pin = IN_BASE + idx)
   reg         ir_wzero;             // WAIT pin past pin 23: reads 0
-  reg  [13:0] ir_oh;                // opcode one-hot (bit k = opcode k; reserved 14-31 = none)
+  reg  [15:0] ir_oh;                // opcode one-hot (bit k = opcode k; reserved 16-31 = none)
   reg  [AW-1:0] ir_pc, fpc;
   reg         ir_v, fv;
   wire [5:0]  n     = ir_n;
@@ -384,6 +406,30 @@ module engine #(
     else              t_early <= early_old[31];
   end
 
+  // ---------------- data memory (ISA v1) ----------------
+  // Byte address = base register (x, y or none) OR the immediate, so a table that starts on a
+  // multiple of its own size needs no adder in front of the memory's address pins.
+  wire        is_ld    = ir_oh[OH_LD];
+  wire        is_st    = ir_oh[OH_ST];
+  wire        is_mem   = is_ld | is_st;
+  wire        m_x      = (ir[21:20] == 2'd1);           // base: 0 none, 1 x, 2 y, 3 configuration
+  wire        m_y      = (ir[21:20] == 2'd2);
+  wire        m_cfg    = is_st & (ir[21:20] == 2'd3);
+  wire        m_byte   = ir[19];
+  wire        m_inc    = ir[18];                        // base register + 1 afterwards (low 10 bits)
+  wire [9:0]  m_reg    = (x[9:0] & {10{m_x}}) | (y[9:0] & {10{m_y}});
+  wire [9:0]  m_baddr  = m_byte ? (m_reg | ir[9:0]) : {m_reg[7:0] | ir[7:0], 2'b00};
+  // wait for the host's use of the port, and (st of the CRC) for the CRC unit, as MOV does
+  wire        m_stall  = host_wr | (is_st & (ir[16:14] == 3'd6) & crc_busy);
+  wire        mem_go   = exec & is_mem & ~m_stall;      // = commit of an ld or st
+  assign st_mem  = mem_go & is_st & ~m_cfg;
+  assign st_cfg  = mem_go & m_cfg;
+  assign st_off  = ir[3:0];
+  assign st_ben  = m_byte ? (4'd1 << m_baddr[1:0]) : 4'hF;
+  wire [31:0] ld_val   = !ld_byte ? ir :
+                         {24'd0, ld_sel[1] ? (ld_sel[0] ? ir[31:24] : ir[23:16])
+                                           : (ld_sel[0] ? ir[15:8]  : ir[7:0])};
+
   // ---------------- shared datapath (area/routing, 15 Dec 2026) ----------------
   // An instruction is only one of IN / OUT / ALU, so they share two shifters:
   //   A: right shift (IN, OUT, ALU shl/shr; shift-left = right shift of the bit-reversed value)
@@ -401,6 +447,7 @@ module engine #(
       default: src_w = is_in ? rx_buf : stamp;   // IN: decoded line bits
     endcase
   end
+  assign st_data = m_byte ? {4{src_w[7:0]}} : src_w;    // same source list as MOV (ir[16:14])
   wire [31:0] osr_eff_w  = (pull_due && !tx_empty) ? tx_dout : osr;
   wire [5:0]  osrc_eff_w = (pull_due && !tx_empty) ? 6'd0 : osr_cnt;
   wire [31:0] osr_s_w    = out_right ? osr_eff_w : rev32(osr_eff_w);
@@ -447,7 +494,8 @@ module engine #(
     odata      = 32'd0;
     ordered    = 32'd0;
     src_v      = 32'd0;
-    alu_b      = {16'd0, imm16};
+    // second operand: the immediate, or (ISA v1) the other scratch register
+    alu_b      = !ir[17] ? {16'd0, imm16} : ir[18] ? x : y;
     isr_sh     = isr;
     isrc_tmp   = isr_cnt;
     wv         = 1'b0;
@@ -650,6 +698,24 @@ module engine #(
         else           evc_c[ir[2:0]] = 1'b1;
       end
 
+      ir_oh[OH_LD],
+      ir_oh[OH_ST]: begin                                // 3 cycles: see "data memory" above
+        stall  = m_stall;
+        jump   = 1'b1;                                   // the port carries the data address
+        target = m_baddr[2 +: AW];
+        if (ld_c) begin                                  // clock 3 of ld: IR holds the word
+          case (ld_dst)
+            2'd0:    x_n = ld_val;
+            2'd1:    y_n = ld_val;
+            2'd2:    begin isr_n = ld_val; isrc_n = 6'd0; end
+            default: begin osr_n = ld_val; osrc_n = 6'd0; end
+          endcase
+        end else if (m_inc) begin
+          if (m_x) x_n[9:0] = x[9:0] + 1'b1;
+          if (m_y) y_n[9:0] = y[9:0] + 1'b1;
+        end
+      end
+
       default: ;
     endcase
 
@@ -756,7 +822,7 @@ module engine #(
       ir_v      <= 1'b0;
       ir_widx   <= 5'd0;
       ir_wzero  <= 1'b0;
-      ir_oh     <= 14'd1;                                 // ir = 0 decodes as jmp
+      ir_oh     <= 16'd1;                                 // ir = 0 decodes as jmp
       dcnt      <= 5'd0;
       x         <= 32'd0;
       y         <= 32'd0;
@@ -776,6 +842,11 @@ module engine #(
       edge_prev <= 1'b0;
       stalled   <= 1'b0;
       rx_drop   <= 1'b0;
+      ld_b      <= 1'b0;
+      ld_c      <= 1'b0;
+      ld_dst    <= 2'd0;
+      ld_byte   <= 1'b0;
+      ld_sel    <= 2'd0;
       evt_set   <= 8'd0;
       evt_clr   <= 8'd0;
     end else begin
@@ -803,11 +874,24 @@ module engine #(
         rx_en   <= 1'b0;
         stalled <= 1'b0;
         rx_drop <= 1'b0;
+        ld_b    <= 1'b0;
+        ld_c    <= 1'b0;
       end else begin
-        fpc     <= fetch_addr;
-        fv      <= enable & ~imem_wr;                  // a host write steals the memory port
+        // A host write steals the memory port, and so does a committing ld or st: fpc then keeps
+        // the address of the next instruction, which is fetched again.
+        fpc     <= mem_go ? fpc : fetch_addr;
+        fv      <= enable & ~imem_wr & ~mem_go;
+        ld_b    <= mem_go & is_ld;
+        ld_c    <= ld_b;
+        if (mem_go) begin
+          ld_dst  <= ir[15:14];
+          ld_byte <= m_byte;
+          ld_sel  <= m_baddr[1:0];
+        end
         if (redirect) begin
           ir_v <= 1'b0;
+        end else if (ld_b) begin
+          ir   <= instr;                               // the loaded word, not an instruction
         end else if (take) begin
           ir       <= instr;
           ir_n     <= fill_n;
@@ -819,7 +903,7 @@ module engine #(
           ir_pc    <= fpc;
           ir_v     <= 1'b1;
           ir_widx  <= fill_pin ? fill_sum[4:0] : instr[4:0];
-          ir_oh    <= (instr[31:27] < 5'd14) ? (14'd1 << instr[31:27]) : 14'd0;
+          ir_oh    <= instr[31] ? 16'd0 : (16'd1 << instr[30:27]);
           ir_wzero <= fill_pin & ((instr[4:0] > 5'd23) | (fill_sum > 6'd23));
         end else if (ir_free) begin
           ir_v <= 1'b0;
@@ -833,16 +917,7 @@ module engine #(
 `else
             poe     <= poe_n;
 `endif
-            x       <= x_n;
-            y       <= y_n;
-            x_zero  <= (x_n == 32'd0);
-            y_zero  <= (y_n == 32'd0);
-            x_ne_y  <= (x_n != y_n);
-            isr     <= isr_n;
-            osr     <= osr_n;
             t       <= t_n;
-            isr_cnt <= isrc_n;
-            osr_cnt <= osrc_n;
             lc_en   <= lc_en_c;
             rx_en   <= rx_en_c;
             if (rx_drop_c) rx_drop <= 1'b1;
@@ -852,6 +927,19 @@ module engine #(
           end
         end else if (enable && ir_v && dcnt != 5'd0) begin   // the bubble after a redirect does not count
           dcnt <= dcnt - 1'b1;
+        end
+        // The data registers: written by a committing instruction, and by an ld two clocks after
+        // it committed (never both: IR holds no instruction then).
+        if (commit | ld_c) begin
+          x       <= x_n;
+          y       <= y_n;
+          x_zero  <= (x_n == 32'd0);
+          y_zero  <= (y_n == 32'd0);
+          x_ne_y  <= (x_n != y_n);
+          isr     <= isr_n;
+          osr     <= osr_n;
+          isr_cnt <= isrc_n;
+          osr_cnt <= osrc_n;
         end
       end
     end
@@ -876,6 +964,7 @@ module engine #(
     case (rd_reg)
       4'h1:    rd_data = rx_rdata;
       4'h2:    rd_data = status;
+      4'h0:    rd_data = now;                 // TIMEBASE (global register 0x02)
       4'hE:    rd_data = crc_result;
       4'hF:    rd_data = x;
       default: rd_data = 32'd0;
@@ -883,6 +972,6 @@ module engine #(
   end
 
   wire _unused = &{early_new[30:0], early_old[30:0], cfg_lcdiv[31:27], cfg_lcdiv[25:21], cfg_shift[31:28], cfg_shift[15:4], cfg_pin[31:28], cfg_side[31:13],
-                   tx_full, rx_empty, ir[17:16], ir[31:27], 1'b0};   // ir[31:27]: kept for debug/lockstep, decoded into ir_oh
+                   tx_full, rx_empty, ir[31:27], m_baddr, 1'b0};   // ir[31:27]: kept for debug/lockstep, decoded into ir_oh
 
 endmodule

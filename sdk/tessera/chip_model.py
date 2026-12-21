@@ -16,7 +16,7 @@ clk/16; ModelTransport adds that time (tessera.transport) so polling loops behav
 from .engine_model import M24, M32, RX_FIFO_DEPTH, RX_FIFO_DEPTH_OTHERS, EngineInputs, EngineModel
 from .regs import (CONFIG_REGS, E_RX, E_STATUS, E_TX, ID_VALUE, R_CAPS, R_CTRL, R_EVT,
                    R_GPIO_IN, R_GPIO_OE, R_GPIO_OUT, R_ID, R_IMEM_ADDR, R_IMEM_DATA, R_SCRATCH,
-                   R_TIME, R_VERSION, VERSION_VALUE, R_HOSTCFG)
+                   R_TIME, R_VERSION, VERSION_VALUE, R_HOSTCFG, R_LINK)
 
 NENG = 3
 IMEM_AW = 8
@@ -41,6 +41,8 @@ class ChipModel:
         self.scratch = self.gpio_out = self.gpio_oe = self.eng_en = 0
         self.imem_addr = self.imem_sel = self.evt = 0
         self.quad_en = 0
+        self.link = 0                 # LINK register; the mover's state below mirrors the RTL
+        self.lk_ptr = self.lk_sel = self.lk_v = self.lk_to = self.lk_to_q = self.lk_data = 0
         self.ui_s1 = self.ui_s2 = self.uio_s1 = self.uio_s2 = 0
         self.uo_q = self.uio_out_q = self.uio_oe_q = 0
         self.ui_in = 0b010            # host SPI idle: CS_N high
@@ -125,8 +127,8 @@ class ChipModel:
                          R_SCRATCH: self.scratch, R_GPIO_OUT: self.gpio_out,
                          R_GPIO_OE: self.gpio_oe, R_GPIO_IN: pins_in, R_CTRL: self.eng_en,
                          R_IMEM_ADDR: self.imem_sel << 8 | self.imem_addr, R_EVT: self.evt,
-                         R_CAPS: 2 << 20 | 1 << 17 | 1 << 16 | (4 << 12) | (self.aw << 8) | self.neng,
-                         R_HOSTCFG: self.quad_en}.get(addr, 0)
+                         R_CAPS: 2 << 20 | 3 << 18 | 1 << 17 | 1 << 16 | (4 << 12) | (self.aw << 8) | self.neng,
+                         R_HOSTCFG: self.quad_en, R_LINK: self.link}.get(addr, 0)
 
         out = oe = own = 0
         for e, (pout, poe) in enumerate(pouts):
@@ -141,17 +143,41 @@ class ChipModel:
             evs |= m.evt_set
             evc |= m.evt_clr
 
+        # engine links: pick a source (lk_sel), read and pop its word (lk_rd), push it (lk_v)
+        code = self._link_code(self.lk_ptr)
+        has = not self.engines[self.lk_ptr].rxf.empty
+        can = code != 0 and has and code <= self.neng and not self.engines[code - 1].txf.full
+        lk_rd = bool(self.lk_sel and not re and not we and has)
+        lk_v, lk_to_q, lk_data = self.lk_v, self.lk_to_q, self.lk_data
+        if lk_rd:
+            self.lk_data, self.lk_to_q = self.engines[self.lk_ptr].rxf.dout, self.lk_to
+        self.lk_v = int(lk_rd)
+        lk_src = self.lk_ptr
+        if self.lk_sel:
+            if not (re or we):
+                self.lk_sel = 0
+        elif not lk_v and can:
+            self.lk_sel, self.lk_to = 1, code - 1
+        elif not lk_v:
+            self.lk_ptr = (self.lk_ptr + 1) % self.neng
+
         # engines
         for e, m in enumerate(self.engines):
+            lk_push = lk_v and lk_to_q == e
+            host_cw = we and is_eng and eidx == e and ereg >= 3
+            host_im = g_we and addr == R_IMEM_DATA and self.imem_sel == e
             m.step(EngineInputs(
                 enable=(self.eng_en >> e) & 1,
                 restart=int(g_we and addr == R_CTRL and (wdata >> (8 + e)) & 1),
                 flush=int(g_we and addr == R_CTRL and (wdata >> (16 + e)) & 1),
                 imem_wr=int(g_we and addr == R_IMEM_DATA and self.imem_sel == e),
-                imem_waddr=self.imem_addr, imem_wdata=wdata, now=self.now, pins_in=pins_in,
+                host_wr=int(bool(host_cw or host_im)), imem_waddr=self.imem_addr, imem_wdata=wdata, now=self.now, pins_in=pins_in,
                 evt_in=self.evt, cfg=self._ecfg(e),
-                tx_push=int(we and is_eng and eidx == e and ereg == E_TX), tx_wdata=wdata,
-                rx_pop=int(re and is_eng and eidx == e and ereg == E_RX)))
+                tx_push=int(bool(lk_push) or (we and is_eng and eidx == e and ereg == E_TX
+                                              and not self._linked_dst(e))),
+                tx_wdata=lk_data if lk_push else wdata,
+                rx_pop=int((lk_rd and lk_src == e) or (re and is_eng and eidx == e and ereg == E_RX
+                                                       and not self._link_code(e)))))
 
         # top-level registers
         if g_we and addr == R_EVT:
@@ -163,9 +189,9 @@ class ChipModel:
                 if addr == R_SCRATCH:
                     self.scratch = wdata
                 elif addr == R_GPIO_OUT:
-                    self.gpio_out = wdata & M24
+                    self.gpio_out = wdata & 0xFFFE00
                 elif addr == R_GPIO_OE:
-                    self.gpio_oe = wdata & M24
+                    self.gpio_oe = wdata & 0xFF0000
                 elif addr == R_CTRL:
                     self.eng_en = wdata & ((1 << self.neng) - 1)
                 elif addr == R_IMEM_ADDR:
@@ -174,9 +200,13 @@ class ChipModel:
                     self.imem_addr = (self.imem_addr + 1) & 0xFF
                 elif addr == R_HOSTCFG:
                     self.quad_en = wdata & 1
+                elif addr == R_LINK:
+                    self.link = wdata & 0x3F
             elif ereg in _OFF_TO_CFG:
-                key = _OFF_TO_CFG[ereg]
-                self.cfg[eidx][key] = wdata & (M24 if key in ("mask", "od") else M32)
+                self._set_cfg(eidx, ereg, wdata)
+        for e, m in enumerate(self.engines):             # `st cfg.NAME`: an engine configures itself
+            if m.st_cfg is not None and m.st_cfg[0] in _OFF_TO_CFG:
+                self._set_cfg(e, *m.st_cfg)
         self.uo_q = (fin_out >> 9) & 0x7F
         self.uio_out_q = (fin_out >> 16) & 0xFF
         self.uio_oe_q = (fin_oe >> 16) & 0xFF
@@ -192,6 +222,18 @@ class ChipModel:
         c = self.cfg[e]
         return {_ENG_CFG[k]: c[k] for k in _ENG_CFG}
 
+    def _set_cfg(self, e, off, value):
+        key = _OFF_TO_CFG[off]
+        if key == "cxor":                                # one bit on chip: invert the result or not
+            value = M32 if value & 1 else 0
+        self.cfg[e][key] = value & (M24 if key in ("mask", "od") else M32)
+
+    def _link_code(self, e):
+        return (self.link >> (2 * e)) & 3
+
+    def _linked_dst(self, e):
+        return any(self._link_code(s) == e + 1 for s in range(3))
+
     # ---------------- register access (one clock each) ----------------
     def write(self, addr, value):
         self.tick(write=(addr, value))
@@ -203,8 +245,9 @@ class ChipModel:
         """The byte host SPI v2 returns during every frame's command byte (sampled when CS_N
         falls): per engine 0-2 {TX FIFO has space, RX FIFO has data}, then 0b01."""
         st = 0
-        for m in self.engines[:3]:
-            st = st << 2 | int(not m.txf.full) << 1 | int(not m.rxf.empty)
+        for e, m in enumerate(self.engines[:3]):         # linked FIFO sides are hidden from the host
+            st = (st << 2 | int(not m.txf.full and not self._linked_dst(e)) << 1
+                  | int(not m.rxf.empty and not self._link_code(e)))
         return (st << (2 * (3 - min(3, self.neng)))) << 2 | 1
 
     # ---------------- pins ----------------
