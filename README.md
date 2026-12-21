@@ -42,7 +42,7 @@ Every wire protocol has to answer four questions. Tessera has a programmable ans
 | **When** does each bit go out? | A clock counter shared by all engines. A program says "wait until time T", so every edge lands at an exact time. | A 3 Mbaud UART and a 38 kHz infrared signal use the same instruction. |
 | **What does a bit look like** on the wire? | A line coder that turns each bit into a short pattern, set by a 16-bit table. The receiver reads the same table backwards. | Manchester, NRZI and the WS2812 LED format are just different table values. All 139,808 possible formats are listed and tested in the [Line Code Atlas](docs/line-code-atlas.md). |
 | **Did the message arrive intact?** | A checksum (CRC) unit you can set to any size and formula. | The same unit does CAN's CRC-15, USB's CRC-5 and Ethernet's CRC-32. |
-| **What do the bits mean?** | The engine's program: 14 instruction types; most take one clock tick, jumps take two. | Start bits, addresses, acknowledgements, packet headers. |
+| **What do the bits mean?** | The engine's program: 16 instruction types; most take one clock tick, jumps two, memory reads and writes three. | Start bits, addresses, acknowledgements, packet headers. |
 
 ![Block diagram](docs/images/architecture.png)
 
@@ -52,11 +52,27 @@ Every wire protocol has to answer four questions. Tessera has a programmable ans
 |---|---|
 | Chip area | 8 × 4 Tiny Tapeout tiles: 1.72 mm × 0.71 mm |
 | Process | IHP SG13CMOS5L, 130 nm, 1.2 V core |
-| Engines | 3, each with its own 256-instruction program memory |
-| Clock | 60 MHz, checked at the worst case (1.08 V, 125 °C): it would run up to 62.1 MHz |
+| Engines | 3, each with 1 KB of its own memory (256 words) for program and data |
+| Clock | 60 MHz, checked at the worst case (1.08 V, 125 °C): it would run up to 62.1 MHz. This is the layout **before** the 22 Dec memory instructions; the new layout is not checked yet |
 | Pins | 24: 4 for the link to the computer, 20 for protocols, shared by all three engines (the fast 4-lane link borrows 6 of them while it is on) |
 | Connection to a computer | SPI at up to 7.5 MHz through a Raspberry Pi Pico 2: one lane (~5.5 Mbit/s) or four lanes (~18.5 Mbit/s) |
 | Layout checks | 0 design-rule errors, layout matches the circuit, Tiny Tapeout's final check passes |
+
+## Working with no computer attached
+
+Since 22 December a program can read and write its engine's memory, change its own settings, do
+arithmetic between registers and hand words to another engine. So the chip can remember things and
+answer by itself. Tested in simulation (Python model and Verilog), with the host link silent:
+
+| The chip acts as | What we tested |
+|---|---|
+| I2C EEPROM, 256 bytes | an outside host writes and reads it at 400 kHz, and the data stays |
+| SPI flash | answers "read ID" and "read data" from its own memory, clock up to 1.25 MHz |
+| Receiver for an unknown speed | measures the bit rate of the signal, sets it, then receives; 3 speeds tried |
+| Sensor logger | one engine reads an I2C sensor on a timer, another prints the value on a UART |
+| UART-to-UART bridge | bytes go from one engine to the other inside the chip |
+
+A computer loads the programs once after power-up. Details: [instruction set](docs/isa.md).
 
 ## What it can do
 
@@ -130,11 +146,11 @@ The same 16 bits sent with six different table settings:
 | Check | What it means | Result |
 |---|---|---|
 | Reference model | A Python model of the chip is compared with the Verilog design on every clock tick. | 200 programs (199 random), with 237 program words rewritten while running: no differences |
-| Verilog tests | Every feature and protocol run on the Verilog design. | 57 of 57 pass |
+| Verilog tests | Every feature and protocol run on the Verilog design. | 64 of 64 pass |
 | Line Code Atlas | Every wire format the line coder's table can describe, run through the Verilog coder and decoder and compared with a separate rule-based predictor. | 139,808 formats, 15,099,264 runs, 0 differences; 96,230 formats carry any data ([atlas](docs/line-code-atlas.md)) |
 | Gate-level tests | The same tests on the final chip netlist from the layout, with the real cell models. | 44 of 44 pass on the current layout (21 Dec, commit `2fb6e6e`; the tests added after it run at gate level with the next build), including the test that reloads one processor while the other two keep running. The reference-model comparison needs internal signals, so it runs only on the Verilog |
 | Formal proofs | A tool checks every possible input, not just test cases: FIFOs, checksum unit, line coder and decoder. | 5 of 5 proved. A sixth check covers every table at once: what the coder sends, the decoder gives back (first 8 bits of any message) |
-| SDK tests | The Python software (assembler, drivers, models, command line, the README's own examples). | 195 pass (the built package was last checked at 156, on Python 3.11, 3.12 and 3.13) |
+| SDK tests | The Python software (assembler, drivers, models, command line, the README's own examples). | 229 pass (the built package was last checked at 156, on Python 3.11, 3.12 and 3.13) |
 | Layout checks | Design rules, layout vs. circuit, antenna rules, Tiny Tapeout's final check. | all pass, 0 errors |
 | Power supply drop | How much the supply voltage sags across the chip. | 0.25 mV at most (about 0.02 %) |
 

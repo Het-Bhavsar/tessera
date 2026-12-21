@@ -67,6 +67,16 @@ rec.write_vcd("line.vcd")                         # open in GTKWave or Surfer
 
 Every block on this page is run by the test suite (`tests/test_tooling.py`), so it cannot go stale.
 
+## Data in the engine's memory
+
+```python
+dev.load_data(0, 128, b"hello")     # bytes from word 128 of engine 0; refused if it overlaps the program
+dev.link({0: 1})                    # engine 0's results become engine 1's input, with no host
+```
+
+In programs: `ld x, [y + 64]`, `stb [x++], isr`, `st cfg.lcdiv, x`. Ready-made: `I2cEeprom`, `SpiFlash`,
+`AutoRateRx` and `StandaloneLogger` in `tessera.protocols`. All need chip VERSION 6 or later.
+
 ## Hardware
 
 `Tessera.serial("/dev/ttyACM0")` talks to a Raspberry Pi Pico 2 running the bridge firmware in

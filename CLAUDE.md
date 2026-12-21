@@ -52,7 +52,7 @@ indexed FIFO access, 4th engine, byte-compare instruction.
 - Registered outputs to pins where possible. Keep the pin crossbar registered (timing).
 - Budget about 14 ns of logic per stage at 60 MHz. Retime CRC and line-coder outputs.
 - SRAM: tie `A_DLY` high; tie off BIST ports. Its output goes into the instruction register (IR) only: never put SRAM data straight into execute logic (5.5 ns clock-to-out at the slow corner).
-- Cycle rules are part of the ISA (docs/isa.md): jmp / out pc / mov pc take 2 clocks taken or not. Keep timing data-independent.
+- Cycle rules are part of the ISA (docs/isa.md): jmp / out pc / mov pc take 2 clocks taken or not, ld / st take 3. Keep timing data-independent.
 - No vendor primitives in `src/` (FPGA-only wrappers go in `fpga/`).
 - Parameters for sizes (engines, FIFO depth, program words) so the cut list is a parameter change.
 - Must pass: `verilator --lint-only -Wall` with no warnings (add targeted lint_off only with a comment why).

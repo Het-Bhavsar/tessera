@@ -10,6 +10,10 @@ the engines then speak wire protocols on the pins. No protocol is hard-wired:
 - **Whether** bits are intact: a CRC unit with any width (1-32), polynomial, init, reflection and xor-out.
 - **What** bits mean: firmware in Tessera assembly (see `sdk/tessera/programs/` in the repo).
 
+Each engine has 1 KB of memory for its program and its data, can rewrite its own configuration, and can
+pass words to another engine inside the chip. So once loaded, the chip can work with no host: as an I2C
+EEPROM, an SPI flash, or a logger that reads an I2C sensor and prints to a UART (simulation, RTL).
+
 Shown in simulation (RTL and gate level, no silicon yet): UART, SPI host and target (modes 0-3),
 I2C (reads, repeated START, clock stretching), JTAG, SWD, PS/2 device and host (with commands),
 CAN 2.0A frames with arbitration and ACK, USB low/full-speed packets and 10BASE-T frames, sent

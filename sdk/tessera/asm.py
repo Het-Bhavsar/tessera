@@ -409,11 +409,18 @@ def disassemble(word, sideset=0):
                     else f"{mn} {addr}, {_rev(MOV_SRC)[(word >> 14) & 7]}")
     else:
         text = f".word 0x{word:08x}   ; reserved opcode {op} (no-op)"
+    if text.startswith(".word"):
+        return text
     if sideset:
         text += f" side {side}"
     if delay:
         text += f" [{delay}]"
-    return text
+    # A word that is not exactly this instruction (data, or bits the hardware ignores): show it as data
+    try:
+        same = assemble(f".side_set {sideset}\n{text}") == [word]
+    except AsmError:
+        same = False
+    return text if same else f".word 0x{word:08x}   ; data, or as an instruction: {text}"
 
 
 def main(argv=None):

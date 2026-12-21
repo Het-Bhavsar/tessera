@@ -100,6 +100,16 @@ engine and receives with it on another (`GL`).
 | CRC catalogue | CRC-32, CRC-16/IBM-3740, CRC-15/CAN, CRC-5/USB, CRC-16/USB, CRC-8 | model, RTL, GL (CRC-16/USB and CRC-8/SMBUS: model) |
 | Line codings | NRZ, NRZI, Manchester, differential Manchester, biphase mark, Miller; decode with ±0.5 % clock error | model, RTL, GL |
 | Concurrency | UART TX + SPI host + UART RX on three engines at once | model, RTL, GL |
+| Devices from on-chip memory (ISA v1) | a 256-byte I2C EEPROM at 400 kHz and an SPI flash (0x9F, 0x03) at up to 1.25 MHz answering outside hosts, host link silent | model, RTL |
+| Standalone systems (ISA v1) | an I2C sensor logger printing on a UART; a UART-to-UART bridge over an engine link; a receiver that measures the bit rate and sets its own coder | model, RTL |
+
+**Memory and self-configuration (ISA v1, 22 Dec).** The first design could send and receive but not
+remember: an engine's SRAM held only instructions. `ld`/`st` make the same 1 KB data memory as well, with
+no extra SRAM and no new path into execute logic (a loaded word goes through the instruction register, so
+the SRAM's 5.5 ns still ends in a flop). `st cfg.NAME` lets a program rewrite its own bit rate, line code,
+CRC and pins; engine links carry words between engines with no host. It costs 4.0 % more synthesized cell
+area after removing duplicated registers. **The sign-off numbers in section 5 are for the design before
+this change; the new layout must pass the same checks before it replaces it.**
 
 Settings and details per row: [README](../README.md#protocols-and-how-we-know-they-work). USB and
 10BASE-T are logic level: the board needs a transceiver or magnetics.
@@ -244,6 +254,8 @@ the real layout flow, and the team reviewed it. Entry by entry: [ai-use.md](ai-u
   bytes with its length and FCS check ([decisions](decisions.md), 18 and 20 Dec).
 - Clock: 10BASE-T needs ±100 ppm. Tiny Tapeout measured the demo board's 60 MHz at +92 ppm, inside the
   limit with almost no margin; for Ethernet use a dedicated oscillator on the clock pin.
+- Data memory shares the engine's 256 words with its program, and it is volatile: the EEPROM and flash
+  programs emulate the protocol and hold data only while the chip is powered and selected.
 - State is lost when the design is deselected: the host reloads programs and configuration after
   reselection (`Device.load`; three full 256-word programs are 768 SPI frames, about 4.4 ms at 7.5 MHz SCK).
 - I/O timing at the pads (~10 ns round trip, ~66 MHz toggle) is Tiny Tapeout's estimate, not measured.

@@ -17,8 +17,9 @@ decoder), **whether the frame is intact** (a parameterised CRC unit) and **what 
 | Input synchronisers | `sync2.v` | Two flops on every pin and on the host SPI lines before any logic reads them |
 | Timebase | `timebase.v` | 32-bit clock counter shared by every engine (wraps every ~71.6 s at 60 MHz) |
 | Host port | `host_spi.v` | SPI target, mode 0, SCK up to clk/8; 40-bit frames; returns a FIFO status byte in every frame and gates each push/pop on it (v2, 18 Dec); optional quad mode, 4 lanes each way, 10 SCK periods per frame (VERSION 5, 20 Dec) |
-| Engine × 3 (`NENG`) | `engine.v` | One 32-bit instruction per clock (jumps 2), X/Y/ISR/OSR/T registers, side-set and delay, 2-word TX FIFO and an RX FIFO of 16 words on engine 0, 4 on engines 1-2 (since 21 Dec), absolute-time `waitt`, edge `stamp` |
-| Program memory | `imem.v`, `sram_bb.v` | One IHP 256 × 32 SRAM per engine; its output goes only into the instruction register |
+| Engine × 3 (`NENG`) | `engine.v` | One 32-bit instruction per clock (jumps 2, loads and stores 3), X/Y/ISR/OSR/T registers, side-set and delay, 2-word TX FIFO and an RX FIFO of 16 words on engine 0, 4 on engines 1-2 (since 21 Dec), absolute-time `waitt`, edge `stamp` |
+| Program and data memory | `imem.v`, `sram_bb.v` | One IHP 256 × 32 SRAM per engine, one port, byte writes; its output goes only into the instruction register, which also holds a loaded word for one clock |
+| Engine links | `tt_um_tessera_het.v` | A small mover that carries words from one engine's RX FIFO to another's TX FIFO (LINK register), using the read-back bus and the host port's data register when the host does not |
 | Line coder | `linecoder.v` | Each data bit becomes 1-4 chips from a 16-bit table indexed by {previous bit, bit}; absolute or toggle mode; idle level; differential pair; bit stuffing after N ones (USB, HDLC) or N equal bits (CAN) |
 | Line decoder | `linedec.v` | The same table read backwards: clock recovery (chip phase restarts on every edge), destuffing, end of frame, error flags, CRC tap |
 | CRC unit | `crc_unit.v` | Width 1-32, any polynomial, init, reflected output, xor-out; fed by the engine or tapped from the coder/decoder (data bits only, never stuff bits) |
