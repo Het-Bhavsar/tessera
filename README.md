@@ -53,7 +53,7 @@ Every wire protocol has to answer four questions. Tessera has a programmable ans
 | Chip area | 8 × 4 Tiny Tapeout tiles: 1.72 mm × 0.71 mm |
 | Process | IHP SG13CMOS5L, 130 nm, 1.2 V core |
 | Engines | 3, each with its own 256-instruction program memory |
-| Clock | 60 MHz, checked at the worst case (1.08 V, 125 °C): it would run up to 62.8 MHz |
+| Clock | 60 MHz, checked at the worst case (1.08 V, 125 °C): it would run up to 62.1 MHz |
 | Pins | 24: 4 for the link to the computer, 20 for protocols, shared by all three engines (the fast 4-lane link borrows 6 of them while it is on) |
 | Connection to a computer | SPI at up to 7.5 MHz through a Raspberry Pi Pico 2: one lane (~5.5 Mbit/s) or four lanes (~18.5 Mbit/s) |
 | Layout checks | 0 design-rule errors, layout matches the circuit, Tiny Tapeout's final check passes |
@@ -119,13 +119,13 @@ The same 16 bits sent with six different table settings:
 
 | Check | What it means | Result |
 |---|---|---|
-| Reference model | A Python model of the chip is compared with the Verilog design on every clock tick. | 200 programs (199 random): no differences |
-| Verilog tests | Every feature and protocol run on the Verilog design. | 39 of 39 pass |
-| Gate-level tests | The same tests on the final chip netlist from the layout, with the real cell models. | 38 of 38 pass (the reference-model comparison needs internal signals, so it runs only on the Verilog) |
-| Formal proofs | A tool checks every possible input, not just test cases: FIFOs, checksum unit, line coder and decoder. | 4 of 4 proved |
-| SDK tests | The Python software (assembler, drivers, models). | 73 pass |
+| Reference model | A Python model of the chip is compared with the Verilog design on every clock tick. | 200 programs (199 random), with 237 program words rewritten while running: no differences |
+| Verilog tests | Every feature and protocol run on the Verilog design. | 44 of 44 pass |
+| Gate-level tests | The same tests on the final chip netlist from the layout, with the real cell models. | 41 of 41 pass on the layout just before the last small additions (flush control, overflow flag); the run on the current layout is in progress. The reference-model comparison needs internal signals, so it runs only on the Verilog |
+| Formal proofs | A tool checks every possible input, not just test cases: FIFOs, checksum unit, line coder and decoder. | 5 of 5 proved |
+| SDK tests | The Python software (assembler, drivers, models). | 76 pass |
 | Layout checks | Design rules, layout vs. circuit, antenna rules, Tiny Tapeout's final check. | all pass, 0 errors |
-| Power supply drop | How much the supply voltage sags across the chip. | 0.23 mV at most (about 0.02 %) |
+| Power supply drop | How much the supply voltage sags across the chip. | 0.25 mV at most (about 0.02 %) |
 
 Run all of it with `./check_all.sh` ([last full run](docs/reports/check-all-2026-12-20.md)). What the tests found along the way, and what is still not tested: [verification.md](docs/verification.md).
 
@@ -139,7 +139,7 @@ memories, one per engine. Everything above them is the logic, wired on five meta
 ![Placement by block](docs/images/floorplan.png)
 
 Every logic cell, coloured by what it belongs to. Each engine sits in its own area. The line coders and
-checksum units, which make the chip programmable at every layer, take about 12 % of the logic.
+checksum units, which make the chip programmable at every layer, take about 11 % of the logic.
 
 Reaching 60 MHz at the worst case took several rounds of changes; each step and its measured result is in
 [decisions.md](docs/decisions.md).

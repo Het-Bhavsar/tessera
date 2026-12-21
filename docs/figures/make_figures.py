@@ -156,7 +156,10 @@ def fig_timing():
     runs = [("single-cycle fetch", 45.0), ("+ instruction register", 50.6),
             ("+ pin sync, WAIT pre-decode", 53.0), ("+ one-hot decode, slew limit", 59.8),
             ("+ fetch mux, routing headroom", 62.9), ("+ host SPI v2 (FIFO status)", 53.1),
-            ("+ jump flags as registers", 61.8), ("+ slew/cap repair margins", 62.8)]
+            ("+ jump flags as registers", 61.8), ("+ slew/cap repair margins", 62.8),
+            ("+ 16-word RX FIFOs on all 3 engines", 57.8),
+            ("+ reset + landing registers, RX 16/4/4, quad link", 63.7),
+            ("+ flush, overflow flag (current)", 62.1)]
     fig, ax = plt.subplots(figsize=(8, 4.4))
     ys = range(len(runs))[::-1]
     for y, (name, mhz) in zip(ys, runs):

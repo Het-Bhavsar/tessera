@@ -22,7 +22,7 @@ written from the protocol definitions, not from our RTL or tables.
 |---|---|---|---|
 | ID, VERSION, CAPS, SCRATCH, TIMEBASE, GPIO, MISO idle | host interface | RTL | pass |
 | `host_status_byte` | host SPI v2: status byte on every frame (`10101001` at idle), a push into a full TX FIFO is refused and reported in the same frame, a pop of an empty RX FIFO likewise, words then flow through an echo engine | RTL | pass |
-| `quad_host_link` | quad host link (VERSION 5): HOSTCFG on and off, register reads and writes on 4 lanes, the status byte, gated push and pop of 18 words, lanes idle low | RTL | pass |
+| `quad_host_link` | quad host link (VERSION 5): HOSTCFG on and off, register reads and writes on 4 lanes, the status byte, gated push and pop of 18 words, lanes idle low | RTL, GL | pass |
 | `reprogram_one_engine_while_others_run` | engine 1 loaded three times over the host link with no chip reset (SPI mode 0, UART, SPI mode 3 on the same pins: stop, load, flush, restart) while engine 0 keeps sending UART with every edge on its bit grid and engine 2 keeps receiving without loss | RTL | pass |
 | `rx_overflow_flag`, `rx_fifo_depths` | STATUS[28] set by a lost non-blocking push only, sticky, cleared by restart; CTRL flush empties the FIFOs; RX depth 16 on engine 0, 4 on engines 1-2 | RTL | pass |
 | `host_spi_fastest_sck` | 1,000 random scratch write/read pairs at SCK = clk/8, the v2 limit; every other test also runs at clk/8 | RTL | pass |
@@ -38,7 +38,7 @@ written from the protocol definitions, not from our RTL or tables.
 | `tx_to_rx_same_table` | engine 0 transmits Manchester, engine 1 decodes it with the same table | RTL, GL | pass |
 | `i2c_write_with_target` | I2C write on open-drain SDA/SCL with a modelled target: one START, address, data, two ACKs, one STOP | RTL, GL | pass |
 | `can_arbitration` | two engines on a wired-AND bus; lower ID wins; winner's ID is bit-exact on the bus | RTL, GL | pass |
-| `lockstep_random_programs` | golden model vs RTL, every clock, 23 state items: 30 programs (1 directed + 29 random), 120,933 instructions, all 44 sub-operations | RTL | pass |
+| `lockstep_random_programs` | golden model vs RTL, every clock, 25 state items (RX FIFO output and the dropped-word flag added 21 Dec), with program words rewritten under the running engine and random flushes: 30 programs (1 directed + 29 random) in every CI run, all 44 sub-operations | RTL | pass |
 | Planted bug (ADD off by one in the model) | the lockstep test catches it | RTL | caught |
 | All functional tests on the synthesized netlist (IHP cells, Icarus 13) | gate level | GL (post-synthesis) | 17/17 pass |
 | All functional tests on the final post-layout netlist, 3 engines + 3 SRAMs (16 Dec, `wokwi_r2`, single-cycle fetch) | gate level | GL (post-layout) | **17/17 pass** |
@@ -59,8 +59,8 @@ written from the protocol definitions, not from our RTL or tables.
 | `can_frames` | CAN 2.0A at 500 kbit/s: chip TX to chip RX (8 bytes), node model to chip RX, and a frame nobody ACKs; an independent decoder checks stuffing, CRC-15, delimiters, ACK and EOF; ACK slot measured exactly on the slot and sampled at 75 % | RTL, GL | pass |
 | `can_arbitration_full_frames` | two engines start CAN frames on the same clock (0x123, 0x122); the loser checks every recessive bit of SOF/ID/RTR (stuff bits included) at 75 %, stops driving at the lost bit, waits for bus idle and retries; engine 2 acknowledges both; decoder sees two clean acknowledged frames in priority order | RTL, GL | pass |
 | `usb_receive` | full and low speed from a USB host model (SETUP, DATA0 with GET_DESCRIPTOR, ACK, empty DATA1) and chip to chip at full speed (OUT, 8-byte DATA0, NAK); PID check bits and CRC residuals checked | RTL, GL | pass |
-| `10base_t_receive` | 64-byte frame, the same with a flipped FCS bit (caught), a 618-byte frame, and chip to chip; FCS residue from the CRC unit, first 64 bytes and length reported (8 bytes at GL before 20 Dec) | RTL, GL | pass |
-| `10base_t_whole_frames_quad` | `eth/rx_full.tas` over the quad host link: 64- and 1,518-byte frames arrive whole and match the PHY model's bytes, a flipped FCS bit is caught | RTL | pass |
+| `10base_t_receive` | 64-byte frame, the same with a flipped FCS bit (caught), a 618-byte frame, and chip to chip; FCS residue from the CRC unit, first 64 bytes and length reported | RTL, GL | pass |
+| `10base_t_whole_frames_quad` | `eth/rx_full.tas` over the quad host link: 64- and 1,518-byte frames arrive whole and match the PHY model's bytes, a flipped FCS bit is caught | RTL, GL | pass |
 | `ws2812_led_chain` (test_more_firmware) | 4 LEDs, two frames through the `ws2812` table entry; LED-chain model checks every high/low time against the datasheet windows (T0H/T1H ±150 ns) and the 50 µs latch | RTL, GL | pass |
 | `dmx512_send_and_receive` | engine 0 sends two packets (BREAK 176 µs, MAB 12 µs, start code, 8 slots), engine 1 receives them from the same wire; DMX receiver model checks break, MAB and both stop bits of every slot | RTL, GL | pass |
 | `onewire_read_rom_crc` | reset/presence and READ ROM on an open-drain pin with pull-up; 8 ROM bytes equal the device model's; CRC-8/MAXIM residue 0 from the CRC unit; device model logs no timing errors | RTL, GL | pass |
@@ -75,10 +75,12 @@ written from the protocol definitions, not from our RTL or tables.
 | Bridge command handler against a model of the SPI register port (`host/pico2-bridge/test_bridge.c`, CI `pico2-bridge`) | C | — | pass |
 | `formal/*.sby` (5 proofs) | FIFO occupancy/flags at 2 and 16 words; the RX FIFO's landing register changes no output in any cycle (`fifo_eq`, unbounded at 4/8/16 entries); CRC bound; coder and decoder buffers never overfill and keep unused bits zero; USB stuffing run counter < N — for all inputs | formal (SymbiYosys) | PASS |
 | Verilator `-Wall` | lint | RTL | clean |
-| Tiny Tapeout CI on GitHub (commit 6cad7e8, repair margins): harden from scratch, precheck, gate-level tests (19 Dec) | flow + GL | GL (post-layout) | **gds, precheck, gl_test pass**: 38 pass, 0 fail, 1 skip (lockstep); 62.8 MHz at 1.08 V / 125 °C |
-| Static IR drop on the 6cad7e8 layout, OpenROAD PDNSim, 3 corners (`flow/irdrop.sh`) | power grid | layout | 0.23 mV worst; every VPWR and VGND shape connected ([report](reports/irdrop.md)) |
+| Tiny Tapeout CI on GitHub (commit eb762d6: RX FIFO 16/4/4, quad host link, registered reset): harden from scratch, precheck, gate-level tests (21 Dec) | flow + GL | GL (post-layout) | **gds, precheck, gl_test pass**: 41 pass, 0 fail, 1 skip (lockstep), including whole 64-byte USB packets, 64-byte Ethernet heads, the quad link and whole 1,518-byte frames; 63.7 MHz at 1.08 V / 125 °C |
+| Tiny Tapeout CI on GitHub (commit d15e68f, the current layout: + flush bit, overflow flag): harden from scratch, precheck (21 Dec) | flow | layout | **gds and precheck pass**: 62.1 MHz at 1.08 V / 125 °C (+0.56 ns), 68.8 % utilization, 0 DRC, LVS clean; gate-level tests on this netlist in progress |
+| Earlier layout (commit 6cad7e8, 19 Dec): 38 GL tests pass, 62.8 MHz | flow + GL | GL (post-layout) | superseded |
+| Static IR drop on the d15e68f layout, OpenROAD PDNSim, 3 corners (`flow/irdrop.sh`) | power grid | layout | 0.25 mV worst VPWR drop, 0.27 mV worst VGND bounce; every VPWR and VGND shape connected ([report](reports/irdrop.md)) |
 | Logic-analyzer kit on the chip model: 13 demos captured by an emulated 24 MS/s analyzer, decoded by the independent checkers (`fpga/vaaman/capture`, CI `fpga`) | capture path | model | 13/13 pass |
-| Long lockstep, `check_all.sh` (20 Dec): 200 programs (1 directed + 199 random), 382,581 instructions, all 44 sub-operations | RTL vs model | RTL | 0 mismatches ([report](reports/check-all-2026-12-20.md)) |
+| Long lockstep (21 Dec, current RTL): 200 programs (1 directed + 199 random), 398,819 instructions, 237 program words rewritten while the engine ran, all 44 sub-operations; the 20 Dec `check_all.sh` run: 382,581 instructions | RTL vs model | RTL | 0 mismatches ([report](reports/check-all-2026-12-20.md)) |
 
 The default build uses the IHP SRAM (behavioural model in simulation); `make FLOP=yes` runs the flip-flop
 fallback (the 44-sub-operation coverage goal applies to the SRAM build: the directed coverage program
@@ -117,8 +119,8 @@ Simulators: Icarus Verilog 12.0, cocotb 2.1.0, Verilator 5.020.
 
 ## Not yet verified
 
-- Whole 10BASE-T frames at gate level, and on any hardware (RTL and model only, over the quad host link)
-- USB packets above 8 data bytes and 64-byte Ethernet heads at gate level: RTL only until the 20 Dec layout's GL run
+- The reprogramming test, the flush bit and the overflow flag at gate level: RTL only until the d15e68f gate-level run finishes
+- Whole 10BASE-T frames and the quad host link on any hardware (model, RTL and GL only)
 - SDK hardware path on hardware: the Pico 2 bridge is tested natively and through the SDK against the chip
   model (CI), not on a board
 - FPGA: simulated and synthesized for Trion in CI (`fpga/vaaman`); Efinity place and route, timing and the board

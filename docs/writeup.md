@@ -10,7 +10,7 @@ repo's tests and CI runs; nothing is claimed beyond its level.*
 | What | 3 protocol engines, a table-driven line coder **and** decoder, a parameterised CRC unit and absolute-time I/O, on 8 × 4 tiles of IHP SG13CMOS5L |
 | Protocols | 15 protocols, from UART to USB, CAN, 10BASE-T, WS2812, DALI and NEC IR, all firmware; 12 of them (and full I2C transactions) added after the engines' Verilog was finished, with no RTL change |
 | Evidence | every protocol at `GL`; golden model checked against the RTL clock by clock; formal proofs on the FIFO, CRC, coder and decoder; hardware kit ready (FPGA run pending) |
-| Physical | 60 MHz at every corner (62.8 MHz at 1.08 V, 125 °C), 0 DRC, LVS clean, precheck passes, 0.23 mV static IR drop |
+| Physical | 60 MHz at every corner (62.1 MHz at 1.08 V, 125 °C), 0 DRC, LVS clean, precheck passes, 0.25 mV static IR drop |
 
 ## 1. The idea
 
@@ -90,8 +90,8 @@ engine and receives with it on another (`GL`).
 | SWD host | line reset, JTAG-to-SWD, DPIDR, CTRL/STAT, FAULT; no contention at turnarounds | model, RTL, GL |
 | PS/2 device and host at once | keyboard emulation; host sends commands (set LEDs, read ID) | model, RTL, GL |
 | CAN 2.0A | 500 kbit/s frames with CRC-15, stuffing, ACK both ways; arbitration inside full frames | model, RTL, GL |
-| USB low and full speed | tokens, data, handshakes, EOP; send and receive (whole packets up to 64 data bytes since 20 Dec; 8 data bytes at GL) | model, RTL, GL |
-| 10BASE-T | frames with FCS, TP_IDL and link pulses; receive with FCS checked on chip: whole frames over the quad host link (RTL, model), the first 64 bytes on one lane (8 bytes at GL until the 20 Dec layout) | model, RTL, GL |
+| USB low and full speed | tokens, data, handshakes, EOP; send and receive (whole packets up to 64 data bytes) | model, RTL, GL |
+| 10BASE-T | frames with FCS, TP_IDL and link pulses; receive with FCS checked on chip: whole frames up to 1,518 bytes over the quad host link, the first 64 bytes on one lane | model, RTL, GL |
 | WS2812, DMX512, 1-Wire | LED chain, BREAK/MAB/slots, reset/presence/ROM with CRC-8/MAXIM on chip | model, RTL, GL |
 | DALI, NEC infrared | Manchester both ways at 1200 bit/s; 38 kHz carrier made by the engine | model (full scale), RTL and GL (1/20 time scale) |
 | CRC catalogue | CRC-32, CRC-16/IBM-3740, CRC-15/CAN, CRC-5/USB, CRC-16/USB, CRC-8 | model, RTL, GL (CRC-16/USB and CRC-8/SMBUS: model) |
@@ -124,24 +124,30 @@ Hardened by Tiny Tapeout's GitHub action (LibreLane 3.1.0rc1). What it took, eac
    1.2 ns limit at the slow corner, so their delays were extrapolated. Repairing 40 % (slew) and 30 %
    (capacitance) below the limits, because the router's parasitic estimates are optimistic, cut that to
    740 (worst 4.2 → 3.1 ns) and raised the slow corner to 62.8 MHz for +0.6 % cell area.
+6. **A deeper receive buffer without losing 60 MHz.** Sixteen-word RX FIFOs on all three engines
+   took the die to 74 % and four layouts in a row failed: the reset tree (fixed with a registered
+   reset), the waitt compare (now a flag written with T), the FIFO's data input fanning out to 512
+   flops (now one landing register, proved invisible), then placement itself. Engine 0 keeps 16
+   words, engines 1 and 2 have 4, and the layout closes at 68.8 % ([decisions](decisions.md), 20-21 Dec).
 
 ![Timing closure](images/timing_closure.png)
 
-| Sign-off (CI, commit `6cad7e8`) | Result |
+| Sign-off (CI, commit `d15e68f`) | Result |
 |---|---|
-| Setup, every corner | 62.8 MHz at 1.08 V / 125 °C (+0.74 ns), 99.1 MHz typical, 148.8 MHz fast |
+| Setup, every corner | 62.1 MHz at 1.08 V / 125 °C (+0.56 ns), 99.2 MHz typical, 152.5 MHz fast |
 | Hold | positive at every corner |
 | DRC, LVS, antenna | 0, clean, 0 |
 | Tiny Tapeout precheck | pass |
-| Gate-level tests on the routed netlist | 38 pass, 0 fail (the lockstep test is RTL-only) |
-| Static IR drop (OpenROAD PDNSim, 3 corners) | 0.23 mV worst; every VPWR and VGND shape connected ([report](reports/irdrop.md)) |
-| Max transition / capacitance / fanout (slow corner) | 740 / 14 / 27 over the limits (were 1,705 / 7 / 38); 574 of the 740 edges are between 1.2 and 1.5 ns; the capacitance ones are 9 SRAM data outputs over the macro's 0.064 pF pin limit and 5 buffers ([decisions](decisions.md)) |
+| Gate-level tests on the routed netlist | 41 pass, 0 fail on the layout of commit `eb762d6` (the lockstep test is RTL-only); the current layout adds the flush bit and overflow flag, and its gate-level run was in progress on 21 Dec |
+| Static IR drop (OpenROAD PDNSim, 3 corners) | 0.25 mV worst; every VPWR and VGND shape connected ([report](reports/irdrop.md)) |
+| Max transition / capacitance / fanout (slow corner) | 836 / 6 / 30 over the limits (the first 60 MHz layout had 1,705 / 7 / 38; see point 5) |
 
 ![Placement by block](images/floorplan.png)
 
-**Use of the area.** Standard cells cover 0.594 mm² (61.5 % utilization) plus 0.148 mm² of SRAM. The
+**Use of the area.** Standard cells cover 0.683 mm² (68.8 % utilization) plus 0.148 mm² of SRAM. The
 placer kept each engine in its own region. The blocks that make line coding and integrity programmable,
-the line coders and decoders and the CRC units, are 12 % of the placed logic; the engine cores 58 %.
+the line coders and decoders and the CRC units, are 11 % of the placed logic; the engine cores 52 %;
+the FIFOs 16 %, most of it engine 0's 16-word receive buffer.
 Three engines instead of four is the routing limit above, not spare area: the four-engine build did
 not route on Metal1-4.
 
@@ -150,7 +156,7 @@ not route on Metal1-4.
 | Layer | What it does | Result |
 |---|---|---|
 | Golden model | cycle-accurate Python model of the engine, coder, decoder, CRC and FIFOs (`sdk/tessera/engine_model.py`), and of the whole chip (`chip_model.py`) | the spec the RTL is held to |
-| Lockstep | 23 pieces of state compared with the RTL every clock: 200 programs (1 directed, 199 random), 382,581 instructions, all 44 sub-operations; a planted model bug is caught | RTL |
+| Lockstep | 25 pieces of state compared with the RTL every clock: 200 programs (1 directed, 199 random), 398,819 instructions, 237 program words rewritten under the running engine, all 44 sub-operations; a planted model bug is caught | RTL |
 | Independent checkers | decoders and device models written from each protocol's specification (`tessera.decode`, `tessera.devices`): an I2C target, a JTAG TAP, an SWD target, a WS2812 chain, a DMX receiver, a DALI gear, a USB host, an Ethernet PHY... Never Tessera's own tables | model, RTL, GL |
 | Formal | SymbiYosys, for all inputs: FIFO occupancy and flags; CRC unit bounds; coder and decoder buffers never overfill and keep unused bits zero; the stuffing run counter stays below N | formal |
 | Gate level | the same tests on CI's routed netlist with the PDK cell models, every push | GL |
@@ -186,7 +192,7 @@ configuration bug found by the formal proof, a host-link race found by RTL tests
   three times over the host link (SPI mode 0, UART, SPI mode 3 on the same pins: stop, load, flush,
   restart) with no chip reset, while engine 0 keeps sending UART with every edge on its bit grid and
   engine 2 keeps receiving. The every-clock lockstep also rewrites program words under a running
-  engine (70 in the 60-program run) and matches the model. A full 256-word program is 256 host frames:
+  engine (237 in the 200-program run) and matches the model. A full 256-word program is 256 host frames:
   about 1.5 ms on one lane and 0.45 ms on the quad link at 60 MHz.
 - **Blind test.** Someone outside the team picks a protocol we have not implemented; we add it as
   firmware only and record the time and commits: [blind-test.md](blind-test.md).

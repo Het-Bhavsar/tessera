@@ -4,16 +4,17 @@ Made with `PDK_ROOT=... flow/irdrop.sh runs/wokwi` on the `GDS_logs` artifact of
 (LibreLane 3.1.0rc1 container, OpenROAD PDNSim, IHP PDK e73adb4). Inputs: final DEF, extracted
 SPEF, the corner's standard-cell and SRAM liberty files.
 
-**Current layout, commit `6cad7e8`** (CI run 50459668505):
+**Current layout, commit `d15e68f`** (CI run 50731025964, 21 Dec 2026):
 
-| Corner | Supply | Total power | Worst VPWR drop | Worst VGND bounce | Lowest SRAM supply pin |
+| Corner | Supply | Total power | Worst VPWR drop | Worst VGND bounce | Lowest supply at any cell |
 |---|---|---|---|---|---|
-| typical, 25 °C | 1.20 V | 19.3 mW | 0.20 mV (0.02 %) | 0.26 mV | 1.199818 V |
-| fast, −40 °C | 1.32 V | 24.1 mW | 0.23 mV (0.02 %) | 0.30 mV | 1.319795 V |
-| slow, 125 °C | 1.08 V | 15.5 mW | 0.18 mV (0.02 %) | 0.23 mV | 1.079839 V |
+| typical, 25 °C | 1.20 V | 23.1 mW | 0.22 mV (0.02 %) | 0.24 mV | 1.199779 V |
+| fast, −40 °C | 1.32 V | 28.8 mW | 0.25 mV (0.02 %) | 0.27 mV | 1.319748 V |
+| slow, 125 °C | 1.08 V | 18.5 mW | 0.19 mV (0.02 %) | 0.21 mV | 1.079807 V |
 
-Previous layout, commit `0ce5826` (CI run 50272626627): 0.24 mV worst VPWR drop, 0.29 mV worst
-VGND bounce (fast corner), same power.
+Earlier layouts: commit `6cad7e8` (CI run 50459668505) 0.23 mV worst VPWR drop, 0.30 mV worst VGND
+bounce, 24.1 mW at the fast corner; commit `0ce5826` 0.24 mV and 0.29 mV. The power rose with the
+deeper receive buffer and the quad host link (several hundred more flip-flops on the clock; 4,043 in this netlist).
 
 PDNSim also checks connectivity: **every shape on VPWR and on VGND is connected** (PSM-0040), so
 the 13,060 "power grid violations" in the CI metrics (counted at PDN generation, before

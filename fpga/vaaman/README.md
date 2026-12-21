@@ -86,7 +86,7 @@ cd fpga/vaaman/efinity
 python3 gen_interface.py                      # pins.csv -> tessera_vaaman.peri.xml
 efx_run.py tessera_vaaman.xml --flow compile  # or open tessera_vaaman.xml in the Efinity IDE
 ```
-Check the timing report for the 60 MHz `clk` (the ASIC meets 62.8 MHz at its worst corner; the
+Check the timing report for the 60 MHz `clk` (the ASIC meets 62.1 MHz at its worst corner; the
 FPGA has its own margin). Program the board as Vicharak's docs describe.
 
 Without Efinity, everything else runs anywhere:
