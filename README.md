@@ -66,11 +66,25 @@ answer by itself. Tested in simulation (Python model and Verilog), with the host
 
 | The chip acts as | What we tested |
 |---|---|
+| **USB mouse** (low speed) | **a real Linux kernel** finds it, loads its normal mouse driver and reads 80 movements, none lost or changed |
+| **Network station** (10BASE-T) | **a real Linux kernel** finds it with ARP, pings it, and gets its UDP packets back unchanged |
 | I2C EEPROM, 256 bytes | an outside host writes and reads it at 400 kHz, and the data stays |
 | SPI flash | answers "read ID" and "read data" from its own memory, clock up to 1.25 MHz |
 | Receiver for an unknown speed | measures the bit rate of the signal, sets it, then receives; 3 speeds tried |
 | Sensor logger | one engine reads an I2C sensor on a timer, another prints the value on a UART |
 | UART-to-UART bridge | bytes go from one engine to the other inside the chip |
+
+In the first two, Linux itself is the other end of the wire: `ping`, `lsusb` and the kernel's own drivers
+talk to the chip's Verilog, on GitHub, at every change ([how, and what is simulated](linux/README.md)).
+Each of them runs on **one** of the three engines, program and data together in its 1 KB:
+
+```
+usb 1-1: new low-speed USB device number 2 using vhci_hcd
+usb 1-1: Product: Tessera
+hid-generic 0003:1209:0001.0002: input,hidraw0: USB HID v1.11 Mouse [Tessera]
+
+64 bytes from 192.168.77.66: icmp_seq=1 ttl=64 time=8.73 ms
+```
 
 A computer loads the programs once after power-up. Details: [instruction set](docs/isa.md).
 
@@ -146,11 +160,12 @@ The same 16 bits sent with six different table settings:
 | Check | What it means | Result |
 |---|---|---|
 | Reference model | A Python model of the chip is compared with the Verilog design on every clock tick. | 200 programs (199 random), with 237 program words rewritten while running: no differences |
-| Verilog tests | Every feature and protocol run on the Verilog design. | 64 of 64 pass |
+| Verilog tests | Every feature and protocol run on the Verilog design. | 66 of 66 pass |
+| Linux tests | A real Linux kernel as the other end: its network stack pings the Verilog, its USB and mouse drivers enumerate it. | both pass ([linux/](linux/README.md)) |
 | Line Code Atlas | Every wire format the line coder's table can describe, run through the Verilog coder and decoder and compared with a separate rule-based predictor. | 139,808 formats, 15,099,264 runs, 0 differences; 96,230 formats carry any data ([atlas](docs/line-code-atlas.md)) |
 | Gate-level tests | The same tests on the final chip netlist from the layout, with the real cell models. | 44 of 44 pass on the current layout (21 Dec, commit `2fb6e6e`; the tests added after it run at gate level with the next build), including the test that reloads one processor while the other two keep running. The reference-model comparison needs internal signals, so it runs only on the Verilog |
 | Formal proofs | A tool checks every possible input, not just test cases: FIFOs, checksum unit, line coder and decoder. | 5 of 5 proved. A sixth check covers every table at once: what the coder sends, the decoder gives back (first 8 bits of any message) |
-| SDK tests | The Python software (assembler, drivers, models, command line, the README's own examples). | 229 pass (the built package was last checked at 156, on Python 3.11, 3.12 and 3.13) |
+| SDK tests | The Python software (assembler, drivers, models, command line, the README's own examples). | 251 pass (the built package was last checked at 156, on Python 3.11, 3.12 and 3.13) |
 | Layout checks | Design rules, layout vs. circuit, antenna rules, Tiny Tapeout's final check. | all pass, 0 errors |
 | Power supply drop | How much the supply voltage sags across the chip. | 0.25 mV at most (about 0.02 %) |
 
@@ -238,6 +253,7 @@ cd test && make
 | Folder | Contents |
 |---|---|
 | `src/` | the chip design |
+| `linux/` | a real Linux kernel pings the Verilog and enumerates it as a USB mouse |
 | `test/` | Verilog tests; `test/sram_model/` holds IHP's memory models, unchanged |
 | `sdk/` | Python tools: assembler, chip model, drivers, checkers, protocol programs |
 | `formal/` | formal proofs |

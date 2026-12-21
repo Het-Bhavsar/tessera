@@ -101,6 +101,8 @@ engine and receives with it on another (`GL`).
 | Line codings | NRZ, NRZI, Manchester, differential Manchester, biphase mark, Miller; decode with ±0.5 % clock error | model, RTL, GL |
 | Concurrency | UART TX + SPI host + UART RX on three engines at once | model, RTL, GL |
 | Devices from on-chip memory (ISA v1) | a 256-byte I2C EEPROM at 400 kHz and an SPI flash (0x9F, 0x03) at up to 1.25 MHz answering outside hosts, host link silent | model, RTL |
+| USB low-speed device (ISA v1) | one engine answers enumeration, control requests and interrupt polls from its memory: data toggles, retries after damaged packets, STALL, bus reset, host clock ±1.5 %, answers 2.2 bit times after the host | model, RTL; **a Linux kernel enumerates the Verilog as a mouse** |
+| 10BASE-T IP station (ISA v1) | one engine answers ARP, ping and UDP echo from its memory, FCS checked and made on chip, link pulses; frames up to 296 bytes | model, RTL; **Linux pings the Verilog** |
 | Standalone systems (ISA v1) | an I2C sensor logger printing on a UART; a UART-to-UART bridge over an engine link; a receiver that measures the bit rate and sets its own coder | model, RTL |
 
 **Memory and self-configuration (ISA v1, 22 Dec).** The first design could send and receive but not
@@ -171,6 +173,7 @@ not route on Metal1-4.
 | Golden model | cycle-accurate Python model of the engine, coder, decoder, CRC and FIFOs (`sdk/tessera/engine_model.py`), and of the whole chip (`chip_model.py`) | the spec the RTL is held to |
 | Lockstep | 25 pieces of state compared with the RTL every clock: 200 programs (1 directed, 199 random), 397,881 instructions, program words rewritten under the running engine, all 62 sub-operations; a planted model bug is caught | RTL |
 | Independent checkers | decoders and device models written from each protocol's specification (`tessera.decode`, `tessera.devices`): an I2C target, a JTAG TAP, an SWD target, a WS2812 chain, a DMX receiver, a DALI gear, a USB host, an Ethernet PHY... Never Tessera's own tables | model, RTL, GL |
+| Linux | the Verilog in Verilator, loaded once and then alone, against a Linux kernel: `ping`, `arping` and UDP sockets through a TAP interface; the kernel's USB core and HID driver through its virtual USB port ([linux/](../linux/README.md)). The wire-side bridges are written from the standards | RTL, CI on every change |
 | Formal | SymbiYosys, for all inputs: FIFO occupancy and flags; CRC unit bounds; coder and decoder buffers never overfill and keep unused bits zero; the stuffing run counter stays below N | formal |
 | Gate level | the same tests on CI's routed netlist with the PDK cell models, every push | GL |
 | FPGA | the RTL on a Vicharak Vaaman (Efinix Trion T120) through the Pico 2 bridge: a bring-up script and a logic-analyzer kit that checks 13 protocol demos from sigrok captures with the same independent checkers ([fpga/vaaman](../fpga/vaaman/README.md)); both run on the chip model in CI | kit ready, hardware run pending |
@@ -254,6 +257,9 @@ the real layout flow, and the team reviewed it. Entry by entry: [ai-use.md](ai-u
   bytes with its length and FCS check ([decisions](decisions.md), 18 and 20 Dec).
 - Clock: 10BASE-T needs ±100 ppm. Tiny Tapeout measured the demo board's 60 MHz at +92 ppm, inside the
   limit with almost no margin; for Ethernet use a dedicated oscillator on the clock pin.
+- The USB device program fills its engine's memory; it refuses GET_STATUS and CLEAR_FEATURE, which a certified
+  device must answer (Linux does not mind). The network station is half duplex without collision detection.
+  Both are logic level: a real cable needs a transceiver, or a driver and magnetics.
 - Data memory shares the engine's 256 words with its program, and it is volatile: the EEPROM and flash
   programs emulate the protocol and hold data only while the chip is powered and selected.
 - State is lost when the design is deselected: the host reloads programs and configuration after

@@ -31,4 +31,8 @@ jobs:
           sudo linux/build.sh usbbridge && sudo chown -R "$USER" linux/build
           PYTHONPATH=sdk python3 linux/usb_selftest.py
       - name: Linux enumerates the chip as a USB mouse
-        run: sudo env "PATH=$PATH" linux/usb.sh
+        run: |
+          if ! modinfo vhci-hcd > /dev/null; then
+            echo "::warning::this runner's kernel has no virtual USB port: the Linux USB test did NOT run"; exit 0
+          fi
+          sudo env "PATH=$PATH" linux/usb.sh
