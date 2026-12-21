@@ -1,0 +1,29 @@
+# Coder -> decoder gives the message back, for ANY coding table (see top_lineloop.v).
+# bmc:   8-bit messages, 2 clocks per chip.   div3: 6-bit messages, 3 clocks per chip.
+# reach: expected to FAIL (shows the harness really gets a message through).
+[tasks]
+bmc
+div3
+reach
+
+[options]
+mode bmc
+depth 90
+reach: expect fail
+reach: aigsmt none
+
+[engines]
+abc bmc3
+
+[script]
+reach: read -define REACH
+read -formal linecoder.v
+read -formal linedec.v
+read -formal top_lineloop.v
+div3: chparam -set NB 6 -set DIV 3 top_lineloop
+prep -top top_lineloop
+
+[files]
+../src/linecoder.v
+../src/linedec.v
+top_lineloop.v

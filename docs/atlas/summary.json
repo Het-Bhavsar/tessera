@@ -1,0 +1,246 @@
+{
+ "codings": 139808,
+ "rtl_runs": 15099264,
+ "rtl_vs_prediction_disagreements": 0,
+ "by_class": {
+  "A": 37116,
+  "B": 59114,
+  "C": 22546,
+  "D": 2992,
+  "E": 18040
+ },
+ "by_chips_per_bit": {
+  "1": {
+   "total": 32,
+   "A": 0,
+   "B": 0,
+   "C": 8,
+   "D": 0,
+   "E": 24
+  },
+  "2": {
+   "total": 512,
+   "A": 26,
+   "B": 74,
+   "C": 188,
+   "D": 0,
+   "E": 224
+  },
+  "3": {
+   "total": 8192,
+   "A": 1406,
+   "B": 2596,
+   "C": 2158,
+   "D": 112,
+   "E": 1920
+  },
+  "4": {
+   "total": 131072,
+   "A": 35684,
+   "B": 56444,
+   "C": 20192,
+   "D": 2880,
+   "E": 15872
+  }
+ },
+ "any_data": 96230,
+ "any_data_dc_balanced": 6842,
+ "any_data_edge_every_bit": 80034,
+ "any_data_clock_5pct": 95703,
+ "any_data_uses_previous_bit": 95764,
+ "class_confirmed_by_rtl": {
+  "A": [
+   37116,
+   0
+  ],
+  "B": [
+   59114,
+   0
+  ],
+  "C": [
+   22546,
+   0
+  ],
+  "D": [
+   2992,
+   0
+  ],
+  "E": [
+   18040,
+   0
+  ]
+ },
+ "named": [
+  {
+   "name": "NRZ",
+   "used": "UART, SPI, CAN",
+   "k": 1,
+   "mode": "level",
+   "table": "1010",
+   "chips": "0/1/0/1",
+   "cls": "C",
+   "max_run": "inf",
+   "dc_balanced": 0,
+   "clock_5pct": 1
+  },
+  {
+   "name": "NRZ inverted",
+   "used": "inverted serial lines",
+   "k": 1,
+   "mode": "level",
+   "table": "0101",
+   "chips": "1/0/1/0",
+   "cls": "C",
+   "max_run": "inf",
+   "dc_balanced": 0,
+   "clock_5pct": 1
+  },
+  {
+   "name": "NRZ-M (NRZI, 1 = change)",
+   "used": "magnetic tape, 100BASE-FX",
+   "k": 1,
+   "mode": "toggle",
+   "table": "1010",
+   "chips": "0/1/0/1",
+   "cls": "C",
+   "max_run": "inf",
+   "dc_balanced": 0,
+   "clock_5pct": 1
+  },
+  {
+   "name": "NRZ-S (NRZI, 0 = change)",
+   "used": "USB, HDLC",
+   "k": 1,
+   "mode": "toggle",
+   "table": "0101",
+   "chips": "1/0/1/0",
+   "cls": "C",
+   "max_run": "inf",
+   "dc_balanced": 0,
+   "clock_5pct": 1
+  },
+  {
+   "name": "RZ 50 %",
+   "used": "optical links",
+   "k": 2,
+   "mode": "level",
+   "table": "1010",
+   "chips": "00/10/00/10",
+   "cls": "C",
+   "max_run": "inf",
+   "dc_balanced": 0,
+   "clock_5pct": 0
+  },
+  {
+   "name": "Manchester (IEEE 802.3)",
+   "used": "10BASE-T Ethernet",
+   "k": 2,
+   "mode": "level",
+   "table": "2121",
+   "chips": "10/01/10/01",
+   "cls": "B",
+   "max_run": 2,
+   "dc_balanced": 1,
+   "clock_5pct": 1
+  },
+  {
+   "name": "Manchester (G. E. Thomas)",
+   "used": "the opposite Manchester convention",
+   "k": 2,
+   "mode": "level",
+   "table": "1212",
+   "chips": "01/10/01/10",
+   "cls": "B",
+   "max_run": 2,
+   "dc_balanced": 1,
+   "clock_5pct": 1
+  },
+  {
+   "name": "Differential Manchester",
+   "used": "Token Ring",
+   "k": 2,
+   "mode": "toggle",
+   "table": "2323",
+   "chips": "11/01/11/01",
+   "cls": "B",
+   "max_run": 2,
+   "dc_balanced": 1,
+   "clock_5pct": 1
+  },
+  {
+   "name": "Biphase-mark (FM, FM1)",
+   "used": "S/PDIF, AES3, floppy FM",
+   "k": 2,
+   "mode": "toggle",
+   "table": "3131",
+   "chips": "10/11/10/11",
+   "cls": "A",
+   "max_run": 2,
+   "dc_balanced": 1,
+   "clock_5pct": 1
+  },
+  {
+   "name": "Biphase-space (FM0)",
+   "used": "UHF RFID tag replies",
+   "k": 2,
+   "mode": "toggle",
+   "table": "1313",
+   "chips": "11/10/11/10",
+   "cls": "A",
+   "max_run": 2,
+   "dc_balanced": 1,
+   "clock_5pct": 1
+  },
+  {
+   "name": "Miller (delay code, MFM)",
+   "used": "floppy and hard disks",
+   "k": 2,
+   "mode": "toggle",
+   "table": "2021",
+   "chips": "10/01/00/01",
+   "cls": "B",
+   "max_run": 4,
+   "dc_balanced": 0,
+   "clock_5pct": 1
+  },
+  {
+   "name": "Pulse width 1/3 and 2/3",
+   "used": "WS2812 LEDs",
+   "k": 3,
+   "mode": "level",
+   "table": "3131",
+   "chips": "100/110/100/110",
+   "cls": "A",
+   "max_run": 2,
+   "dc_balanced": 0,
+   "clock_5pct": 1
+  },
+  {
+   "name": "Pulse width 1/4 and 3/4",
+   "used": "pulse-width links",
+   "k": 4,
+   "mode": "level",
+   "table": "7171",
+   "chips": "1000/1110/1000/1110",
+   "cls": "A",
+   "max_run": 3,
+   "dc_balanced": 0,
+   "clock_5pct": 1
+  },
+  {
+   "name": "RZ 25 %",
+   "used": "short-pulse links",
+   "k": 4,
+   "mode": "level",
+   "table": "1010",
+   "chips": "0000/1000/0000/1000",
+   "cls": "C",
+   "max_run": "inf",
+   "dc_balanced": 0,
+   "clock_5pct": 0
+  }
+ ],
+ "not_expressible": [
+  "CMI (coded mark inversion)"
+ ]
+}

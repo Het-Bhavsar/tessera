@@ -1,0 +1,30 @@
+; LIN master (ISO 17987 / LIN 2.x frame layer), 8N1, LSB first, up to 20 kbit/s.
+; A frame is: BREAK (line low for BRK clocks, at least 13 bit times), break delimiter
+; (high for DEL clocks, at least 1 bit time), then the sync byte 0x55, the protected ID,
+; and for a frame the master publishes, the data bytes and the checksum.
+; Host word: bits 7:0 the byte; bit 8 = 1: send BREAK + delimiter before this byte.
+; Every edge sits on an exact BIT grid. Needs: BIT, BRK, DEL.
+; Config: OUT and SET base = the bus pin (count 1), OUT shift right; open drain on a real bus.
+
+        set pins, 1             ; recessive (idle)
+next:   pull block
+        mov x, osr
+        shr x, 8                ; x = new-frame flag
+        jmp !x, plain
+        set t, 1
+        waitt BRK               ; passes at once
+        set pins, 0             ; BREAK, exactly BRK clocks
+        waitt DEL
+        set pins, 1             ; break delimiter
+        jmp byte
+plain:  set t, 1
+byte:   waitt BIT
+        set pins, 0             ; start bit
+        set y, 7
+bit:    waitt BIT
+        out pins, 1             ; data bit, LSB first
+        jmp y--, bit
+        waitt BIT
+        set pins, 1             ; stop bit
+        waitt 0                 ; end of the stop bit
+        jmp next

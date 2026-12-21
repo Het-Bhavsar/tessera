@@ -99,13 +99,17 @@ class I2cDevice(Device):
                 if self._mode == "addr_r":
                     self._mode = "read"
                 if self._mode == "read":
-                    self._shift = self.mem[self.ptr]
-                    self.ptr = (self.ptr + 1) & 0xFF
+                    self._shift = self._next_read()
                     self._out = (self._shift >> 7) & 1
             elif self._mode == "read" and 1 <= self._k <= 7:
                 self._out = (self._shift >> (7 - self._k)) & 1
         self.drive[self.sda] = None if self._out else 0
         self.drive[self.scl] = 0 if self._hold else None
+
+    def _next_read(self):
+        v = self.mem[self.ptr]
+        self.ptr = (self.ptr + 1) & 0xFF
+        return v
 
     def bytes_written(self):
         return [e[1] for e in self.log if isinstance(e, tuple) and e[0] == "w"]
@@ -961,3 +965,427 @@ class NecRemote(Device):
         if self.t >= n:
             self.cur.pop(0)
             self.t = 0
+
+
+# ---------------- added 21 Dec 2026: far ends for MIDI, LIN, Modbus RTU, SMBus, I2S, MDIO,
+# ---------------- Wiegand and DHT22. Each is written from the protocol's own description.
+
+class SerialDevice(Device):
+    """UART far end: a start bit, 8 data bits LSB first, `stop` stop bits (all must be high).
+    Receives on net `rx`: bytes with the clock of their start edge go to `received`; a line
+    held low for `break_bits` bit times or more goes to `breaks`; anything else to `errors`.
+    Sends queued bytes on net `tx` (`send`)."""
+
+    def __init__(self, rx=None, tx=None, bit=521, stop=1, break_bits=11):
+        super().__init__()
+        self.rx, self.tx, self.bit, self.stop, self.break_bits = rx, tx, bit, stop, break_bits
+        self.received, self.breaks, self.errors = [], [], []
+        self._prev, self._t0, self._samples, self._frame = None, 0, [], []
+        self._in_break = None
+        self._sched, self._out, self._tx_end = [], None, 0
+
+    def send(self, data, at):
+        """Queue bytes, the first starting at clock `at` (or after what is already queued).
+        Returns the clock at which the last stop bit ends."""
+        t = max(at, self._tx_end)
+        for b in bytes(data):
+            self._sched.append((round(t), 0))
+            for k in range(8):
+                self._sched.append((round(t + (k + 1) * self.bit), (b >> k) & 1))
+            self._sched.append((round(t + 9 * self.bit), 1))
+            t += (9 + self.stop) * self.bit
+        self._tx_end = round(t)
+        self._sched.append((self._tx_end, None))
+        return self._tx_end
+
+    def busy(self, now):
+        return now < self._tx_end
+
+    def on_byte(self, byte, now):
+        pass
+
+    def on_break(self, now):
+        pass
+
+    def clock(self, lv, now):
+        while self._sched and self._sched[0][0] <= now:
+            self._out = self._sched.pop(0)[1]
+        if self.tx is not None:
+            self.drive[self.tx] = self._out
+        if self.rx is None:
+            return
+        v = lv[self.rx]
+        if self._prev is None:
+            self._prev = v
+            return
+        if self._in_break is not None:
+            if v == 1:
+                length = now - self._in_break
+                self._in_break = None
+                if length >= self.break_bits * self.bit:
+                    self.breaks.append((now - length, length))
+                    self.on_break(now)
+                else:
+                    self.errors.append(("framing", now - length))
+        elif self._samples:
+            if now >= self._samples[0]:
+                self._samples.pop(0)
+                self._frame.append(v)
+                if not self._samples:
+                    self._frame_done(now)
+        elif self._prev == 1 and v == 0:
+            self._t0 = now
+            self._samples = [round(now + (k + 0.5) * self.bit) for k in range(9 + self.stop)]
+            self._frame = []
+        self._prev = v
+
+    def _frame_done(self, now):
+        start, bits, stops = self._frame[0], self._frame[1:9], self._frame[9:]
+        if start != 0:
+            self.errors.append(("glitch", self._t0))
+        elif all(stops):
+            byte = sum(b << i for i, b in enumerate(bits))
+            self.received.append((byte, self._t0))
+            self.on_byte(byte, now)
+        elif not any(bits) and not any(stops):
+            self._in_break = self._t0                   # still low: a break, or a broken frame
+        else:
+            self.errors.append(("framing", self._t0))
+
+    def data(self):
+        return bytes(b for b, _ in self.received)
+
+
+def lin_pid_ref(ident):
+    """LIN protected identifier, bit by bit: P0 = ID0^ID1^ID2^ID4, P1 = not(ID1^ID3^ID4^ID5)."""
+    b = [(ident >> i) & 1 for i in range(6)]
+    return ident | (b[0] ^ b[1] ^ b[2] ^ b[4]) << 6 | (1 - (b[1] ^ b[3] ^ b[4] ^ b[5])) << 7
+
+
+def lin_checksum_ref(data, pid=None):
+    """LIN checksum: 8-bit sum with the carry added back in, inverted. The enhanced checksum
+    (LIN 2.x) also covers the protected identifier; the classic one covers the data only."""
+    s = 0
+    for v in ([pid] if pid is not None else []) + list(data):
+        s += v
+        if s > 255:
+            s -= 255
+    return 255 - s
+
+
+class LinSlave(SerialDevice):
+    """A LIN slave node on the single bus wire. After a break (>= 11 bit times low), the sync
+    byte 0x55 and a protected identifier with correct parity, it answers the IDs in `publish`
+    with their data and checksum, and collects the data of the IDs in `subscribe` (id ->
+    number of data bytes) into `frames` as (id, data, checksum_ok)."""
+
+    def __init__(self, bus, bit, publish=None, subscribe=None, enhanced=True, space_bits=2):
+        super().__init__(rx=bus, tx=bus, bit=bit, stop=1, break_bits=11)
+        self.publish, self.subscribe = dict(publish or {}), dict(subscribe or {})
+        self.enhanced, self.space = enhanced, space_bits
+        self.headers, self.frames = [], []
+        self._state, self._buf, self._pid, self._mute = "idle", [], 0, 0
+
+    def on_break(self, now):
+        self._state = "sync"
+
+    def on_byte(self, byte, now):
+        if now < self._mute:                            # our own answer, heard on the bus
+            return
+        if self._state == "sync":
+            self._state = "pid" if byte == 0x55 else "idle"
+            if byte != 0x55:
+                self.errors.append(("sync", byte))
+        elif self._state == "pid":
+            ident = byte & 0x3F
+            self._state = "idle"
+            if lin_pid_ref(ident) != byte:
+                self.errors.append(("parity", byte))
+                return
+            self.headers.append(ident)
+            if ident in self.publish:
+                data = bytes(self.publish[ident])
+                ck = lin_checksum_ref(data, byte if self.enhanced else None)
+                self._mute = self.send(data + bytes([ck]), now + self.space * self.bit) + self.bit
+            elif ident in self.subscribe:
+                self._state, self._buf, self._pid = "data", [], byte
+        elif self._state == "data":
+            self._buf.append(byte)
+            n = self.subscribe[self._pid & 0x3F]
+            if len(self._buf) == n + 1:
+                data, ck = bytes(self._buf[:n]), self._buf[n]
+                ok = ck == lin_checksum_ref(data, self._pid if self.enhanced else None)
+                self.frames.append((self._pid & 0x3F, data, ok))
+                self._state = "idle"
+
+
+def crc16_modbus_ref(data):
+    """Modbus CRC-16, bit by bit: reflected polynomial 0xA001, start 0xFFFF."""
+    crc = 0xFFFF
+    for b in data:
+        crc ^= b
+        for _ in range(8):
+            crc = (crc >> 1) ^ 0xA001 if crc & 1 else crc >> 1
+    return crc
+
+
+class ModbusSlave(SerialDevice):
+    """Modbus RTU server (8N2). A frame ends after 3.5 character times of silence. Frames with
+    a wrong CRC are counted and not answered. Answers function 3 (read holding registers) and
+    6 (write single register) for its own address; any other function gets exception 1."""
+
+    def __init__(self, rx, tx, bit, addr=1, registers=None):
+        super().__init__(rx=rx, tx=tx, bit=bit, stop=2)
+        self.addr, self.reg = addr, dict(registers or {})
+        self.requests, self.bad_crc = [], 0
+        self._buf, self._last = [], 0
+
+    def on_byte(self, byte, now):
+        self._buf.append(byte)
+        self._last = now                                # middle of the first stop bit
+
+    def clock(self, lv, now):
+        super().clock(lv, now)
+        if self._buf and now - self._last >= (1.5 + 3.5 * 11) * self.bit:
+            frame, self._buf = bytes(self._buf), []
+            if len(frame) < 4 or crc16_modbus_ref(frame[:-2]) != frame[-2] | frame[-1] << 8:
+                self.bad_crc += 1
+                return
+            self.requests.append(frame[:-2])
+            if frame[0] != self.addr:
+                return
+            fn = frame[1]
+            if fn == 3 and len(frame) == 8:
+                first, count = frame[2] << 8 | frame[3], frame[4] << 8 | frame[5]
+                body = bytes([self.addr, 3, 2 * count])
+                for r in range(first, first + count):
+                    v = self.reg.get(r, 0)
+                    body += bytes([v >> 8, v & 0xFF])
+            elif fn == 6 and len(frame) == 8:
+                self.reg[frame[2] << 8 | frame[3]] = frame[4] << 8 | frame[5]
+                body = frame[:-2]
+            else:
+                body = bytes([self.addr, fn | 0x80, 1])
+            crc = crc16_modbus_ref(body)
+            self.send(body + bytes([crc & 0xFF, crc >> 8]), now + self.bit)
+
+
+def crc8_smbus_ref(data):
+    """SMBus packet error code: CRC-8, polynomial x^8 + x^2 + x + 1, start 0, MSB first."""
+    crc = 0
+    for b in data:
+        crc ^= b
+        for _ in range(8):
+            crc = ((crc << 1) ^ 0x07) & 0xFF if crc & 0x80 else (crc << 1) & 0xFF
+    return crc
+
+
+class SmbusDevice(I2cDevice):
+    """SMBus device with packet error checking. The PEC covers every byte of the message,
+    both address bytes included. Reads: `read_len` data bytes from the register file, then the
+    PEC. Writes: the last byte is the PEC and is checked (`pec_ok`, one entry per write)."""
+
+    def __init__(self, sda, scl, addr, mem=None, read_len=1):
+        super().__init__(sda, scl, addr, mem=mem)
+        self.read_len, self.pec_ok = read_len, []
+
+    def _message(self):
+        """(written or address bytes and read bytes so far, number read) since the last STOP."""
+        last = max((i for i, e in enumerate(self.log) if e == "stop"), default=-1)
+        ev = [e for e in self.log[last + 1:] if isinstance(e, tuple)]
+        return [e[1] for e in ev], sum(1 for e in ev if e[0] == "r")
+
+    def _next_read(self):
+        msg, nread = self._message()
+        if nread < self.read_len:
+            return super()._next_read()
+        return crc8_smbus_ref(msg)
+
+    def clock(self, lv, now):
+        n = len(self.log)
+        super().clock(lv, now)
+        if len(self.log) > n and self.log[-1] == "stop":
+            prev = max((i for i, e in enumerate(self.log[:-1]) if e == "stop"), default=-1)
+            ev = [e for e in self.log[prev + 1:-1] if isinstance(e, tuple)]
+            if ev and all(e[0] == "w" for e in ev) and len(ev) >= 4:
+                self.pec_ok.append(crc8_smbus_ref([e[1] for e in ev]) == 0)
+
+
+class I2sReceiver(Device):
+    """I2S receiver (a DAC's input): samples SD and WS on rising BCLK. The first bit of a word
+    is the one sampled one BCLK after WS changed; words are `bits` long, MSB first; WS low is
+    the left channel. `halves` lists the length of every BCLK half period."""
+
+    def __init__(self, bclk, ws, sd, bits=32):
+        super().__init__()
+        self.bclk, self.ws, self.sd, self.bits = bclk, ws, sd, bits
+        self.left, self.right, self.halves, self.errors = [], [], [], []
+        self._p, self._edge, self._ws1, self._ws2 = None, None, None, None
+        self._ch, self._word, self._n = None, 0, 0
+
+    def clock(self, lv, now):
+        b = lv[self.bclk]
+        if self._p is None:
+            self._p = b
+            return
+        if b == self._p:
+            return
+        if self._edge is not None:
+            self.halves.append(now - self._edge)
+        self._edge, self._p = now, b
+        if b == 0:
+            return
+        ws, sd = lv[self.ws], lv[self.sd]
+        if self._ws1 is not None and self._ws2 is not None and self._ws1 != self._ws2:
+            if self._ch is not None:                    # the word that just ended
+                if self._n == self.bits:
+                    (self.right if self._ch else self.left).append(self._word)
+                else:
+                    self.errors.append(("length", self._n))
+            self._ch, self._word, self._n = self._ws1, 0, 0
+        if self._ch is not None:
+            self._word, self._n = self._word << 1 | sd, self._n + 1
+        self._ws2, self._ws1 = self._ws1, ws
+
+
+class MdioPhy(Device):
+    """Ethernet PHY management port (IEEE 802.3 clause 22). After 32 or more ones and the
+    start bits 01 it reads the opcode, PHY address and register. For a read of its own address
+    it drives the second turnaround bit low and then 16 data bits, each from just after one
+    rising MDC edge until the next. For a write it stores the 16 bits. `log`: ("r" | "w",
+    register, value)."""
+
+    def __init__(self, mdc, mdio, addr, regs=None):
+        super().__init__()
+        self.mdc, self.mdio, self.addr = mdc, mdio, addr
+        self.regs, self.log = dict(regs or {}), []
+        self._p, self._ones, self._sh, self._out = None, 0, None, None
+        self._read, self._data = False, 0
+
+    @staticmethod
+    def _num(bits):
+        v = 0
+        for b in bits:
+            v = v << 1 | b
+        return v
+
+    def clock(self, lv, now):
+        c = lv[self.mdc]
+        if self._p is None:
+            self._p = c
+            return
+        if c == 1 and self._p == 0:
+            d = lv[self.mdio]
+            if self._sh is None:                        # idle: count the preamble
+                if d:
+                    self._ones += 1
+                else:
+                    if self._ones >= 32:
+                        self._sh = [0]
+                    self._ones = 0
+            else:
+                self._sh.append(d)
+                n = len(self._sh)
+                if n == 2 and d != 1:
+                    self._sh = None                     # not a clause 22 start
+                elif n == 15:                           # opcode, addresses and one turnaround bit in
+                    mine = self._num(self._sh[4:9]) == self.addr
+                    self._read = mine and self._sh[2:4] == [1, 0]
+                    if self._read:
+                        self._data = self.regs.get(self._num(self._sh[9:14]), 0xFFFF)
+                        self._out = 0                   # second turnaround bit
+                elif 16 <= n <= 31 and self._read:
+                    self._out = None if (self._data >> (31 - n)) & 1 else 0
+                elif n == 32:
+                    reg = self._num(self._sh[9:14])
+                    if self._read:
+                        self.log.append(("r", reg, self._data))
+                    elif self._num(self._sh[4:9]) == self.addr and self._sh[2:4] == [0, 1]:
+                        self.regs[reg] = self._num(self._sh[16:32])
+                        self.log.append(("w", reg, self.regs[reg]))
+                    self._out, self._sh, self._read = None, None, False
+        self._p = c
+        self.drive[self.mdio] = self._out
+
+
+class WiegandController(Device):
+    """The receiving end of a Wiegand link (a door controller): a low pulse on D0 is a 0, on
+    D1 a 1. Checks every pulse width (20-100 us), the time between pulses (>= 200 us) and
+    that the two lines are never low together. `scale` divides the times (tests only)."""
+
+    def __init__(self, d0, d1, clock_hz=60_000_000, scale=1):
+        super().__init__()
+        us = clock_hz / 1e6 / scale
+        self.d0, self.d1 = d0, d1
+        self.wmin, self.wmax, self.gmin = 20 * us, 100 * us, 200 * us
+        self.bits, self.errors = [], []
+        self._p, self._fall, self._which, self._end = None, 0, None, None
+
+    def clock(self, lv, now):
+        cur = (lv[self.d0], lv[self.d1])
+        if self._p is None:
+            if cur == (1, 1):                           # wait until both lines are idle
+                self._p = cur
+            return
+        if cur == (0, 0):
+            self.errors.append(("both low", now))
+        for i in (0, 1):
+            if self._p[i] == 1 and cur[i] == 0:
+                if self._end is not None and now - self._end < self.gmin:
+                    self.errors.append(("gap", now - self._end))
+                self._fall, self._which = now, i
+            elif self._p[i] == 0 and cur[i] == 1 and self._which == i:
+                if not self.wmin <= now - self._fall <= self.wmax:
+                    self.errors.append(("width", now - self._fall))
+                self.bits.append(i)
+                self._end, self._which = now, None
+        self._p = cur
+
+    def code26(self):
+        """(facility code, card number, parity ok) from the last 26 bits: bit 1 makes bits
+        1-13 even, bit 26 makes bits 14-26 odd."""
+        b = self.bits[-26:]
+        ok = len(b) == 26 and sum(b[:13]) % 2 == 0 and sum(b[13:]) % 2 == 1
+        num = lambda bits: sum(v << (len(bits) - 1 - i) for i, v in enumerate(bits))
+        return num(b[1:9]), num(b[9:25]), ok
+
+
+class Dht22Sensor(Device):
+    """DHT22 / AM2302 on its single wire (pull-up). After the host holds the line low for at
+    least 0.8 ms and lets go, the sensor waits 30 us, answers 80 us low and 80 us high, then
+    sends 40 bits MSB first: each 50 us low, then 26 us high for a 0 or 70 us high for a 1,
+    and a last 50 us low. Data: humidity x 10, temperature x 10 (bit 15 = negative), and the
+    low byte of the sum of those four bytes. `scale` divides the times (tests only)."""
+
+    def __init__(self, net, humidity=65.2, temp_c=-10.1, clock_hz=60_000_000, scale=1):
+        super().__init__()
+        self.net, self.us = net, clock_hz / 1e6 / scale
+        h, t = round(humidity * 10), round(abs(temp_c) * 10) | (0x8000 if temp_c < 0 else 0)
+        b = [h >> 8, h & 0xFF, t >> 8, t & 0xFF]
+        self.frame = bytes(b + [sum(b) & 0xFF])
+        self.starts = []                               # length of each start pulse, in clocks
+        self._p, self._fall, self._sched, self._out = None, None, [], None
+
+    def clock(self, lv, now):
+        while self._sched and self._sched[0][0] <= now:
+            self._out = self._sched.pop(0)[1]
+        v = lv[self.net]
+        if self._p is not None and not self._sched and self._out is None:
+            if self._p == 1 and v == 0:
+                self._fall = now
+            elif self._p == 0 and v == 1 and self._fall is not None:
+                low, self._fall = now - self._fall, None
+                if low >= 800 * self.us:
+                    self.starts.append(low)
+                    t = now + 30 * self.us
+                    ev = [(t, 0), (t + 80 * self.us, None)]
+                    t += 160 * self.us
+                    for byte in self.frame:
+                        for k in range(7, -1, -1):
+                            ev += [(t, 0), (t + 50 * self.us, None)]
+                            t += (50 + (70 if (byte >> k) & 1 else 26)) * self.us
+                    ev += [(t, 0), (t + 50 * self.us, None)]
+                    self._sched = [(round(a), b) for a, b in ev]
+        self._p = v
+        self.drive[self.net] = self._out
+

@@ -1,0 +1,22 @@
+name: atlas
+
+# Line Code Atlas: every coding table through the real line coder and decoder (about 10 minutes).
+on:
+  push:
+    paths: ["atlas/**", "src/linecoder.v", "src/linedec.v", "docs/atlas/**", ".github/workflows/atlas.yaml"]
+  workflow_dispatch:
+
+jobs:
+  atlas:
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install Verilator
+        run: sudo apt-get update && sudo apt-get install -y verilator
+      - name: Run every coding and compare with the committed summary
+        run: make -C atlas check
+      - name: Summary
+        if: always()
+        run: |
+          echo '### Line Code Atlas' >> $GITHUB_STEP_SUMMARY
+          python3 -c "import json;s=json.load(open('docs/atlas/summary.json'));print('%d codings, %d RTL runs, %d disagreements, %d carry any data' % (s['codings'], s['rtl_runs'], s['rtl_vs_prediction_disagreements'], s['any_data']))" >> $GITHUB_STEP_SUMMARY

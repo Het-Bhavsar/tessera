@@ -8,7 +8,7 @@ repo's tests and CI runs; nothing is claimed beyond its level.*
 | | |
 |---|---|
 | What | 3 protocol engines, a table-driven line coder **and** decoder, a parameterised CRC unit and absolute-time I/O, on 8 × 4 tiles of IHP SG13CMOS5L |
-| Protocols | 14 protocols, from UART to USB, CAN, 10BASE-T, WS2812, DALI and NEC IR, all firmware; 11 of them (plus SPI as a device and full I2C transactions) added after the engines' Verilog was finished, with no RTL change |
+| Protocols | 22 protocols, from UART to USB, CAN, 10BASE-T, WS2812, DALI, NEC IR, LIN, Modbus RTU and I2S, all firmware; 19 of them (plus SPI as a device and full I2C transactions) added after the engines' Verilog was finished, with no RTL change |
 | Evidence | every protocol at `GL`; golden model checked against the RTL clock by clock; formal proofs on the FIFO, CRC, coder and decoder; hardware kit ready (FPGA run pending) |
 | Physical | 60 MHz at every corner (62.1 MHz at 1.08 V, 125 °C), 0 DRC, LVS clean, precheck passes, 0.25 mV static IR drop |
 
@@ -94,6 +94,9 @@ engine and receives with it on another (`GL`).
 | 10BASE-T | frames with FCS, TP_IDL and link pulses; receive with FCS checked on chip: whole frames up to 1,518 bytes over the quad host link, the first 64 bytes on one lane | model, RTL, GL |
 | WS2812, DMX512, 1-Wire | LED chain, BREAK/MAB/slots, reset/presence/ROM with CRC-8/MAXIM on chip | model, RTL, GL |
 | DALI, NEC infrared | Manchester both ways at 1200 bit/s; 38 kHz carrier made by the engine | model (full scale), RTL and GL (1/20 time scale) |
+| MIDI, LIN, Modbus RTU | 31,250 baud messages both ways; LIN master with a 13-bit break, a slave model answering; Modbus requests with CRC-16 made and checked by the CRC unit and 3.5-character gaps kept by the engine | model, RTL |
+| SMBus, MDIO | Read Word / Write Byte with PEC from the CRC unit; clause 22 reads and writes on one open-drain pin | model, RTL |
+| I2S, Wiegand, DHT22 | stereo 32-bit frames with every BCLK edge on a 10-clock grid; a 26-bit card code; a sensor reading told apart by pulse length | model (Wiegand and DHT22 scaled), RTL (real timing) |
 | CRC catalogue | CRC-32, CRC-16/IBM-3740, CRC-15/CAN, CRC-5/USB, CRC-16/USB, CRC-8 | model, RTL, GL (CRC-16/USB and CRC-8/SMBUS: model) |
 | Line codings | NRZ, NRZI, Manchester, differential Manchester, biphase mark, Miller; decode with ±0.5 % clock error | model, RTL, GL |
 | Concurrency | UART TX + SPI host + UART RX on three engines at once | model, RTL, GL |
@@ -170,9 +173,26 @@ configuration bug found by the formal proof, a host-link race found by RTL tests
 
 - **New line coding = a new 16-bit table.** Six standard codings run one program (`line/stream.tas`);
   WS2812 is a seventh table entry; a test defines a coding nobody put in the chip and sends and receives it.
+- **Every table, not a sample.** The table is 16 bits, so all of it can be checked. The
+  [Line Code Atlas](line-code-atlas.md) lists the 139,808 distinct codings (1 to 4 chips per bit, two
+  modes), runs each through the Verilog coder and decoder (15,099,264 runs) and compares every run with
+  four rules coded separately from the Verilog: 0 differences. 96,230 codings carry any
+  data. The script finds FM0, Miller/MFM, biphase-mark, differential Manchester and both Manchester
+  conventions by searching for their waveforms; it also reports what a table cannot do (CMI, three-level
+  and block codes). Ten of the codes run engine to engine through the pins with the same two programs
+  (`test/test_atlas.py`), and a bounded formal check covers every decodable table at once (RTL and formal;
+  not yet gate level or FPGA).
+- **The table also works backwards: name a code nobody told us.** One engine stamps every edge of
+  an unknown signal with the clock counter (`capture/edges.tas`, 8 words). `tessera.identify` finds the
+  chip time from the gaps, cuts the signal into symbols and fills in the table by a small search; a
+  known preamble picks between mirror images. The table that comes out is loaded into LC_CFG and the
+  chip receives the next frame in that code. Shown for FM0 and Miller/MFM on the Verilog
+  (`test/test_identify.py`) and on the chip model; the identifier alone also on five codes with jitter.
+  Limits: one table and K <= 4, as the coder itself; about 170,000 edges per second sustained on one
+  host lane; with no known bits several tables remain.
 - **New CRC = new configuration.** One program computes every catalogue CRC.
 - **Receive reuses transmit.** The decoder reads the coder's table.
-- **12 protocols, and full I2C transactions, after the RTL was finished.** The engines were feature-complete at commit `a9c56e8`
+- **19 protocols, and full I2C transactions, after the RTL was finished.** The engines were feature-complete at commit `a9c56e8`
   (17 Dec). The commits that added protocols since (`84d0d69`, `ce72130`, `0c990ba`, `4d7016e`) touch no
   file in `src/` (`git diff --stat <commit>^ <commit> -- src` is empty). The RTL has changed since,
   for the host link, for timing and for buffers, never for a protocol: SPI v2 (`80d7abf`) and the
@@ -187,6 +207,7 @@ configuration bug found by the formal proof, a host-link race found by RTL tests
   | 17 Dec | USB and 10BASE-T receive, CAN arbitration inside full frames, SPI target modes 1/3, PS/2 host commands | programs |
   | 18 Dec | WS2812 LEDs | one table entry and a 9-instruction program |
   | 18 Dec | DMX512, 1-Wire, DALI, NEC infrared | programs and configuration |
+  | 21 Dec | MIDI, LIN, Modbus RTU, SMBus with PEC, I2S, MDIO, Wiegand, DHT22 | 7 short programs (5 to 35 words) and configuration; MIDI and SMBus reuse the UART and I2C programs |
 
 - **Reprogramming while running.** `test_reprogram_one_engine_while_others_run` loads engine 1
   three times over the host link (SPI mode 0, UART, SPI mode 3 on the same pins: stop, load, flush,

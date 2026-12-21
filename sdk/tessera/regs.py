@@ -82,6 +82,12 @@ LINE_CODES = {
     # WS2812 LED data, added 18 Dec 2026 after the RTL was finished: 3 chips per bit,
     # 0 = 100 (short high), 1 = 110 (long high). A table entry, not a hardware block.
     "ws2812":     (line_table({(p, b): ([1, 1, 0] if b else [1, 0, 0]) for p in (0, 1) for b in (0, 1)}), 3, 0),
+    # Added 21 Dec 2026 from the Line Code Atlas (docs/line-code-atlas.md), again as table entries:
+    # FM0 / biphase-space (a change at every bit start, a 0 adds one in mid bit), Manchester in
+    # the G. E. Thomas convention (1 = high then low), and pulse width 1/4 and 3/4.
+    "fm0":        (line_table({(p, b): ([1, 0] if b else [1, 1]) for p in (0, 1) for b in (0, 1)}), 2, 1),
+    "thomas":     (line_table({(p, b): ([1, 0] if b else [0, 1]) for p in (0, 1) for b in (0, 1)}), 2, 0),
+    "pwm4":       (line_table({(p, b): ([1, 1, 1, 0] if b else [1, 0, 0, 0]) for p in (0, 1) for b in (0, 1)}), 4, 0),
 }
 
 
@@ -107,6 +113,7 @@ CRC_PRESETS = {
     "CRC-8/SMBUS":     (8, 0x07, 0x00, 0, 0, 0x00, 0xF4),
     "CRC-5/USB":       (5, 0x05, 0x1F, 1, 1, 0x1F, 0x19),
     "CRC-8/MAXIM-DOW": (8, 0x31, 0x00, 1, 1, 0x00, 0xA1),
+    "CRC-16/MODBUS":   (16, 0x8005, 0xFFFF, 1, 1, 0x0000, 0x4B37),
 }
 
 
