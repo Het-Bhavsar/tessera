@@ -15,8 +15,15 @@ jobs:
       - name: Install tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y verilator iproute2 iputils-ping arping usbutils "linux-modules-extra-$(uname -r)"
+          sudo apt-get install -y verilator iproute2 iputils-ping arping usbutils
           pip install -e sdk
+      - name: Kernel modules for the virtual USB port
+        run: |
+          uname -r
+          sudo apt-get install -y "linux-modules-extra-$(uname -r)" || true
+          apt-cache search "linux-modules.*$(uname -r)" || true
+          find "/lib/modules/$(uname -r)" -name "vhci*" -o -name "usbhid*" -o -name "hid-generic*" -o -name "evdev*"
+          grep -E "CONFIG_(USB_HID|HID_GENERIC|USBIP_VHCI_HCD|INPUT_EVDEV)=" "/boot/config-$(uname -r)" || true
       - name: Ping, ARP and UDP echo
         run: sudo env "PATH=$PATH" linux/ping.sh
       - name: USB bridge self-test (no kernel module)
