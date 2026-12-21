@@ -26,6 +26,8 @@ fpga/vaaman/sim/*.fst
 fpga/vaaman/synth/utilization.txt
 bringup_report.md
 stress_report.md
+/fpga/vaaman/parts/uart_*
+uart_model.md
 capture_model.md
 captures_model/
 check_logs/

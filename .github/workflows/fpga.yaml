@@ -42,6 +42,8 @@ jobs:
           cat bringup_model.md >> $GITHUB_STEP_SUMMARY
           python3 fpga/vaaman/bringup/stress.py --model --rounds 5 --report stress_model.md
           cat stress_model.md >> $GITHUB_STEP_SUMMARY
+          python3 fpga/vaaman/parts/uart.py --model --mhz 48 --report uart_model.md
+          cat uart_model.md >> $GITHUB_STEP_SUMMARY
 
       - name: Logic-analyzer protocol demos on the chip model (emulated 24 MS/s analyzer)
         run: |
