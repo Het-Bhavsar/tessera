@@ -75,6 +75,9 @@ written from the protocol definitions, not from our RTL or tables.
 | SDK tooling (`sdk/tests/test_tooling.py`, 21 Dec): every command of the `tessera` command line, with wrong input too; every Python block of `sdk/README.md` run as written; the three examples; 47 malformed assembly lines each rejected with a line number, and 3,000 random token lines that may only assemble or raise `AsmError`; the disassembler on 20,000 random words; host API error paths; the serial line protocol against a scripted port | SDK | model | 80/80 pass |
 | The built package (`python -m build`, wheel installed into clean environments, tests run outside the source tree), 21 Dec, not in CI | SDK | model | 156/156 on Python 3.11, 3.12 and 3.13 |
 | Every check in one sitting on the merged main of 21 Dec: [reports/simulation-2026-12-21.md](reports/simulation-2026-12-21.md) | all | model to FPGA | RTL 45/45, FPGA form 45/45, flip-flop build 27 pass 18 skip, lockstep 200 programs 0 mismatches, SDK 157, formal 5/5, capture demos 13/13 at 60 and 48 MHz |
+| Live reprogramming on the board (`live_reprogram`, 21 Dec): engine 1 given SPI mode 0, UART, a table-defined coding and SPI mode 3 in a row on the same two pins with no chip reset, while engines 0 and 2 transmit counters without the host; decoded from a 24 MS/s capture | all | FPGA | 7/7 with the final script: each run 5,647 UART bytes and about 2,258 LED frames, none missing, spacing within 3 clocks (one analyzer sample is 2) |
+| FIFO depths, dropped-word flag, flush on the board (`fpga/vaaman/bringup/stress.py`, 21 Dec) | all | FPGA | 12/12 |
+| 30-minute stress run on the board (same script, 21 Dec): one engine given a new random program in each of 41,647 rounds, all three transforming random words ([report](../fpga/vaaman/bringup/reports/2026-12-21-48mhz-stress.md)) | all | FPGA | 1,332,577 words, 0 errors |
 | Bridge command handler against a model of the SPI register port (`host/pico2-bridge/test_bridge.c`, CI `pico2-bridge`) | C | — | pass |
 | `formal/*.sby` (5 proofs) | FIFO occupancy/flags at 2 and 16 words; the RX FIFO's landing register changes no output in any cycle (`fifo_eq`, unbounded at 4/8/16 entries); CRC bound; coder and decoder buffers never overfill and keep unused bits zero; USB stuffing run counter < N — for all inputs | formal (SymbiYosys) | PASS |
 | Verilator `-Wall` | lint | RTL | clean |
@@ -118,10 +121,12 @@ CRC checks use the specifications' residuals or zlib, never Tessera's CRC unit.
 | host SPI v2 draft, RTL tests (18 Dec) | 9 protocol tests lost or duplicated FIFO words: the status byte is captured when CS_N falls, and a FIFO that filled during the command byte was popped although the host had already read "empty" from that frame | the push / pop is gated by the captured byte, so the host's view and the chip's action are the same by construction |
 | FPGA bring-up script on the model (18 Dec) | leftover RX words and a stale output level from one check corrupted the next (script bugs) | each check stops and clears its engines first |
 | first run on the FPGA (21 Dec) | Manchester through a real wire decoded as `0x1, 0x2`: high pulses came back 1 clock longer and `eof_n=2` took a 2-chip level for the end of the frame. The simulations had perfect edges, so none showed it (an SDK default and test setting, not the chip) | `LineRx` default `eof_n=3`; model and RTL tests with late falling edges, which give the board's `0x1, 0x2` with the old setting |
-| first run on the FPGA (21 Dec) | the chip reset on every host frame: the Pico firmware left GP20 (rst_n) undriven | firmware drives GP20 high (not yet run on hardware); wire left off for the run |
+| first run on the FPGA (21 Dec) | the chip reset on every host frame: the Pico firmware left GP20 (rst_n) undriven | firmware drives GP20 high; the first run had the wire off, and the later 60/60 demo runs had the new firmware with the wire connected |
 | first run on the FPGA (21 Dec) | the SDK sent programs over 128 words in one bridge burst, which the bridge refuses | split into bursts; the bridge test loads a 204-word program |
 | first protocol demos on the FPGA (21 Dec) | capture kit: the recording began after its trigger edge and ended before the last USB-paced byte; sigrok's VCD named channels wrongly when only some were recorded; pins kept the previous demo's level; USB lines one analyzer sample apart hid a packet start | pre-trigger samples and a longer recording; all channels recorded; outputs driven low between demos; one-sample skew ignored |
 | first protocol demos on the FPGA (21 Dec) | the WS2812 driver ran out of data while waiting for USB round trips | over the bridge, all colours go in one command (up to 64 LEDs) |
+| stress run on the FPGA (21 Dec) | 11 wrong words in 21,605, always bit 0 read as 0. The engine's X register still held the right value and plain reads were clean (0 in 200,000): the Pico firmware put 5 bytes in flight with a 4-byte PIO RX FIFO, so a USB interrupt could stall the PIO on a frame's last bit, sampled after the chip had moved on. Reads overlapped with USB traffic on purpose failed 3,385 times in 150,000 | at most 4 bytes in flight (`tessera-bridge 3.1`); the same overlapped reads: 0 wrong |
+| live reprogramming on the FPGA (21 Dec) | capture kit: signals were extended 1 ms past the end of the recording, so a UART byte cut off by the end decoded wrongly; 3 analyzer samples per chip were too few to count chips | decoding stops where the recording does; 6 samples per chip in that demo |
 
 Simulators: Icarus Verilog 12.0, cocotb 2.1.0, Verilator 5.020.
 
@@ -129,7 +134,7 @@ Simulators: Icarus Verilog 12.0, cocotb 2.1.0, Verilator 5.020.
 
 - Whole 10BASE-T frames and the quad host link on any hardware (model, RTL and GL only)
 - FPGA: the bring-up passes on the Vaaman at 48 MHz ([report](../fpga/vaaman/bringup/reports/2026-12-21-48mhz.md));
-  12 protocol demos pass on its pins ([report](../fpga/vaaman/capture/reports/2026-12-21-48mhz/capture_report.md)).
+  13 demos pass on its pins ([report](../fpga/vaaman/capture/reports/2026-12-21-48mhz-bridge31/capture_report.md)).
   Not run on it: 60 MHz (fails timing in Efinity), I2C, real devices. Blind test not done
 - Host SPI v2 pad timing at 7.5 MHz: from the RTL latency (MISO 3-6 clocks after a rising edge) and an
   estimated pad delay, not measured; the bring-up script sweeps SCK up to 7.5 MHz and keeps the fastest clean rate
