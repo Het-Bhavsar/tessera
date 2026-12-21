@@ -19,6 +19,9 @@ from .regs import (CONFIG_REGS, E_RX, E_STATUS, E_TX, ID_VALUE, R_CAPS, R_CTRL, 
 from .transport import ModelTransport, SerialTransport
 
 
+PROGRAM_WORDS = 256        # an engine's program memory (CAPS reports it: info()["program_words"])
+
+
 class TesseraError(Exception):
     pass
 
@@ -84,6 +87,8 @@ class Tessera:
             words = assemble(program, defines)
         else:
             words = assemble_file(program, **defines)
+        if len(words) > PROGRAM_WORDS:
+            raise TesseraError(f"program has {len(words)} words; an engine holds {PROGRAM_WORDS}")
         self.t.write(R_IMEM_ADDR, eng << 8)
         burst = getattr(self.t, "burst", None)
         if burst:

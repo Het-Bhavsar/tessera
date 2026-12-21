@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "tessera-sdk"
-version = "0.2.0"
+version = "0.2.1"
 description = "Assembler, golden model, chip simulator, host API and protocol drivers for the Tessera protocol-emulator ASIC"
 readme = "README.md"
 license = { text = "Apache-2.0" }

@@ -123,7 +123,7 @@ The same 16 bits sent with six different table settings:
 | Verilog tests | Every feature and protocol run on the Verilog design. | 44 of 44 pass |
 | Gate-level tests | The same tests on the final chip netlist from the layout, with the real cell models. | 43 of 43 pass on the current layout (21 Dec), including the test that reloads one processor while the other two keep running. The reference-model comparison needs internal signals, so it runs only on the Verilog |
 | Formal proofs | A tool checks every possible input, not just test cases: FIFOs, checksum unit, line coder and decoder. | 5 of 5 proved |
-| SDK tests | The Python software (assembler, drivers, models). | 76 pass |
+| SDK tests | The Python software (assembler, drivers, models, command line, the README's own examples). | 156 pass, also from the built package on Python 3.11, 3.12 and 3.13 |
 | Layout checks | Design rules, layout vs. circuit, antenna rules, Tiny Tapeout's final check. | all pass, 0 errors |
 | Power supply drop | How much the supply voltage sags across the chip. | 0.25 mV at most (about 0.02 %) |
 
@@ -224,4 +224,5 @@ cd test && make
 Built on Tiny Tapeout's [IHP Verilog template](https://github.com/TinyTapeout/ttihp-verilog-template)
 and [CMOS5L SRAM example](https://github.com/TinyTapeout/ttihp-cmos5l-sram-example) (whose memory power
 step comes from Ken Pettit's PRISM design). FPGA pin names and clock settings come from Vicharak's
-Vaaman documentation. Licence: Apache-2.0.
+Vaaman documentation. The explainer page embeds the typefaces Archivo and IBM Plex Mono (SIL Open Font
+License 1.1, `docs/site/fonts`) and three.js (MIT). Licence: Apache-2.0.

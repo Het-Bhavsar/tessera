@@ -15,6 +15,6 @@ from .chip_model import ChipModel
 from .device import Tessera, TesseraError
 from .transport import ModelTransport, SerialTransport
 
-__version__ = "0.2.0"
+__version__ = "0.2.1"
 __all__ = ["Tessera", "TesseraError", "ChipModel", "ModelTransport", "SerialTransport",
            "assemble", "assemble_file", "disassemble", "AsmError"]

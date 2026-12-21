@@ -75,12 +75,18 @@ def assemble(src, defines=None):
         if not line:
             continue
         if line.startswith(".side_set"):
-            sideset = int(line.split()[1], 0)
+            try:
+                sideset = int(line.split()[1], 0)
+            except (IndexError, ValueError):
+                raise AsmError(f"line {lineno}: .side_set needs a number 0-4") from None
             if not 0 <= sideset <= 4:
                 raise AsmError(f"line {lineno}: side_set must be 0-4")
             continue
         if line.startswith(".define"):
-            _, name, expr = line.split(None, 2)
+            try:
+                _, name, expr = line.split(None, 2)
+            except ValueError:
+                raise AsmError(f"line {lineno}: .define needs a name and a value") from None
             defines[name] = _eval(expr, defines, {}, lineno)
             continue
         while ":" in line.split()[0]:
@@ -94,7 +100,11 @@ def assemble(src, defines=None):
 
     words = []
     for lineno, line in body:
-        words.append(_encode(line, lineno, defines, labels, sideset))
+        try:
+            words.append(_encode(line, lineno, defines, labels, sideset))
+        except (IndexError, KeyError, ValueError):
+            # a missing or misspelt operand: say which line, not where the assembler tripped
+            raise AsmError(f"line {lineno}: cannot read '{line}' (missing or unknown operand)") from None
     return words
 
 
@@ -132,11 +142,15 @@ def _encode(line, lineno, defines, labels, sideset):
         if sideset:
             raise AsmError(f"line {lineno}: .side_set {sideset} needs 'side V' on every instruction")
         side = 0
+    elif not sideset:
+        raise AsmError(f"line {lineno}: 'side' needs a .side_set line first")
     if not 0 <= side < (1 << sideset) and sideset:
         raise AsmError(f"line {lineno}: side value {side} does not fit")
     ds = (side << dbits) | delay
 
     parts = line.replace(",", " , ").split()
+    if not parts:
+        raise AsmError(f"line {lineno}: no instruction")
     mnem = parts[0].lower()
     args = [a for a in " ".join(parts[1:]).split(",")]
     args = [a.strip() for a in args if a.strip()]
@@ -157,36 +171,59 @@ def _encode(line, lineno, defines, labels, sideset):
             raise AsmError(f"line {lineno}: immediate {v} not in 0-65535")
         return v
 
+    def ranged(e, hi, what):
+        v = ev(e)
+        if not 0 <= v <= hi:
+            raise AsmError(f"line {lineno}: {what} {v} not in 0-{hi}")
+        return v
+
+    def count(items, lo, hi=None):
+        hi = lo if hi is None else hi
+        if not lo <= len(items) <= hi:
+            want = f"{lo}" if lo == hi else f"{lo} to {hi}"
+            raise AsmError(f"line {lineno}: '{mnem}' takes {want} operand(s), got {len(items)}")
+
     def lookup(table, key):
         if key not in table:
             raise AsmError(f"line {lineno}: unknown operand '{key}' (expected one of {sorted(table)})")
         return table[key]
 
     if mnem == "nop":
+        count(args, 0)
         return word(OPS["mov"], (1 << 19) | (1 << 14))  # mov x, x
     if mnem == "jmp":
+        count(args, 1, 2)
         cond = "" if len(args) == 1 else args[0].lower()
-        return word(OPS["jmp"], (lookup(JMP_COND, cond) << 19) | (ev(args[-1]) & 0xFF))
+        return word(OPS["jmp"], (lookup(JMP_COND, cond) << 19) | ranged(args[-1], 0xFF, "jump target"))
     if mnem == "wait":
         toks = " ".join(parts[1:]).split()
+        count(toks, 2, 3)
         pol = ev(toks[0])
         if pol not in (0, 1):
             raise AsmError(f"line {lineno}: wait polarity must be 0 or 1")
         src = lookup(WAIT_SRC, toks[1].lower())
-        idx = ev(toks[2]) if len(toks) > 2 else 0
-        return word(OPS["wait"], (pol << 21) | (src << 18) | (idx & 0x1F))
+        idx = ranged(toks[2], 0x1F, "wait index") if len(toks) > 2 else 0
+        return word(OPS["wait"], (pol << 21) | (src << 18) | idx)
     if mnem == "waitt":
+        count(args, 1)
         return word(OPS["waitt"], imm(args[0]))
     if mnem == "in":
+        count(args, 2)
         return word(OPS["in"], (lookup(IN_SRC, args[0].lower()) << 19) | nfield(args[1]))
     if mnem == "out":
+        count(args, 2)
         return word(OPS["out"], (lookup(OUT_DST, args[0].lower()) << 19) | nfield(args[1]))
     if mnem in ("push", "pull"):
         flags = [p.lower() for p in parts[1:]]
+        allowed = ("iffull" if mnem == "push" else "ifempty", "block", "noblock")
+        for f in flags:
+            if f not in allowed:
+                raise AsmError(f"line {lineno}: unknown '{mnem}' flag '{f}' (expected {', '.join(allowed)})")
         cond = ("iffull" in flags) if mnem == "push" else ("ifempty" in flags)
         block = "noblock" not in flags
         return word(OPS[mnem], (int(cond) << 21) | (int(block) << 20))
     if mnem == "mov":
+        count(args, 2)
         dst = lookup(MOV_DST, args[0].lower())
         s = args[1].replace(" ", "").lower()
         mop = 0
@@ -196,23 +233,28 @@ def _encode(line, lineno, defines, labels, sideset):
             mop, s = 2, s[2:]
         return word(OPS["mov"], (dst << 19) | (mop << 17) | (lookup(MOV_SRC, s) << 14))
     if mnem == "set":
+        count(args, 2)
         return word(OPS["set"], (lookup(SET_DST, args[0].lower()) << 19) | imm(args[1]))
     if mnem in ALU_OPS:
+        count(args, 2)
         reg = args[0].lower()
         if reg not in ("x", "y"):
             raise AsmError(f"line {lineno}: ALU operates on x or y")
         return word(OPS["alu"], (ALU_OPS[mnem] << 19) | ((reg == "y") << 18) | imm(args[1]))
     if mnem == "stamp":
+        count(args, 0)
         return word(OPS["stamp"], 0)
     if mnem == "crcinit":
+        count(args, 0)
         return word(OPS["crcinit"], 0)
     if mnem == "lc":
-        mode = parts[1].lower()
-        val = {"off": 0, "on": 1, "flush": 2, "rxoff": 0x10, "rxon": 0x13, "rxclr": 0x12}[mode]
-        return word(OPS["lc"], val)
+        count(parts[1:], 1)
+        modes = {"off": 0, "on": 1, "flush": 2, "rxoff": 0x10, "rxon": 0x13, "rxclr": 0x12}
+        return word(OPS["lc"], lookup(modes, parts[1].lower()))
     if mnem == "evt":
         toks = " ".join(parts[1:]).split()
-        return word(OPS["evt"], ((toks[0].lower() == "set") << 21) | (ev(toks[1]) & 7))
+        count(toks, 2)
+        return word(OPS["evt"], (lookup({"set": 1, "clr": 0}, toks[0].lower()) << 21) | ranged(toks[1], 7, "event"))
     raise AsmError(f"line {lineno}: unknown instruction '{mnem}'")
 
 
@@ -300,10 +342,19 @@ def main(argv=None):
     defs = {}
     for d in a.defines:
         k, _, v = d.partition("=")
-        defs[k] = int(v, 0)
-    words = assemble_file(a.file, **defs)
-    sideset = 0
+        try:
+            defs[k] = int(v, 0)
+        except ValueError:
+            ap.error(f"-D {d}: expected NAME=VALUE with a number, like -D BIT=20")
     path = a.file if os.path.exists(a.file) else os.path.join(os.path.dirname(__file__), "programs", a.file)
+    if not os.path.isfile(path):
+        ap.error(f"{a.file}: no such file, and no bundled program of that name (see 'tessera programs')")
+    try:
+        words = assemble_file(a.file, **defs)
+    except AsmError as e:
+        hint = " (set it with -D NAME=VALUE)" if "is not defined" in str(e) else ""
+        ap.error(f"{a.file}: {e}{hint}")
+    sideset = 0
     with open(path) as f:
         for line in f:
             if line.strip().startswith(".side_set"):

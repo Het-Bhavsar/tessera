@@ -13,7 +13,7 @@ import os
 import sys
 
 from . import asm
-from .device import Tessera
+from .device import Tessera, TesseraError
 
 
 def _programs():
@@ -29,7 +29,14 @@ def _programs():
 
 
 def _device(port):
-    return Tessera.serial(port) if port else Tessera()
+    if not port:
+        return Tessera()
+    try:
+        return Tessera.serial(port)
+    except ImportError:
+        raise SystemExit("tessera: a serial port needs pyserial: pip install pyserial") from None
+    except OSError as e:
+        raise SystemExit(f"tessera: cannot open {port}: {e}") from None
 
 
 def demo(args):
@@ -73,7 +80,9 @@ def demo(args):
 
 
 def main(argv=None):
+    from . import __version__
     ap = argparse.ArgumentParser(prog="tessera", description="Tessera SDK")
+    ap.add_argument("--version", action="version", version=f"tessera-sdk {__version__}")
     sub = ap.add_subparsers(dest="cmd", required=True)
     sub.add_parser("asm", add_help=False)
     sub.add_parser("programs")
@@ -94,7 +103,12 @@ def main(argv=None):
         for name, first in _programs():
             print(f"{name:24s} {first}")
     elif args.cmd == "info":
-        print(_device(args.port).info())
+        try:
+            info = _device(args.port).info()
+        except (TesseraError, IOError) as e:
+            raise SystemExit(f"tessera: {e}") from None
+        for k, v in info.items():
+            print(f"{k:22s} {v}")
     elif args.cmd == "demo":
         return demo(args)
     return 0

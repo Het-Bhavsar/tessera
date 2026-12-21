@@ -21,6 +21,7 @@ Everything a user of the chip needs, in pure Python (3.9+, no dependencies):
 
 ```sh
 pip install -e sdk            # from the repo root
+tessera --version
 tessera programs              # list the bundled programs
 tessera asm uart/tx.tas -D BIT=20 --list
 tessera demo uart --text hello --vcd uart.vcd
@@ -39,25 +40,43 @@ from tessera.regs import uo, ui, uio
 
 dev = Tessera()                                   # simulated chip at 60 MHz
 UartTx(dev, eng=0, tx=uo(1), baud=115_200).write(b"hello")
-spi = SpiHost(dev, eng=1, mosi=uo(2), sck=uo(3), miso=ui(4), hz=1_000_000, mode=3)
+spi = SpiHost(dev, eng=1, mosi=uo(2), sck=uo(3), miso=ui(4), hz=3_750_000, mode=3)
 i2c = I2cHost(dev, eng=2, sda=uio(0), scl=uio(1), hz=400_000)
 ```
 
-A new protocol is a program plus configuration:
+A new protocol is a program plus configuration. Here the line coding is one the chip has no
+name for, written as a table:
 
 ```python
-words = dev.load(0, "line/stream.tas")            # or your own .tas text / path
-dev.configure(0, lc=lccfg(MY_TABLE, uo(3)), lcdiv=16, mask=1 << uo(3))
-dev.start(1 << 0)
+from tessera.regs import lccfg, line_table, shiftcfg
+from tessera.sim import Recorder
+
+# each bit becomes two chips: 1 = high then low, 0 = low then high
+MY_CODE = (line_table({(p, b): ([1, 0] if b else [0, 1]) for p in (0, 1) for b in (0, 1)}), 2, 0)
+
+dev = Tessera()
+rec = Recorder(dev.model, {"line": uo(3)})        # record the pin, to look at it afterwards
+dev.load(0, "line/stream.tas")                    # a bundled program, your own .tas text, or a path
+dev.configure(0, shift=shiftcfg(out_right=1, autopull=1, pull_th=32),
+              lc=lccfg(MY_CODE, uo(3)), lcdiv=16, mask=1 << uo(3))
 dev.push(0, 0xA5)
+dev.start(1 << 0)
+dev.wait(32 * 2 * 16 + 100)                       # 32 bits, 2 chips each, 16 clocks per chip
+rec.write_vcd("line.vcd")                         # open in GTKWave or Surfer
 ```
+
+Every block on this page is run by the test suite (`tests/test_tooling.py`), so it cannot go stale.
 
 ## Hardware
 
-`Tessera.serial("/dev/ttyACM0")` talks to a Pico 2 that bridges USB serial to the chip's host SPI
-with a line protocol (`W aa dddddddd`, `R aa`, `B`). **The bridge firmware is not written yet and
-nothing here has run on hardware** (evidence level: model + RTL). The same calls run on the
-Vaaman FPGA build once the bridge exists.
+`Tessera.serial("/dev/ttyACM0")` talks to a Raspberry Pi Pico 2 running the bridge firmware in
+[`host/pico2-bridge`](../host/pico2-bridge/README.md). The bridge turns lines on USB serial
+(`W aa dddddddd`, `R aa`, `B`, `P`, `D`, `S`, `Q`) into the chip's host SPI, on one lane or four,
+and does the FIFO flow control itself. It needs `pip install pyserial`.
+
+What is checked: the bridge's command handler is built for the PC and run against the chip model
+through this SDK (`tests/test_bridge_e2e.py`, in CI), and the firmware builds for the RP2350.
+**Nothing here has run on hardware yet**: no chip exists, and the FPGA board is not brought up.
 
 ## Limits that matter
 
@@ -82,5 +101,5 @@ Vaaman FPGA build once the bridge exists.
 ## Tests
 
 ```sh
-cd sdk && python -m pytest tests -q     # 73 tests, about three minutes
+cd sdk && python -m pytest tests -q     # about three minutes
 ```

@@ -8,7 +8,7 @@ repo's tests and CI runs; nothing is claimed beyond its level.*
 | | |
 |---|---|
 | What | 3 protocol engines, a table-driven line coder **and** decoder, a parameterised CRC unit and absolute-time I/O, on 8 × 4 tiles of IHP SG13CMOS5L |
-| Protocols | 15 protocols, from UART to USB, CAN, 10BASE-T, WS2812, DALI and NEC IR, all firmware; 12 of them (and full I2C transactions) added after the engines' Verilog was finished, with no RTL change |
+| Protocols | 14 protocols, from UART to USB, CAN, 10BASE-T, WS2812, DALI and NEC IR, all firmware; 11 of them (plus SPI as a device and full I2C transactions) added after the engines' Verilog was finished, with no RTL change |
 | Evidence | every protocol at `GL`; golden model checked against the RTL clock by clock; formal proofs on the FIFO, CRC, coder and decoder; hardware kit ready (FPGA run pending) |
 | Physical | 60 MHz at every corner (62.1 MHz at 1.08 V, 125 °C), 0 DRC, LVS clean, precheck passes, 0.25 mV static IR drop |
 
