@@ -41,3 +41,10 @@ still does all the wire work: line coding, stuffing, CRC and bit timing.
 
 Limits: whole 10BASE-T frames need the quad host link (`dev.set_quad()`); on one lane, use
 `eth/rx.tas` (first 64 bytes, length, FCS check). USB packets arrive whole on either link.
+| `lin/master.tas` | LIN master: break of exactly BRK clocks, delimiter, bytes 8N1; the bus is heard through `dmx/rx.tas` | RTL, model |
+| `modbus/tx.tas`, `modbus/rx.tas` | Modbus RTU, 8N2: CRC-16 appended and checked by the CRC unit; 3.5-character silence kept and detected by the engine | RTL, model |
+| `i2s/tx.tas` | I2S transmitter, 32 bits per channel, BCLK and WS from side-set on an exact grid | RTL, model |
+| `mdio/host.tas` | MDIO clause 22 station on one open-drain pin | RTL, model |
+| `wiegand/tx.tas` | Wiegand output (D0/D1 pulses) | RTL, model (scaled) |
+| `dht/host.tas` | DHT22 / AM2302 sensor host | RTL, model (scaled) |
+| `capture/edges.tas` | Stamps every edge on a pin with the clock counter; input to `tessera.identify` | RTL, model |
