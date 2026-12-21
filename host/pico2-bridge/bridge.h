@@ -31,7 +31,7 @@ uint32_t bridge_set_spi_hz(uint32_t hz);
 // into out (out_len bytes). Returns the reply length.
 size_t bridge_command(const char *line, char *out, size_t out_len);
 
-#define BRIDGE_VERSION "tessera-bridge 3"
+#define BRIDGE_VERSION "tessera-bridge 3.1"
 #define BRIDGE_MAX_WORDS 128
 
 #endif

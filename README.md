@@ -170,7 +170,7 @@ The real chip will be made later. Until then we run the same design on an FPGA b
 | [FPGA build](fpga/vaaman/README.md) for the Vicharak Vaaman board | built and simulated | yes, at 48 MHz (60 MHz fails timing) |
 | [Pico 2 bridge](host/pico2-bridge/README.md) (USB to the chip's SPI port, one or four lanes) | built and tested in software | one lane: yes; four lanes: not yet |
 | [Bring-up script](fpga/vaaman/README.md#bring-up-in-order) (checks the link, clock and engines) | runs on the model | [all 14 checks pass](fpga/vaaman/bringup/reports/2026-12-21-48mhz.md), 21 Dec 2026 |
-| [Logic-analyzer checks](fpga/vaaman/capture/README.md): 13 protocol demos recorded and decoded | 13 of 13 pass on the model | [12 of 12 run pass](fpga/vaaman/capture/reports/2026-12-21-48mhz/capture_report.md), 21 Dec 2026; I2C not run yet |
+| [Logic-analyzer checks](fpga/vaaman/capture/README.md): 14 demos recorded and decoded, one of them reprogramming an engine four times while the other two keep transmitting | 14 of 14 pass on the model | [13 of 13 run pass](fpga/vaaman/capture/reports/2026-12-21-48mhz-bridge31/capture_report.md), 21 Dec 2026; I2C not run yet |
 
 Dated hardware reports are in [`fpga/vaaman/bringup/reports/`](fpga/vaaman/bringup/reports) and
 [`fpga/vaaman/capture/reports/`](fpga/vaaman/capture/reports).

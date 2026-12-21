@@ -141,9 +141,9 @@ def jumper(dev):
     check(f"jumper Manchester ({dev.clock_hz / 3e6:g} Mchip/s)", got == words, str([hex(g) for g in got]))
 
 
-def report(path):
+def report(path, title="Vaaman bring-up report"):
     with open(path, "w") as f:
-        f.write("# Vaaman bring-up report\n\n")
+        f.write(f"# {title}\n\n")
         f.write(f"{time.strftime('%Y-%m-%d %H:%M:%S')}\n\n| Check | Result | Detail |\n|---|---|---|\n")
         for name, ok, detail in results:
             f.write(f"| {name} | {'PASS' if ok else 'FAIL'} | {detail} |\n")

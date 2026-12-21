@@ -1,0 +1,4 @@
+{
+  "//": "As wired on 21 Dec 2026, confirmed by driving one pin at a time. uio[0], uio[1] (I2C) not connected.",
+  "channels": {"uo[1]": "D0", "uo[2]": "D1", "uo[4]": "D2", "uo[5]": "D3", "uo[6]": "D4", "uo[3]": "D5"}
+}

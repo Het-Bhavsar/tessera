@@ -48,6 +48,7 @@ team wrote.
 | `usb_low_speed` | `uo[4]` D−, `uo[5]` D+ | SETUP + DATA0 packets, CRC5/CRC16, 2-bit SE0 EOP (logic level) |
 | `new_line_coding` | `uo[3]` | inverted Manchester from a table defined in the test, chip by chip |
 | `three_at_once` | `uo[1]`, `uo[2]`, `uo[3]`, `uo[6]` | UART, SPI and WS2812 on three engines at once |
+| `live_reprogram` | `uo[1]`, `uo[2]`, `uo[4]`, `uo[5]`, `uo[6]` | engine 1 runs four protocols in a row on `uo[4]`/`uo[5]` (SPI mode 0, UART, the table-defined coding, SPI mode 3) with no chip reset, while engine 0 (UART) and engine 2 (WS2812) count without the host: no count missing, spacing even. `uo[2]` is high during each reload |
 
 Not here, because a 24 MS/s analyzer cannot resolve them: USB full speed (12 Mbit/s) and
 10BASE-T (10 Mbit/s Manchester) need ≥ 100 MS/s; use a faster analyzer or the `--jumper` loopback

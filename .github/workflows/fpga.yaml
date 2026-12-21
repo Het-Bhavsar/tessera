@@ -40,6 +40,12 @@ jobs:
         run: |
           python3 fpga/vaaman/bringup/smoke.py --model --jumper --report bringup_model.md
           cat bringup_model.md >> $GITHUB_STEP_SUMMARY
+          python3 fpga/vaaman/bringup/stress.py --model --rounds 5 --report stress_model.md
+          cat stress_model.md >> $GITHUB_STEP_SUMMARY
+          python3 fpga/vaaman/parts/uart.py --model --mhz 48 --report uart_model.md
+          cat uart_model.md >> $GITHUB_STEP_SUMMARY
+          python3 fpga/vaaman/parts/can.py --model --mhz 48 --rates 500000 --frames 2 --report can_model.md
+          cat can_model.md >> $GITHUB_STEP_SUMMARY
 
       - name: Logic-analyzer protocol demos on the chip model (emulated 24 MS/s analyzer)
         run: |
@@ -53,5 +59,6 @@ jobs:
           path: |
             fpga/vaaman/synth/utilization.txt
             bringup_model.md
+            stress_model.md
             capture_model.md
             captures_model/
