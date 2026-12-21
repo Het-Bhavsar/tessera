@@ -8,8 +8,8 @@ from Tessera's tables or programs).
 A demo is: the pins it records, how long, `prepare(dev, ctx)` (load and configure the engines
 before the analyzer arms, so every pin already sits at its idle level and the analyzer can
 trigger on the first real edge), `go(dev, ctx)` (start the protocol, return what the
-wire should carry) and `check(sig, ctx, want)` (sig: {name: per-clock samples on the 60 MHz
-grid}; returns (ok, detail)). `ctx.model` is True on the Python chip model, where the slow
+wire should carry) and `check(sig, ctx, want)` (sig: {name: samples on the chip's clock
+grid}; returns (ok, detail)). `ctx.clock_hz` is the chip clock. `ctx.model` is True on the Python chip model, where the slow
 protocols run at 1/20 time scale to keep CI short; on hardware everything runs at full scale.
 """
 
@@ -18,7 +18,6 @@ from tessera.devices import DmxReceiver, IrReceiver, Ws2812Chain
 from tessera.protocols import DmxTx, I2cBus, LineTx, NecTx, SpiHost, UartTx, UsbTx, Ws2812
 from tessera.regs import line_table, ui, uio, uo
 
-CLOCK_HZ = 60_000_000
 DEMOS = []
 
 
@@ -50,6 +49,20 @@ def chips(samples, chip_clocks, start=None):
             out += [samples[k - 1]] * round(n / chip_clocks)
             n = 1
     return out
+
+
+def deskew(a, b, max_clocks):
+    """A differential pair as the analyzer saw it: the two lines may switch one sample apart.
+    Levels that are equal for at most max_clocks are such a skew, not a state: hold the last one."""
+    a, b, i = list(a), list(b), 1
+    while i < len(a):
+        j = i
+        while j < len(a) and a[j] == b[j]:
+            j += 1
+        if 0 < j - i <= max_clocks:
+            a[i:j], b[i:j] = [a[i - 1]] * (j - i), [b[i - 1]] * (j - i)
+        i = max(j, i + 1)
+    return a, b
 
 
 def bit_timing(samples, bit_clocks, starts, frame_bits=10):
@@ -111,7 +124,7 @@ def _spi(mode):
 
         def check(self, sig, ctx, want):
             got = bytes(spi_decode(sig["mosi"], sig["sck"], cpol=mode >> 1, cpha=mode & 1))
-            return got == want, f"MOSI decoded {got.hex()} (mode {mode}, 3.75 MHz SCK)"
+            return got == want, f"MOSI decoded {got.hex()} (mode {mode}, {ctx.clock_hz / self.spi.half / 2e6:g} MHz SCK)"
 
 
 for _m in range(4):
@@ -157,7 +170,7 @@ class Ws2812Demo:
         return self.colors
 
     def check(self, sig, ctx, want):
-        leds = replay(Ws2812Chain("din", len(want)), "din", sig["din"])
+        leds = replay(Ws2812Chain("din", len(want), clock_hz=ctx.clock_hz), "din", sig["din"])
         ok = bool(leds.frames) and leds.frames[0] == want and not leds.errors
         return ok, f"LED model latched {leds.frames[:1]}, timing errors {leds.errors[:3]}"
 
@@ -177,7 +190,7 @@ class Dmx:
         return (0, self.slots)
 
     def check(self, sig, ctx, want):
-        rx = replay(DmxReceiver("dmx"), "dmx", sig["dmx"])
+        rx = replay(DmxReceiver("dmx", clock_hz=ctx.clock_hz), "dmx", sig["dmx"])
         got = [(p[0], bytes(p[1])) for p in rx.packets if p[0] is not None]
         return got[:1] == [want] and not rx.errors, f"receiver model: {got[:1]}, errors {rx.errors[:3]}"
 
@@ -193,7 +206,7 @@ class Nec:
         return (0x01, 0xFE, True)
 
     def check(self, sig, ctx, want):
-        ir = replay(IrReceiver("led", time_scale=self.scale), "led", sig["led"])
+        ir = replay(IrReceiver("led", clock_hz=ctx.clock_hz, time_scale=self.scale), "led", sig["led"])
         f = ir.carrier_hz()
         lo, hi = (min(f), max(f)) if f else (0, 0)
         carrier = f"{lo / 1e3:.2f}-{hi / 1e3:.2f} kHz" if f else "none"   # nominal (unscaled) units
@@ -213,7 +226,8 @@ class UsbLs:
         return [("SETUP", True), ("DATA0", True)]
 
     def check(self, sig, ctx, want):
-        pk = usb_decode(sig["b"], sig["a"], self.u.bit, low_speed=True)
+        dm, dp = deskew(sig["a"], sig["b"], int(ctx.clock_hz / ctx.rate) + 1)   # SE0 is 2 bits
+        pk = usb_decode(dp, dm, self.u.bit, low_speed=True)
         got = [(p["name"], p["crc_ok"]) for p in pk]
         return got == want, f"packets {got}, EOP bits {[p['eop_bits'] for p in pk]}"
 
@@ -261,6 +275,6 @@ class Three:
     def check(self, sig, ctx, want):
         u = bytes(uart_decode(sig["tx"], self.u.bit)[0])
         s = bytes(spi_decode(sig["mosi"], sig["sck"]))
-        leds = replay(Ws2812Chain("din", 2), "din", sig["din"])
+        leds = replay(Ws2812Chain("din", 2, clock_hz=ctx.clock_hz), "din", sig["din"])
         led = leds.frames[0] if leds.frames else None
         return (u, s, led) == want, f"UART {u!r}, SPI {s.hex()}, LEDs {led}"

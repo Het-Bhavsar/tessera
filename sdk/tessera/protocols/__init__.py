@@ -1005,6 +1005,12 @@ class Ws2812(Driver):
 
     def show(self, colors):
         words = [self.word(c) for c in colors]
+        if hasattr(self.dev.t, "push_words"):   # USB bridge: a round trip outlasts the FIFO, so start
+            if not self.started:                # first and send all words in one command (up to 64)
+                self._start()
+                self.started = True
+            self.dev.t.push_words(self.eng, words)
+            words = []
         for w in words[:2]:                  # fill the FIFO first: no gap on the line
             self.dev.push(self.eng, w)
         if not self.started:
