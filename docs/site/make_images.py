@@ -20,10 +20,10 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "figures"))
 import make_layout as ml          # reads RUN_DIR from sys.argv[1]
 
-BG = "#0b0f19"                    # the render's empty silicon; also the page background
-ENGINE = {"0": "#5b8cff", "1": "#ff5d7d", "2": "#e6ecf5"}
-OTHER = "#4a5366"                 # shared logic, host port, clock tree
-SRAM = "#161c2a"
+BG = "#000000"
+ENGINE = {"0": "#64d2ff", "1": "#ff375f", "2": "#ffd60a"}
+OTHER = "#6e6e73"                 # shared logic, host port, clock tree
+SRAM = "#2c2c2e"
 
 
 def rgb(h):

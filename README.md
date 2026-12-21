@@ -224,5 +224,4 @@ cd test && make
 Built on Tiny Tapeout's [IHP Verilog template](https://github.com/TinyTapeout/ttihp-verilog-template)
 and [CMOS5L SRAM example](https://github.com/TinyTapeout/ttihp-cmos5l-sram-example) (whose memory power
 step comes from Ken Pettit's PRISM design). FPGA pin names and clock settings come from Vicharak's
-Vaaman documentation. The explainer page embeds the typefaces Archivo and IBM Plex Mono (SIL Open Font
-License 1.1, `docs/site/fonts`) and three.js (MIT). Licence: Apache-2.0.
+Vaaman documentation. The explainer page embeds three.js (MIT). Licence: Apache-2.0.
