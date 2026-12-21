@@ -8,8 +8,9 @@ SPI register accesses. The SDK talks to it with `Tessera.serial("/dev/ttyACM0")`
 register port (`test_bridge.c`), and the firmware is built for the RP2350 in CI
 (`.github/workflows/pico2-bridge.yaml`, artifact `tessera_bridge.uf2`). Bridge 3 ran the bring-up
 against the Vaaman FPGA on 21 Dec 2026, one lane, SCK up to 6 MHz
-([report](../../fpga/vaaman/bringup/reports/2026-12-21-48mhz.md)). Not yet run on hardware: the quad
-link, 7.5 MHz, and the GP20 change below.
+([report](../../fpga/vaaman/bringup/reports/2026-12-21-48mhz.md)). The GP20 change
+below ran on the board the same day: reset wire connected, 60 of 60 protocol demo runs pass. Not yet
+run on hardware: the quad link and 7.5 MHz.
 
 ## Wiring (3.3 V, bridge 3)
 
@@ -36,7 +37,7 @@ to stream whole 10BASE-T frames (`EthRx(..., whole=True)`).
 
 | Command | Reply | |
 |---|---|---|
-| `V` | `tessera-bridge 3` | version |
+| `V` | `tessera-bridge 3.1` | version (3.1, 21 Dec 2026: fixes bit 0 sometimes read as 0 when USB traffic interrupted a frame) |
 | `Q 0\|1` | `K` | quad host link off/on: writes HOSTCFG in the current mode, then switches lanes |
 | `S hz` | `hz` | set the SPI clock (hex), returns the rate set |
 | `W aa vvvvvvvv` | `K` | register write |
