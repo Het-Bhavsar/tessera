@@ -959,10 +959,12 @@ class LineTx(Driver):
 
 class LineRx(Driver):
     """Receive through the line decoder: clock recovery, the same coding table, destuffing,
-    end of frame after eof_n idle chips. Words arrive LSB first, 32 bits each."""
+    end of frame after eof_n idle chips. Words arrive LSB first, 32 bits each.
+    Keep eof_n above the longest run of equal chips in the data (Manchester: 2). At exactly 2, a
+    level that lasts one clock too long, as real pads make it, ends the frame."""
 
     def __init__(self, dev, eng, pin, code="manchester", chip_clocks=3, idle=0, stuff_n=0,
-                 stuff_mode=0, align=0, eof_n=2):
+                 stuff_mode=0, align=0, eof_n=3):
         super().__init__(dev, eng)
         dev.load(eng, "rx/frame_rx.tas")
         dev.configure(eng, shift=shiftcfg(in_right=1),

@@ -17,7 +17,7 @@ PC ──USB── Pico 2 (host/pico2-bridge) ──SPI 7.5 MHz + reset── Va
 | Synthesis for Trion: maps to LUT4/FF/adders and **6 × EFX_RAM_5K**; about 17.4k LUT4 (15.5 % of the T120's 112,128 LEs), 4.7k FF (16-word RX FIFOs since 20 Dec; was ~14k LUT4, 3.3k FF) | `synth/` (Yosys `synth_efinix`), CI `fpga` | pass |
 | Bring-up script, run on the Python chip model (link, SPI, engines, internal loopback, jumper loopbacks) | `bringup/smoke.py --model --jumper`, CI `fpga` | pass |
 | Efinity place and route, timing at 60 MHz, Interface Designer script, bitstream | `efinity/` | run 21 Dec 2026 on Windows on main c773eff (Efinity 2026.2.305.1.7, not in CI): interface script, synthesis, place and route and bitstream pass; 18,130 LEs (16.17 %), 6 block RAMs. **Timing fails at 60 MHz**: setup slack −1.994 ns, Fmax 53.588 MHz (worst path `cfg_pin[2][11]` → engine 2 `pout[22]`, 14 logic levels). **48 MHz build (`gen_interface.py --mhz 48`) passes**: setup +2.403 ns, hold +0.307 ns; use it for bring-up (Ethernet needs 60). Reports: [21 Dec](efinity/timing-closure-2026-12-21.md), [20 Dec, main 2f36246](efinity/timing-closure-2026-12-20.md) |
-| On the board | `bringup/smoke.py --port …` | **not run yet**. Prepared 21 Dec 2026: board boots Linux and is reachable over SSH, `vaaman-ctl` present, 48 MHz bitstream copied to it (MD5 checked), not loaded |
+| On the board (level FPGA) | `bringup/smoke.py --port … --mhz 48 --jumper` | run 21 Dec 2026 on the 48 MHz build: **all 14 checks pass** ([report](bringup/reports/2026-12-21-48mhz.md)): link, SPI 1-6 MHz, clock, all three engines, UART at 1 and 3 Mbaud and Manchester at 16 Mchip/s through real pins. Not run on the board: 60 MHz, the quad link, the protocol demos |
 
 ## Files
 
@@ -46,7 +46,7 @@ is the **outer** one, at the board edge; the inner one belongs to the RK3399. Pi
 | Signal | Trion GPIO | Header pin | Mode | Pull | Connects to |
 |---|---|---|---|---|---|
 | `clk_ref` | `GPIOR_188` | — (on board) | pll_clkin | none | board 10 MHz oscillator |
-| `rst_n_pin` | `GPIOT_RXN29` | 23 | input | weak pullup | Pico 2 GP20 (optional) |
+| `rst_n_pin` | `GPIOT_RXN29` | 23 | input | weak pullup | Pico 2 GP20 (optional, see Bring-up step 1) |
 | `ui_in[0]` | `GPIOL_72` | 10 | input | none | Pico 2 GP10 SCK |
 | `ui_in[1]` | `GPIOL_73` | 7 | input | none | Pico 2 GP11 CS_N |
 | `ui_in[2]` | `GPIOL_75` | 8 | input | none | Pico 2 GP2 MOSI lane 0 |
@@ -101,8 +101,8 @@ The Vaaman's own Linux (RK3399) loads the FPGA; no JTAG cable is needed. Copy
 sudo vaaman-ctl -i tessera_vaaman.hex
 ```
 
-The tool writes to the FPGA over `/dev/spidev0.0` and resets it through a GPIO, so expect to reload after
-every power cycle (TODO: confirm on the board). The alternative is Efinity's programmer with a USB-to-JTAG
+The tool writes to the FPGA over `/dev/spidev0.0` and resets it through a GPIO, so reload after
+every power cycle (confirmed 21 Dec 2026). The alternative is Efinity's programmer with a USB-to-JTAG
 module on the 10-pin JTAG header.
 
 ### Console without a screen or Ethernet
@@ -131,8 +131,10 @@ python3 fpga/vaaman/bringup/smoke.py --model --jumper        # the bring-up scri
 ## Bring-up, in order
 
 1. **Pico 2**: flash `tessera_bridge.uf2` (CI artifact of `pico2-bridge`, bridge 3). Wire GP10→ui[0] SCK,
-   GP11→ui[1] CS_N, GP2→ui[2] MOSI, uo[0] MISO→GP6, GP20→rst_n_pin, GND↔GND
-   (`host/pico2-bridge/README.md`): FPGA header pins 10, 7, 8, 30, 23 and 19 in that order. Quad host link: also GP3-5→ui[5:7] and uo[5:7]→GP7-9. On the
+   GP11→ui[1] CS_N, GP2→ui[2] MOSI, uo[0] MISO→GP6, GND↔GND, and optionally GP20→rst_n_pin
+   (`host/pico2-bridge/README.md`): FPGA header pins 10, 7, 8, 30, 19 and 23 in that order.
+   **Leave GP20 off with bridge firmware built before 21 Dec 2026** (it also says `tessera-bridge 3`): it
+   leaves GP20 undriven and the chip resets on every frame (the ID reads correctly, writes do not stick). Quad host link: also GP3-5→ui[5:7] and uo[5:7]→GP7-9. On the
    Vaaman uo_out[5:7] go to user LEDs today: to use quad, move them to free header GPIOs in
    `pins.csv` / `efinity/gen_interface.py` (TODO: pick them from Vicharak's pinout guide).
 2. `python3 fpga/vaaman/bringup/smoke.py --port /dev/ttyACM0` (add `--mhz 48` for the 48 MHz build)
@@ -144,11 +146,8 @@ python3 fpga/vaaman/bringup/smoke.py --model --jumper        # the bring-up scri
    - every engine runs an echo program from block RAM;
    - UART at 3 Mbaud from uo[1] read back by another engine inside the chip.
 
-   Known issue: the script's first register reads use the bridge's default SCK, 7.5 MHz, above the 6 MHz
-   (clk/8) limit of the 48 MHz build, and can fail with good wiring. TODO: start at 1 MHz
-   (`SerialTransport(..., spi_hz=1_000_000)`).
 3. Add a jumper **uo[1] (`GPIOT_RXP28`, pin 5) → ui[3] (`GPIOR_168`, pin 29)** and run with `--jumper`: UART at 1 and
-   3 Mbaud and Manchester at 20 Mchip/s through the real pads.
+   3 Mbaud and Manchester at clk/3 (20 Mchip/s at 60 MHz, 16 at 48) through the real pads.
 4. Then the protocol demos: `python3 fpga/vaaman/capture/run.py --port /dev/ttyACM0 --la fx2lafw`
    records the pins with a logic analyzer (sigrok) and checks every capture with the SDK's
    independent decoders and device models: UART, SPI modes 0-3, I2C, WS2812, DMX512, NEC IR, USB
@@ -156,4 +155,4 @@ python3 fpga/vaaman/bringup/smoke.py --model --jumper        # the bring-up scri
    [capture/README.md](capture/README.md). Real devices (CAN and RS-485 transceivers, 1-Wire DS18B20,
    SPI flash) come after that.
 
-Commit each `bringup_report.md` with the date: it is the FPGA-level evidence the write-up cites.
+Commit each `bringup_report.md` to `bringup/reports/` with the date: it is the FPGA-level evidence the write-up cites.

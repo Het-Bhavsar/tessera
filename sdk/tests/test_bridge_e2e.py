@@ -82,4 +82,10 @@ def test_sdk_through_bridge_firmware(tmp_path):
         tx.write(chunk)
         assert rx.read(len(chunk)) == chunk
     assert link.frames > 50
+    # longer than one bridge burst (128 words): the echo loop sits past word 200
+    words = dev.load(2, " mov x, y\n" * 200 + "top: pull block\n mov isr, osr\n push block\n jmp top")
+    assert len(words) > 200
+    dev.start(0b111, restart_mask=0b100)
+    dev.push(2, 0xC0DE)
+    assert dev.drain(2, 1) == [0xC0DE]
     link.close()

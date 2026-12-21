@@ -114,6 +114,9 @@ CRC checks use the specifications' residuals or zlib, never Tessera's CRC unit.
 | formal proof (linedec) | `align` = 1 with a 1-chip code started the chip index out of range: 3 chips skipped | align only applies when K >= 2 |
 | host SPI v2 draft, RTL tests (18 Dec) | 9 protocol tests lost or duplicated FIFO words: the status byte is captured when CS_N falls, and a FIFO that filled during the command byte was popped although the host had already read "empty" from that frame | the push / pop is gated by the captured byte, so the host's view and the chip's action are the same by construction |
 | FPGA bring-up script on the model (18 Dec) | leftover RX words and a stale output level from one check corrupted the next (script bugs) | each check stops and clears its engines first |
+| first run on the FPGA (21 Dec) | Manchester through a real wire decoded as `0x1, 0x2`: high pulses came back 1 clock longer and `eof_n=2` took a 2-chip level for the end of the frame. The simulations had perfect edges, so none showed it (an SDK default and test setting, not the chip) | `LineRx` default `eof_n=3`; model and RTL tests with late falling edges, which give the board's `0x1, 0x2` with the old setting |
+| first run on the FPGA (21 Dec) | the chip reset on every host frame: the Pico firmware left GP20 (rst_n) undriven | firmware drives GP20 high (not yet run on hardware); wire left off for the run |
+| first run on the FPGA (21 Dec) | the SDK sent programs over 128 words in one bridge burst, which the bridge refuses | split into bursts; the bridge test loads a 204-word program |
 
 Simulators: Icarus Verilog 12.0, cocotb 2.1.0, Verilator 5.020.
 
@@ -121,9 +124,7 @@ Simulators: Icarus Verilog 12.0, cocotb 2.1.0, Verilator 5.020.
 
 - The reprogramming test, the flush bit and the overflow flag at gate level: RTL only until the d15e68f gate-level run finishes
 - Whole 10BASE-T frames and the quad host link on any hardware (model, RTL and GL only)
-- SDK hardware path on hardware: the Pico 2 bridge is tested natively and through the SDK against the chip
-  model (CI), not on a board
-- FPGA: simulated and synthesized for Trion in CI (`fpga/vaaman`); Efinity place and route, timing and the board
-  are not done. Blind test not done
+- FPGA: the bring-up passes on the Vaaman at 48 MHz ([report](../fpga/vaaman/bringup/reports/2026-12-21-48mhz.md));
+  60 MHz (fails timing in Efinity) and the protocol demos are not run on it. Blind test not done
 - Host SPI v2 pad timing at 7.5 MHz: from the RTL latency (MISO 3-6 clocks after a rising edge) and an
   estimated pad delay, not measured; the bring-up script sweeps SCK up to 7.5 MHz and keeps the fastest clean rate
