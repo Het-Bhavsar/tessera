@@ -30,8 +30,8 @@ support a new protocol, you write a new program; the chip itself does not change
 
 It is our entry to Jane Street's
 [protocol emulator ASIC competition](https://blog.janestreet.com/protocol-emulator-asic-competition/),
-built through [Tiny Tapeout](https://tinytapeout.com) on IHP's 130 nm process. The team is Het Bhavsar
-and Krupal.
+built through [Tiny Tapeout](https://tinytapeout.com) on IHP's 130 nm process. The team is [Het Bhavsar](https://hetbhavsar.com)
+and [Krupal Virani](https://krupalvirani.com).
 
 ## How it works
 
@@ -123,7 +123,7 @@ The same 16 bits sent with six different table settings:
 | Verilog tests | Every feature and protocol run on the Verilog design. | 44 of 44 pass |
 | Gate-level tests | The same tests on the final chip netlist from the layout, with the real cell models. | 43 of 43 pass on the current layout (21 Dec), including the test that reloads one processor while the other two keep running. The reference-model comparison needs internal signals, so it runs only on the Verilog |
 | Formal proofs | A tool checks every possible input, not just test cases: FIFOs, checksum unit, line coder and decoder. | 5 of 5 proved |
-| SDK tests | The Python software (assembler, drivers, models, command line, the README's own examples). | 156 pass, also from the built package on Python 3.11, 3.12 and 3.13 |
+| SDK tests | The Python software (assembler, drivers, models, command line, the README's own examples). | 157 pass; the built package also passes on Python 3.11, 3.12 and 3.13 |
 | Layout checks | Design rules, layout vs. circuit, antenna rules, Tiny Tapeout's final check. | all pass, 0 errors |
 | Power supply drop | How much the supply voltage sags across the chip. | 0.25 mV at most (about 0.02 %) |
 
@@ -156,12 +156,13 @@ The real chip will be made later. Until then we run the same design on an FPGA b
 
 | Part | Ready | Tested on real hardware |
 |---|---|---|
-| [FPGA build](fpga/vaaman/README.md) for the Vicharak Vaaman board | built with the board's own tool (it fits, and a bitstream was made); 52 MHz so far, 60 wanted, timing fixes waiting for a rebuild | not yet |
-| [Pico 2 bridge](host/pico2-bridge/README.md) (USB to the chip's SPI port, one or four lanes) | built and tested in software | not yet |
-| [Bring-up script](fpga/vaaman/README.md#bring-up-in-order) (checks the link, clock and engines) | runs on the model | not yet |
-| [Logic-analyzer checks](fpga/vaaman/capture/README.md): 13 protocol demos recorded and decoded | 13 of 13 pass on the model | not yet |
+| [FPGA build](fpga/vaaman/README.md) for the Vicharak Vaaman board | built and simulated | yes, at 48 MHz (60 MHz fails timing) |
+| [Pico 2 bridge](host/pico2-bridge/README.md) (USB to the chip's SPI port, one or four lanes) | built and tested in software | one lane: yes; four lanes: not yet |
+| [Bring-up script](fpga/vaaman/README.md#bring-up-in-order) (checks the link, clock and engines) | runs on the model | [all 14 checks pass](fpga/vaaman/bringup/reports/2026-12-21-48mhz.md), 21 Dec 2026 |
+| [Logic-analyzer checks](fpga/vaaman/capture/README.md): 13 protocol demos recorded and decoded | 13 of 13 pass on the model | [12 of 12 run pass](fpga/vaaman/capture/reports/2026-12-21-48mhz/capture_report.md), 21 Dec 2026; I2C not run yet |
 
-There is no hardware test result yet. When there is, the reports will be committed here with the date.
+Dated hardware reports are in [`fpga/vaaman/bringup/reports/`](fpga/vaaman/bringup/reports) and
+[`fpga/vaaman/capture/reports/`](fpga/vaaman/capture/reports).
 
 ## Try it
 

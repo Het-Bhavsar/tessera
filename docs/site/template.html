@@ -351,7 +351,7 @@ footer .wrap { border-top: 1px solid var(--line); padding-top: 20px; display: fl
       <thead><tr><th scope="col">Protocol</th><th scope="col">Usual microcontroller</th><th scope="col" class="tcol">Tessera</th></tr></thead>
       <tbody></tbody>
     </table>
-    <p class="fine">"Usual microcontroller" means a general-purpose chip with fixed UART, SPI and I2C blocks, which many also pair with CAN, USB or Ethernet blocks. Some chips add special-purpose timing blocks that can drive LED strips or infrared. Tessera's results are from simulation and the final chip netlist; the FPGA board run is next.</p>
+    <p class="fine">"Usual microcontroller" means a general-purpose chip with fixed UART, SPI and I2C blocks, which many also pair with CAN, USB or Ethernet blocks. Some chips add special-purpose timing blocks that can drive LED strips or infrared. Tessera's results are from simulation and the final chip netlist. Twelve demos also pass on an FPGA board at 48 MHz.</p>
   </div>
 </section>
 
@@ -471,17 +471,18 @@ footer .wrap { border-top: 1px solid var(--line); padding-top: 20px; display: fl
     </div>
     <div class="status">
       <div><h4>Simulation and final netlist</h4><p>Python model and Verilog compared on every clock tick, formal proofs, and the same tests on the netlist after layout. Each protocol is checked by a separate decoder written from its own specification.</p><p class="state done">Done</p></div>
-      <div><h4>FPGA board</h4><p>The same design builds for a Vicharak Vaaman board and uses under a fifth of it. Its speed is being tuned (52 MHz so far, 60 wanted); the run on the board with a logic analyzer comes next.</p><p class="state next">Next</p></div>
+      <div><h4>FPGA board</h4><p>The same design runs on a Vicharak Vaaman board at 48 MHz. All 14 bring-up checks pass, and 12 protocol demos pass on its pins, recorded with a logic analyzer. At 60 MHz the FPGA build does not meet timing yet (53.6 MHz).</p><p class="state done">Running at 48 MHz</p></div>
       <div><h4>Real silicon</h4><p>About four designs from the competition are made on the March 2027 run.</p><p class="state later">If selected</p></div>
     </div>
     <div class="protos" id="protos"></div>
+    <p class="fine">Reports: <a href="https://github.com/Het-Bhavsar/tessera/blob/main/docs/reports/simulation-2026-12-21.md">simulation and gate level</a>, <a href="https://github.com/Het-Bhavsar/tessera/blob/main/fpga/vaaman/bringup/reports/2026-12-21-48mhz.md">FPGA bring-up</a>, <a href="https://github.com/Het-Bhavsar/tessera/blob/main/fpga/vaaman/capture/reports/2026-12-21-48mhz/capture_report.md">FPGA protocol captures</a>, <a href="https://github.com/Het-Bhavsar/tessera/blob/main/docs/verification.md">all checks</a>.</p>
   </div>
 </section>
 </main>
 
 <footer>
   <div class="wrap">
-    <span>Tessera by Het Bhavsar and Krupal. Open source under Apache-2.0.</span>
+    <span>Tessera by <a href="https://hetbhavsar.com">Het Bhavsar</a> and <a href="https://krupalvirani.com">Krupal Virani</a>. Open source under Apache-2.0.</span>
     <span><a href="https://github.com/Het-Bhavsar/tessera">Source, tests and write-up on GitHub</a></span>
   </div>
 </footer>

@@ -38,7 +38,7 @@ RX_CASES = [
     # name, coding, chip clocks, stuffing (n, mode), idle, align, eof_n, data
     ("USB-style NRZI + stuffing", "nrzi", 5, (6, 0), 1, 0, 7,
      [0x80, 0xC3, 0xFF, 0xFF, 0x00, 0x7E, 0xFF, 0x01]),
-    ("10BASE-T-style Manchester", "manchester", 3, (0, 0), 0, 1, 2,
+    ("10BASE-T-style Manchester", "manchester", 3, (0, 0), 0, 1, 3,
      [0x55, 0x55, 0xD5, 0x12, 0x34, 0x56, 0x78, 0x9A]),
     ("CAN-style NRZ + stuffing", "nrz", 6, (5, 1), 1, 0, 8,
      [0xF0, 0x0F, 0x00, 0xFF, 0x3C, 0xA5, 0x81, 0x7E]),
@@ -69,22 +69,25 @@ async def test_rx_clock_recovery(dut):
             dut._log.info(f"{name}: {len(data)} bytes decoded with {drift:+.1%} clock error")
 
 
-@cocotb.test()
-async def test_tx_to_rx_same_table(dut):
-    """Engine 0 transmits Manchester through its coder; engine 1 decodes it with the same table."""
+async def manchester_loopback(dut, late_fall):
+    """Engine 0 transmits Manchester through its coder; engine 1 decodes it with the same table.
+    late_fall = 1: the wire falls one clock late, as the Vaaman's pads do (21 Dec 2026)."""
     host = await reset(dut)
     UO3, UI4 = 11, 4
     data = [0x55, 0xD5, 0xDE, 0xAD, 0xBE, 0xEF, 0x01, 0x23]
 
     async def wire():
+        prev = 0
         while True:
             await RisingEdge(dut.clk)
-            host.set_ui(UI4, (int(dut.uo_out.value) >> 3) & 1)
+            v = (int(dut.uo_out.value) >> 3) & 1
+            host.set_ui(UI4, v | (prev & late_fall))
+            prev = v
     cocotb.start_soon(wire())
 
     await host.load(1, prog("rx/frame_rx.tas"))
     await host.config(1, shift=shiftcfg(in_right=1), lc=lccfg("manchester", 31),
-                      lcdiv=3 | rxcfg(UI4, align=1, eof_n=2))
+                      lcdiv=3 | rxcfg(UI4, align=1, eof_n=3))
     await host.load(0, prog("line/stream.tas"))
     await host.config(0, shift=shiftcfg(out_right=1, autopull=1, pull_th=32),
                       lc=lccfg("manchester", UO3), lcdiv=3, mask=1 << UO3)
@@ -94,6 +97,16 @@ async def test_tx_to_rx_same_table(dut):
     await host.start(0b0011, restart_mask=0b0001)
     got = await host.drain(1, 2)
     assert got == to_words(data), f"got {[hex(w) for w in got]}"
+
+
+@cocotb.test()
+async def test_tx_to_rx_same_table(dut):
+    await manchester_loopback(dut, late_fall=0)
+
+
+@cocotb.test()
+async def test_tx_to_rx_late_falling_edges(dut):
+    await manchester_loopback(dut, late_fall=1)
 
 
 @cocotb.test()
@@ -118,7 +131,7 @@ async def test_new_line_code_from_a_table(dut):
 
     await host.load(1, prog("rx/frame_rx.tas"))
     await host.config(1, shift=shiftcfg(in_right=1), lc=lccfg(thomas, 31),
-                      lcdiv=3 | rxcfg(UI4, align=0, eof_n=2))
+                      lcdiv=3 | rxcfg(UI4, align=0, eof_n=3))
     await host.load(0, prog("line/stream.tas"))
     await host.config(0, shift=shiftcfg(out_right=1, autopull=1, pull_th=32),
                       lc=lccfg(thomas, UO3), lcdiv=3, mask=1 << UO3)

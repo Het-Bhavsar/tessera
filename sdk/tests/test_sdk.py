@@ -131,9 +131,27 @@ def test_manchester_tx_to_rx_same_table():
     dev = Tessera()
     data = [0x55, 0xD5, 0xDE, 0xAD, 0xBE, 0xEF, 0x01, 0x23]
     wire(dev.model, uo(3), 4)
-    rx = LineRx(dev, 1, ui(4), code="manchester", chip_clocks=3, align=1, eof_n=2)
+    rx = LineRx(dev, 1, ui(4), code="manchester", chip_clocks=3, align=1)
     LineTx(dev, 0, uo(3), code="manchester", chip_clocks=3).send(to_words(data))
     assert rx.receive(2) == to_words(data)
+
+
+def test_manchester_rx_with_late_falling_edges():
+    """Real pads can fall later than they rise: on the Vaaman every high pulse came back 1 clock
+    longer (21 Dec 2026). A 2-chip high then outlasts 2 chip periods and must not end the frame."""
+    data = [0x55, 0xD5, 0xDE, 0xAD, 0xBE, 0xEF, 0x01, 0x23]
+    for chip in (3, 4, 6, 12):
+        dev = Tessera()
+        prev = [0]
+
+        def late_fall(m):
+            v = m.pin(uo(3))
+            m.set_ui(4, v | prev[0])
+            prev[0] = v
+        dev.model.watch(late_fall)
+        rx = LineRx(dev, 1, ui(4), code="manchester", chip_clocks=chip, align=1)
+        LineTx(dev, 0, uo(3), code="manchester", chip_clocks=chip).send(to_words(data))
+        assert rx.receive(2) == to_words(data), f"chip_clocks={chip}"
 
 
 def test_three_engines_at_once():

@@ -3,8 +3,8 @@
 `run.py` starts each protocol on the chip (Vaaman FPGA through the Pico 2 bridge), records the
 pins with a logic analyzer through `sigrok-cli`, and checks the capture with the SDK's
 **independent** decoders and device models (`tessera.decode`, `tessera.devices`, written from each
-protocol's specification, never from Tessera's tables). Captures are put on the chip's 60 MHz
-clock grid first, so the same checkers read a capture exactly as they read a simulation.
+protocol's specification, never from Tessera's tables). Captures are put on the chip's
+clock grid (`--mhz`, default 60) first, so the same checkers read a capture exactly as they read a simulation.
 
 The same script runs in CI on the Python chip model with an emulated 24 MS/s analyzer (edges
 quantized to the sample period with a random phase), so the capture → parse → decode path is
@@ -25,11 +25,12 @@ tested before the board exists.
 pip install -e ../../../sdk pyserial
 python run.py --port /dev/ttyACM0 --la fx2lafw            # all demos
 python run.py --port /dev/ttyACM0 --la fx2lafw --only uart_3M spi_mode0 ws2812
+python run.py --port /dev/ttyACM0 --la fx2lafw --mhz 48     # FPGA built for 48 MHz
 python run.py --model                                      # no hardware (what CI runs)
 ```
 
 Each run writes `captures/<demo>.vcd` (open in PulseView or GTKWave) and `capture_report.md`.
-**Commit the report and the captures of a hardware run, with the date**: that is the FPGA-level
+**Commit the report and the captures of a hardware run to `reports/`, with the date**: that is the FPGA-level
 evidence the README and write-up cite. Then cross-check a few captures in PulseView with sigrok's
 own decoders (UART, SPI, I2C, USB signalling, IR NEC, DMX512): a third decoder nobody on the
 team wrote.
@@ -39,7 +40,7 @@ team wrote.
 | Demo | Pins | Check |
 |---|---|---|
 | `uart_3M`, `uart_115200` | `uo[1]` | 8N1 decode; at 3 Mbaud every edge inside a frame on the bit grid |
-| `spi_mode0`…`spi_mode3` | `uo[2]` MOSI, `uo[3]` SCK | MOSI decoded on the mode's capture edge at 3.75 MHz |
+| `spi_mode0`…`spi_mode3` | `uo[2]` MOSI, `uo[3]` SCK | MOSI decoded on the mode's capture edge at 3.75 MHz (4 MHz with `--mhz 48`) |
 | `i2c_400k` | `uio[0]` SDA, `uio[1]` SCL | START, address byte, ACKs on the wire match what the engine saw |
 | `ws2812` | `uo[1]` | WS2812B timing model (datasheet windows ±150 ns) latches the 4 colours |
 | `dmx512` | `uo[1]` | DMX receiver model: BREAK, MAB, start code, slots |

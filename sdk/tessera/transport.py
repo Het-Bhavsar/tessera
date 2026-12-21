@@ -82,7 +82,7 @@ class SerialTransport(Transport):
                                         from the host SPI v2 status byte, one frame per try)
         D e n [tries]   ->  v1 .. vn   (pop from engine e's RX FIFO, same)
     Firmware: host/pico2-bridge (command handler tested in CI against a model of the SPI port).
-    Evidence level: not yet run on hardware (no silicon; FPGA bring-up pending)."""
+    Evidence level: FPGA (Vaaman, 48 MHz build, 21 Dec 2026: fpga/vaaman/bringup/reports); no silicon."""
 
     def __init__(self, port, baud=115200, timeout=1.0, clock_hz=60_000_000, ser=None, spi_hz=None):
         if ser is None:
@@ -114,7 +114,9 @@ class SerialTransport(Transport):
         self._cmd(f"W {addr & 0x7F:02x} {value & 0xFFFFFFFF:08x}")
 
     def burst(self, addr, values):
-        self._cmd(f"B {addr & 0x7F:02x} {len(values):x} " + " ".join(f"{v & 0xFFFFFFFF:08x}" for v in values))
+        for i in range(0, len(values), 128):             # BRIDGE_MAX_WORDS in bridge.h
+            chunk = values[i:i + 128]
+            self._cmd(f"B {addr & 0x7F:02x} {len(chunk):x} " + " ".join(f"{v & 0xFFFFFFFF:08x}" for v in chunk))
 
     def push_words(self, eng, words):
         for i in range(0, len(words), 64):

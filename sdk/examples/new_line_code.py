@@ -18,7 +18,7 @@ THOMAS = (line_table({(p, b): ([1, 0] if b else [0, 1]) for p in (0, 1) for b in
 dev = Tessera()
 wire(dev.model, uo(3), 4)                       # TX pin -> RX pin
 # 16 clocks per chip (1.9 Mbit/s): the host refills the FIFO over SPI fast enough (see LineTx)
-rx = LineRx(dev, 1, ui(4), code=THOMAS, chip_clocks=16, align=0, eof_n=2)
+rx = LineRx(dev, 1, ui(4), code=THOMAS, chip_clocks=16, align=0)
 frame = b"\x55\x55\xd5\x12" + b"new code"     # preamble + start delimiter + payload
 LineTx(dev, 0, uo(3), code=THOMAS, chip_clocks=16).send(to_words(frame))
 got = b"".join(w.to_bytes(4, "little") for w in rx.receive(3))

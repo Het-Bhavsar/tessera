@@ -4,6 +4,7 @@
 
     python run.py --port /dev/ttyACM0 --la fx2lafw                # board + analyzer
     python run.py --port /dev/ttyACM0 --la fx2lafw --only uart_3M spi_mode0
+    python run.py --port /dev/ttyACM0 --mhz 48                    # FPGA built with gen_interface.py --mhz 48
     python run.py --model                                         # chip model + emulated analyzer (CI)
 
 Wiring (analyzer channel per chip pin) comes from wiring.json. Every run writes captures/<demo>.vcd
@@ -21,15 +22,22 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "..", "..", "sdk"))
 sys.path.insert(0, HERE)
 
-from demos import CLOCK_HZ, DEMOS  # noqa: E402
+from demos import DEMOS  # noqa: E402
 from la import ModelLA, SigrokLA, to_clock_grid  # noqa: E402
 from tessera import Tessera  # noqa: E402
+from tessera.regs import pincfg  # noqa: E402
 
 CONFIG = ("pin", "side", "shift", "mask", "od", "lc", "lcdiv", "cpoly", "cinit", "ccfg", "cxor")
 
 
 def reset(dev):
-    """Stop every engine, zero its configuration and empty its FIFOs (between demos)."""
+    """Stop every engine, drive its outputs low, zero its configuration and empty its FIFOs
+    (between demos: a pin keeps its last level, and the next protocol may idle at the other one)."""
+    for e in range(3):
+        dev.load(e, " set x, 0\n mov pins, x\nend: jmp end")
+        dev.configure(e, mask=0, od=0, pin=pincfg(out_base=0, out_count=24))
+    dev.start(0b111)
+    dev.wait(100)
     dev.stop(0b111)
     for e in range(3):
         dev.configure(e, **{k: 0 for k in CONFIG})
@@ -62,6 +70,7 @@ def main():
     ap.add_argument("--la", default="fx2lafw", help="sigrok driver (fx2lafw, dreamsourcelab-dslogic, saleae-logic16, ...)")
     ap.add_argument("--la-conn", help="sigrok conn= string if more than one analyzer is attached")
     ap.add_argument("--rate", type=float, default=24e6, help="analyzer sample rate, Hz (default 24 MHz)")
+    ap.add_argument("--mhz", type=float, default=60.0, help="chip clock the FPGA was built for")
     ap.add_argument("--wiring", default=os.path.join(HERE, "wiring.json"))
     ap.add_argument("--i2c-addr", type=lambda s: int(s, 0), default=0x50)
     ap.add_argument("--only", nargs="*", help="demo names to run")
@@ -71,6 +80,7 @@ def main():
     if not (a.model or a.port):
         ap.error("give --port (hardware) or --model")
 
+    clock_hz = int(a.mhz * 1e6)
     wiring = json.load(open(a.wiring))["channels"]
     os.makedirs(a.out, exist_ok=True)
     rows = []
@@ -82,14 +92,15 @@ def main():
             rows.append((d.name, None, f"skipped: no analyzer channel for {missing} in wiring.json"))
             continue
         ctx = Ctx()
-        ctx.model, ctx.i2c_addr, ctx.rate = a.model, a.i2c_addr, a.rate
+        ctx.model, ctx.i2c_addr, ctx.rate, ctx.clock_hz = a.model, a.i2c_addr, a.rate, clock_hz
         if a.model:
             from tessera.bench import Bench, attach_model
             dev = Tessera()
+            dev.t.clock_hz = clock_hz
             ctx.bench = attach_model(Bench(), dev.model)
-            la = ModelLA(dev, a.rate, seed=len(rows) + 1)
+            la = ModelLA(dev, a.rate, seed=len(rows) + 1, clock_hz=clock_hz)
         else:
-            dev = Tessera.serial(a.port, spi_hz=7_500_000)
+            dev = Tessera.serial(a.port, clock_hz=clock_hz, spi_hz=clock_hz // 8)
             reset(dev)
             la = SigrokLA(a.la, int(a.rate), a.la_conn)
         path = os.path.join(a.out, f"{d.name}.vcd")
@@ -97,12 +108,15 @@ def main():
         try:
             d.prepare(dev, ctx)
             first = next(iter(d.signals))               # trigger: first edge on the first signal
-            la.arm(chans, d.seconds, path, trigger=(chans[first] if not a.model else first, "e"))
+            # on hardware every push is a USB round trip, so a demo's bytes spread over
+            # 10 ms, or over 50 ms when the PC is busy
+            seconds = d.seconds if a.model else d.seconds + 0.25
+            la.arm(chans, seconds, path, trigger=(chans[first] if not a.model else first, "e"))
             want = d.go(dev, ctx)
-            dev.wait(int(d.seconds * CLOCK_HZ))
+            dev.wait(int(seconds * clock_hz))
             trans, end = la.finish()
             start, stop = span(trans, end)
-            sig = {n: to_clock_grid(trans.get(n, []), stop, start_s=start) for n in d.signals}
+            sig = {n: to_clock_grid(trans.get(n, []), stop, clock_hz, start) for n in d.signals}
             ok, detail = d.check(sig, ctx, want)
         except Exception as e:                       # report and carry on with the next demo
             ok, detail = False, f"{type(e).__name__}: {e}"
@@ -115,7 +129,7 @@ def main():
         f.write(f"# Logic-analyzer protocol check, {datetime.date.today()}\n\n")
         f.write(f"Run: {where}; analyzer {a.rate / 1e6:g} MS/s; captures in `{a.out}`.\n")
         f.write("Decoded with the SDK's independent decoders and device models (tessera.decode, "
-                "tessera.devices) after putting each capture on the 60 MHz clock grid.\n\n")
+                f"tessera.devices) after putting each capture on the {a.mhz:g} MHz clock grid.\n\n")
         f.write("| Demo | Needs | Result | Detail |\n|---|---|---|---|\n")
         for name, ok, detail in rows:
             needs = next(d.needs for d in DEMOS if d.name == name) or "analyzer only"

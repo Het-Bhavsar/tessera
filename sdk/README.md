@@ -76,7 +76,8 @@ and does the FIFO flow control itself. It needs `pip install pyserial`.
 
 What is checked: the bridge's command handler is built for the PC and run against the chip model
 through this SDK (`tests/test_bridge_e2e.py`, in CI), and the firmware builds for the RP2350.
-**Nothing here has run on hardware yet**: no chip exists, and the FPGA board is not brought up.
+On hardware: the one-lane link ran against the Vaaman FPGA at 48 MHz on 21 Dec 2026 (`fpga/vaaman/bringup/reports`).
+The four-lane link has not run on hardware, and no chip exists yet.
 
 ## Limits that matter
 

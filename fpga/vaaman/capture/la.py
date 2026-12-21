@@ -1,12 +1,12 @@
 # SPDX-FileCopyrightText: 2026 Tessera authors
 # SPDX-License-Identifier: Apache-2.0
 """Logic-analyzer side of the hardware tests: capture pins, read the VCD back, put it on the
-chip's 60 MHz clock grid so the SDK's independent decoders (tessera.decode, tessera.devices)
+chip's clock grid (60 MHz unless told otherwise) so the SDK's independent decoders (tessera.decode, tessera.devices)
 read a capture exactly as they read a simulation.
 
 SigrokLA drives any sigrok-supported analyzer through sigrok-cli (fx2lafw 8-channel boards,
 DSLogic, Saleae Logic, ...). ModelLA stands in for it on the Python chip model: it records the
-pins at 60 MHz, then quantizes every edge to the analyzer's sample period with a random phase
+pins every clock, then quantizes every edge to the analyzer's sample period with a random phase
 and writes the same kind of VCD, so CI runs the whole capture -> parse -> decode path.
 """
 
@@ -74,15 +74,17 @@ class SigrokLA:
 
     def arm(self, channels, seconds, path, trigger=None):
         """Start a capture of `seconds` into `path` (VCD). trigger: (analyzer channel, "r" | "f"
-        | "e") or None; the capture starts at the trigger. Returns once sigrok-cli has had time
-        to arm the device."""
+        | "e") or None; a tenth of the capture is kept from before the trigger, so the first edge
+        is in it. Returns once sigrok-cli has had time to arm the device."""
         drv = self.driver + (f":conn={self.conn}" if self.conn else "")
         self.names = {ch: name for name, ch in channels.items()}
-        chan = ",".join(channels.values())
+        # All channels are recorded: with a subset, sigrok's VCD (libsigrok 0.5.2) puts the lowest
+        # channels' data under the names of the chosen ones (seen 21 Dec 2026).
         cmd = ["sigrok-cli", "--driver", drv, "--config", f"samplerate={self.rate}",
-               "--channels", chan, "--samples", str(int(seconds * self.rate)),
+               "--samples", str(int(seconds * self.rate)),
                "--output-format", "vcd", "--output-file", path]
         if trigger:
+            cmd[4] += ":captureratio=10"
             cmd += ["--triggers", f"{trigger[0]}={trigger[1]}", "--wait-trigger"]
         self.path = path
         self.proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
@@ -95,15 +97,15 @@ class SigrokLA:
         if self.proc.returncode:
             raise RuntimeError(f"sigrok-cli failed: {err}")
         trans, end = read_vcd(self.path)
-        return {self.names.get(ch, ch): tr for ch, tr in trans.items()}, end
+        return {self.names[ch]: tr for ch, tr in trans.items() if ch in self.names}, end
 
 
 class ModelLA:
     """The same interface on the Python chip model (see module docstring)."""
 
-    def __init__(self, dev, rate_hz=24_000_000, seed=1):
+    def __init__(self, dev, rate_hz=24_000_000, seed=1, clock_hz=CLOCK_HZ):
         from tessera.sim import Recorder
-        self.dev, self.rate, self.rng = dev, rate_hz, random.Random(seed)
+        self.dev, self.rate, self.rng, self.clock_hz = dev, rate_hz, random.Random(seed), clock_hz
         self._Recorder = Recorder
 
     def arm(self, channels, seconds, path, trigger=None):
@@ -124,14 +126,14 @@ class ModelLA:
                 prev = None
                 for k, v in enumerate(s):
                     if v != prev:
-                        t = k / CLOCK_HZ                                   # chip edge
+                        t = k / self.clock_hz                                   # chip edge
                         q = phase + period * -(-(t - phase) // period)     # next LA sample
                         events.setdefault(round(max(q, 0) * 1e12), []).append(f"{v}{ids[name]}")
                         prev = v
             for t in sorted(events):
                 f.write(f"#{t}\n" + "\n".join(events[t]) + "\n")
             n = max(len(s) for s in self.rec.samples.values())
-            f.write(f"#{round(n / CLOCK_HZ * 1e12)}\n")
+            f.write(f"#{round(n / self.clock_hz * 1e12)}\n")
         return read_vcd(self.path)
 
     def wait_done(self, seconds):

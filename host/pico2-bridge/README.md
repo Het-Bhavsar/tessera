@@ -6,8 +6,10 @@ SPI register accesses. The SDK talks to it with `Tessera.serial("/dev/ttyACM0")`
 
 **Evidence level:** the command handler runs in CI on a PC against a software model of the SPI
 register port (`test_bridge.c`), and the firmware is built for the RP2350 in CI
-(`.github/workflows/pico2-bridge.yaml`, artifact `tessera_bridge.uf2`). It has **not** run on
-hardware yet (FPGA bring-up pending).
+(`.github/workflows/pico2-bridge.yaml`, artifact `tessera_bridge.uf2`). Bridge 3 ran the bring-up
+against the Vaaman FPGA on 21 Dec 2026, one lane, SCK up to 6 MHz
+([report](../../fpga/vaaman/bringup/reports/2026-12-21-48mhz.md)). Not yet run on hardware: the quad
+link, 7.5 MHz, and the GP20 change below.
 
 ## Wiring (3.3 V, bridge 3)
 
@@ -22,7 +24,7 @@ SPI block, so the same pins carry one lane or the quad host link (Tessera VERSIO
 | GP6 | uo[0] MISO (lane 0) | |
 | GP3, GP4, GP5 | ui[5], ui[6], ui[7] (MOSI lanes 1-3) | quad only; inputs until `Q 1` |
 | GP7, GP8, GP9 | uo[5], uo[6], uo[7] (MISO lanes 1-3) | quad only |
-| GP20 (optional) | rst_n (Vaaman: `rst_n_pin`) | |
+| GP20 (optional) | rst_n (Vaaman: `rst_n_pin`) | driven high since 21 Dec 2026; leave unwired with older builds, which leave it undriven and reset the chip on every frame |
 | GND | GND | |
 | GP21 (optional) | clk, 60 MHz, when built with `-DTESSERA_CLK_OUT=1` | |
 

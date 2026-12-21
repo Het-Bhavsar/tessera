@@ -9,13 +9,13 @@
 //   GP4  -> ui[6] MOSI lane 2          GP8 <- uo[6] MISO lane 2      leave unwired for
 //   GP5  -> ui[7] MOSI lane 3          GP9 <- uo[7] MISO lane 3      one-lane use
 //   GP10 -> ui[0] SCK                  GP11 -> ui[1] CS_N
-//   GP20 -> rst_n (optional), GND.
+//   GP20 -> rst_n (optional; driven high since 21 Dec 2026), GND.
 // GP3-5 stay inputs (high impedance) until `Q 1`, so ui[7:5] remain free for protocols.
 // SCK up to clk/8 (7.5 MHz at 60 MHz) in both modes; `S <hz>` lowers it for long wires.
 // Optional: build with -DTESSERA_CLK_OUT=1 to output a 60 MHz chip clock on GP21 (GPOUT0,
 // system clock set to 120 MHz and divided by 2).
-// Evidence: the command handler (bridge.c) is tested natively in CI; this file and the PIO
-// program are not yet run on hardware.
+// Evidence: the command handler (bridge.c) is tested natively in CI; the one-lane link ran
+// against the Vaaman FPGA on 21 Dec 2026. The quad link and GP20 are not yet run on hardware.
 
 #include <stdio.h>
 
@@ -30,6 +30,7 @@
 #define PIN_MISO0 6
 #define PIN_SCK 10
 #define PIN_CS 11
+#define PIN_RST_N 20
 #define SCK_MAX_HZ 7500000
 
 static PIO pio = pio0;
@@ -90,6 +91,11 @@ int main(void) {
     clock_gpio_init(21, CLOCKS_CLK_GPOUT0_CTRL_AUXSRC_VALUE_CLK_SYS, 2);
 #endif
     stdio_init_all();
+    // Hold rst_n high. Undriven, the RP2350's pull-down fights the FPGA's weak pull-up and the
+    // chip reset on every frame (seen on the Vaaman, 21 Dec 2026).
+    gpio_init(PIN_RST_N);
+    gpio_put(PIN_RST_N, 1);
+    gpio_set_dir(PIN_RST_N, GPIO_OUT);
     gpio_init(PIN_CS);
     gpio_set_dir(PIN_CS, GPIO_OUT);
     gpio_put(PIN_CS, 1);
