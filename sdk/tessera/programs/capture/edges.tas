@@ -1,0 +1,18 @@
+; Edge capture: stamp every edge of a signal with the chip's clock counter (60 MHz: 16.7 ns
+; steps) and pass the times to the host. With tessera.identify this names an unknown line
+; code and finds its table.
+; Needs: FIRST (the level the first edge goes to: 1 for a line that idles low).
+; Config: IN base = EDGE_PIN = the signal pin.
+; The engine keeps up with edges 6 clocks apart for as long as the RX FIFO has room (16 words
+; on engine 0); a longer capture is paced by the host link (about 344 clocks per word on one
+; lane, 104 on four).
+
+.define IDLE 1 - FIRST
+        wait IDLE pin 0         ; the line at rest
+loop:   wait FIRST pin 0
+        stamp
+        push block
+        wait IDLE pin 0
+        stamp
+        push block
+        jmp loop
