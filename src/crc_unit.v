@@ -20,6 +20,9 @@ module crc_unit (
     input  wire [31:0] poly,
     input  wire [31:0] init_val,
     input  wire [31:0] cfg,
+`ifdef TESSERA_FPGA
+    input  wire [31:0] cfg_d,      // the value cfg takes at the next clock edge
+`endif
     input  wire [31:0] xorout,
     input  wire        init_p,     // load init value, drop pending bits
     input  wire        use_tap,
@@ -33,7 +36,23 @@ module crc_unit (
 );
 
   wire [4:0]  wm1  = cfg[4:0];
+`ifdef TESSERA_FPGA
+  // FPGA build: the width mask and the reflect shift amount (one-hot) are flops written on the
+  // same edge as cfg, so they are right in every cycle that cfg is. `result` feeds MOV, which was
+  // one of the longest 60 MHz paths on the Trion (fpga/vaaman/efinity/timing-closure-60mhz.md).
+  reg  [31:0] mask, refl_oh;
+  always @(posedge clk) begin
+    if (!rst_n) begin
+      mask    <= 32'd1;                                  // cfg = 0: width 1
+      refl_oh <= 32'h8000_0000;
+    end else begin
+      mask    <= {32{1'b1}} >> (5'd31 - cfg_d[4:0]);
+      refl_oh <= 32'd1 << (5'd31 - cfg_d[4:0]);
+    end
+  end
+`else
   wire [31:0] mask = {32{1'b1}} >> (5'd31 - wm1);
+`endif
 
   reg [31:0] crc;
   reg [31:0] sbuf;
@@ -54,7 +73,17 @@ module crc_unit (
   always @(*) begin
     for (i = 0; i < 32; i = i + 1) rev[i] = crc[31-i];
   end
+`ifdef TESSERA_FPGA
+  reg [31:0] refl;                                       // rev >> (31 - wm1), as an AND-OR
+  integer j;
+  always @(*) begin
+    refl = 32'd0;
+    for (j = 0; j < 32; j = j + 1) refl = refl | ((rev >> j) & {32{refl_oh[j]}});
+  end
+  wire _unused_fpga = &{cfg_d[31:5], 1'b0};
+`else
   wire [31:0] refl = rev >> (5'd31 - wm1);
+`endif
 
   assign result = ((cfg[5] ? refl : crc) ^ xorout) & mask;
 
