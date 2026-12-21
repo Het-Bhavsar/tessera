@@ -11,18 +11,24 @@ SRAM blocks. Processors, line coder, CRC unit, clock counter and host link are t
 
 | What | Result | Evidence |
 |---|---|---|
-| Runs on the board | yes, at 48 MHz | [bring-up report](vaaman/bringup/reports/2026-12-21-48mhz.md): 14 of 14 checks |
-| 60 MHz on the board | **not yet.** 53.6 MHz with the committed settings; 57.7 MHz at best over ten placement seeds | [timing notes](vaaman/efinity/timing-closure-2026-12-21.md), [what is left](vaaman/README.md#what-is-left-on-the-board) |
-| Protocol demos on the pins, recorded with a logic analyzer | 13 of 13 | [capture report](vaaman/capture/reports/2026-12-21-48mhz-bridge31/capture_report.md) |
-| Reprogramming one processor while two keep running | 7 of 7 runs, nothing missing | same report, `live_reprogram` |
-| 30-minute stress run | 41,647 rounds, 1,332,577 words, 0 errors | `vaaman/bringup/stress.py` |
-| A real part: CP2102 USB-serial adapter | 15 of 15, up to 921,600 baud | [UART report](vaaman/parts/reports/2026-12-21-48mhz-uart/uart_report.md) |
-| Real parts: two SN65HVD230 CAN transceivers | 22 of 22, frames up to 1 Mbit/s | [CAN report](vaaman/parts/reports/2026-12-21-48mhz-can/can_report.md) |
+| Runs on the board at 60 MHz, the chip's own clock | **yes**, since 21 Dec | [bring-up at 60 MHz](vaaman/bringup/reports/2026-12-21-60mhz.md): 12 of 12 checks (jumper checks not run) |
+| Timing at 60 MHz in Efinity | passes on 10 of 10 placement seeds, 63.1 to 65.8 MHz (before: 0 of 10, 53.6 to 57.7 MHz) | [timing report](vaaman/efinity/timing-closure-60mhz.md) |
+| Size on the T120 | 24,489 logic elements (21.8 %), 6 block RAMs | same report |
+| Protocol demos on the pins, recorded with a logic analyzer | 13 of 13 at 60 MHz and at 48 MHz | [60 MHz capture report](vaaman/capture/reports/2026-12-21-60mhz/capture_report.md) |
+| Reprogramming one processor while two keep running | passes at both speeds | same report, `live_reprogram` |
+| Stress run | 30 minutes at 48 MHz: 1,332,577 words, 0 errors. 1 minute at 60 MHz: 51,264 words, 0 errors | [48 MHz](vaaman/bringup/reports/2026-12-21-48mhz-stress.md), [60 MHz](vaaman/bringup/reports/2026-12-21-60mhz-stress.md) |
+| A real part: CP2102 USB-serial adapter | 15 of 15 at both speeds, up to 921,600 baud | [UART report](vaaman/parts/reports/2026-12-21-60mhz-uart/uart_report.md) |
+| Real parts: two SN65HVD230 CAN transceivers | 22 of 22 at both speeds, frames up to 1 Mbit/s | [CAN report](vaaman/parts/reports/2026-12-21-60mhz-can/can_report.md) |
 | 13 more demos written on 22 Dec | pass on the chip model at 48 and 60 MHz; **not yet run on the board** | [`vaaman/capture/demos_more.py`](vaaman/capture/demos_more.py) |
 
-The chip itself is signed off at 60 MHz (62.1 MHz in the worst case). The FPGA's logic is slower than
-the chip's, which is why the same design reaches less on the board. The 48 MHz build changes only the
-clock: every program takes its timing from the clock rate it is given.
+How 60 MHz was reached: on the FPGA the slowest paths all ended at the pin outputs. For the FPGA
+build only (`TESSERA_FPGA`), that piece of logic is arranged differently: one shifter per data source
+and pin settings decoded ahead of time. It does the same thing clock for clock. **The chip's Verilog
+is not changed**: with `TESSERA_FPGA` off, the three touched files preprocess to exactly the text they
+had before. The full test suite passes on both forms, and the every-clock comparison with the
+reference model passes on the FPGA form.
+
+Not run at 60 MHz on the board: I2C, 10BASE-T, the four-lane host link, the jumper checks.
 
 ## Tests, protocol by protocol
 
@@ -51,7 +57,7 @@ with an emulated 24 MS/s analyzer (this runs in CI on every push).
 | Wiegand | `capture`: `wiegand` | pass | not run yet |
 | Naming an unknown line code, then receiving it | `capture`: `identify_fm0` | pass | not run yet: needs a jumper `uo[1]` to `ui[3]` |
 | SPI target, JTAG, SWD, PS/2, 1-Wire, DALI, SMBus, DHT22 | none yet: each needs a device on the far end | - | - |
-| USB full speed, 10BASE-T | none yet: a 24 MS/s analyzer cannot resolve them, and 10BASE-T needs 60 MHz | - | - |
+| USB full speed, 10BASE-T | none yet: a 24 MS/s analyzer cannot resolve them | - | - |
 
 ## Run it
 
@@ -60,13 +66,13 @@ with an emulated 24 MS/s analyzer (this runs in CI on every push).
 cd fpga/vaaman/sim && make
 
 # 2. Every demo on the chip model (no board needed)
-python3 fpga/vaaman/capture/run.py --model --mhz 48
+python3 fpga/vaaman/capture/run.py --model --mhz 60
 
 # 3. On the board: bring-up first, then the demos, then the real parts
-python3 fpga/vaaman/bringup/smoke.py --port /dev/ttyACM0 --mhz 48 --jumper
-python3 fpga/vaaman/capture/run.py   --port /dev/ttyACM0 --mhz 48
-python3 fpga/vaaman/capture/run.py   --port /dev/ttyACM0 --mhz 48 --only line_fm0 line_miller midi lin_frame modbus_request i2s wiegand
-python3 fpga/vaaman/bringup/stress.py --port /dev/ttyACM0 --mhz 48
+python3 fpga/vaaman/bringup/smoke.py --port /dev/ttyACM0 --mhz 60 --jumper
+python3 fpga/vaaman/capture/run.py   --port /dev/ttyACM0 --mhz 60
+python3 fpga/vaaman/capture/run.py   --port /dev/ttyACM0 --mhz 60 --only line_fm0 line_miller midi lin_frame modbus_request i2s wiegand
+python3 fpga/vaaman/bringup/stress.py --port /dev/ttyACM0 --mhz 60
 ```
 
 Building the bitstream, the pin plan and loading it are in [`vaaman/README.md`](vaaman/README.md).
