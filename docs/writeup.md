@@ -94,9 +94,9 @@ engine and receives with it on another (`GL`).
 | 10BASE-T | frames with FCS, TP_IDL and link pulses; receive with FCS checked on chip: whole frames up to 1,518 bytes over the quad host link, the first 64 bytes on one lane | model, RTL, GL |
 | WS2812, DMX512, 1-Wire | LED chain, BREAK/MAB/slots, reset/presence/ROM with CRC-8/MAXIM on chip | model, RTL, GL |
 | DALI, NEC infrared | Manchester both ways at 1200 bit/s; 38 kHz carrier made by the engine | model (full scale), RTL and GL (1/20 time scale) |
-| MIDI, LIN, Modbus RTU | 31,250 baud messages both ways; LIN master with a 13-bit break, a slave model answering; Modbus requests with CRC-16 made and checked by the CRC unit and 3.5-character gaps kept by the engine | model, RTL |
-| SMBus, MDIO | Read Word / Write Byte with PEC from the CRC unit; clause 22 reads and writes on one open-drain pin | model, RTL |
-| I2S, Wiegand, DHT22 | stereo 32-bit frames with every BCLK edge on a 10-clock grid; a 26-bit card code; a sensor reading told apart by pulse length | model (Wiegand and DHT22 scaled), RTL (real timing) |
+| MIDI, LIN, Modbus RTU | 31,250 baud messages both ways; LIN master with a 13-bit break, a slave model answering; Modbus requests with CRC-16 made and checked by the CRC unit and 3.5-character gaps kept by the engine | model, RTL, GL |
+| SMBus, MDIO | Read Word / Write Byte with PEC from the CRC unit; clause 22 reads and writes on one open-drain pin | model, RTL, GL |
+| I2S, Wiegand, DHT22 | stereo 32-bit frames with every BCLK edge on a 10-clock grid; a 26-bit card code; a sensor reading told apart by pulse length | model (Wiegand and DHT22 scaled), RTL (real timing), GL (Wiegand divided by 10) |
 | CRC catalogue | CRC-32, CRC-16/IBM-3740, CRC-15/CAN, CRC-5/USB, CRC-16/USB, CRC-8 | model, RTL, GL (CRC-16/USB and CRC-8/SMBUS: model) |
 | Line codings | NRZ, NRZI, Manchester, differential Manchester, biphase mark, Miller; decode with ±0.5 % clock error | model, RTL, GL |
 | Concurrency | UART TX + SPI host + UART RX on three engines at once | model, RTL, GL |
@@ -141,7 +141,7 @@ Hardened by Tiny Tapeout's GitHub action (LibreLane 3.1.0rc1). What it took, eac
 | Hold | positive at every corner |
 | DRC, LVS, antenna | 0, clean, 0 |
 | Tiny Tapeout precheck | pass |
-| Gate-level tests on the routed netlist | 44 pass, 0 fail on the layout of commit `2fb6e6e` (21 Dec, same Verilog as `d15e68f`; the lockstep test is RTL-only; tests added after that commit not yet run at gate level), including the reprogramming test, the flush bit and the overflow flag |
+| Gate-level tests on the routed netlist | 56 pass, 0 fail on the layout of commit `b740d18` (22 Dec, same Verilog as `d15e68f`; the lockstep test is RTL-only), including the reprogramming test, the flush bit and the overflow flag |
 | Static IR drop (OpenROAD PDNSim, 3 corners) | 0.25 mV worst; every VPWR and VGND shape connected ([report](reports/irdrop.md)) |
 | Max transition / capacitance / fanout (slow corner) | 836 / 6 / 30 over the limits (the first 60 MHz layout had 1,705 / 7 / 38; see point 5) |
 
