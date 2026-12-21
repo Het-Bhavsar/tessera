@@ -1,0 +1,16 @@
+; MDIO station (IEEE 802.3 clause 22 management interface): MDC from the side-set pin, MDIO on
+; one open-drain pin with a pull-up. Bits go out MSB first and every bit is also read back, so
+; a frame is 8 bytes out and 8 bytes in: 32 ones, then start, opcode, PHY address, register,
+; turnaround and 16 data bits. For a read the host sends ones (line released) from the
+; turnaround on, and the PHY's bits are what comes back.
+; MDIO changes while MDC is low and is sampled at the rising edge, as the PHY does.
+; Needs: HALF (clocks per MDC half period, 3-16). Config: OUT, SET and IN base = MDIO
+; (count 1), side-set base = MDC (1 bit), shifts left, autopull 8, autopush 8,
+; ODMASK = MDIO. Host writes bytes as byte << 24.
+
+.side_set 1
+        set pins, 1     side 0                  ; released
+        set pindirs, 1  side 0
+loop:   out pins, 1     side 0 [HALF - 1]       ; MDIO changes, MDC low
+        in pins, 1      side 1 [HALF - 3]       ; MDC rises: sample
+        jmp loop        side 1

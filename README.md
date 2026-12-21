@@ -85,6 +85,15 @@ to the chip.
 | 1-Wire ⭐ | temperature sensors like the DS18B20 | reset, read the sensor's ID, read its memory, checksum on chip | simulation, gate level |
 | DALI ⭐ | building lighting control | commands to a lamp and its replies | simulation (full speed), gate level (sped up 20×) |
 | NEC infrared ⭐ | TV remotes | the 38 kHz carrier and the command code, sending and receiving | simulation (full speed), gate level (sped up 20×) |
+| MIDI ⭐ | musical instruments | messages out to a synth model and in from a keyboard model, with running status | simulation |
+| LIN ⭐ | car body electronics | master frames with a 13-bit break; a slave model takes one frame and answers another | simulation |
+| Modbus RTU ⭐ | industrial equipment (RS-485) | read and write registers of a server model; CRC-16 made and checked on chip, 3.5-character gaps | simulation |
+| SMBus ⭐ | battery and power chips | Read Word and Write Byte with error checking (PEC) from the chip's CRC unit | simulation |
+| I2S ⭐ | digital audio | stereo frames, 32 bits per channel, to a DAC model; every clock edge on an exact grid | simulation |
+| MDIO ⭐ | Ethernet PHY registers | read and write a PHY model's registers on one open-drain pin | simulation |
+| Wiegand ⭐ | door card readers | a 26-bit card code with both parity bits, 50 µs pulses | simulation |
+| DHT22 ⭐ | temperature and humidity sensors | a full reading from a sensor model, checksum checked | simulation |
+| Naming an unknown line code ⭐ | reverse engineering a signal nobody documented | one engine stamps every edge; the SDK works out the chip time, the 16-bit table and the bits; the table is loaded and the next frame is received (FM0 and Miller) | simulation |
 | A brand-new line coding ⭐ | showing that the chip can learn new formats | a coding defined inside the test itself, sent by one engine and received by another | simulation, gate level |
 | Line codes from the atlas ⭐ | FM0 (RFID tag replies), Miller / MFM (floppy disks), biphase-mark (S/PDIF), differential Manchester, pulse width, and two codings with no name | 10 codes sent by one engine and received by another; only the table changes | simulation |
 | Three protocols at once | real systems | UART, SPI and a UART receiver on three engines together | simulation, gate level |
@@ -121,11 +130,11 @@ The same 16 bits sent with six different table settings:
 | Check | What it means | Result |
 |---|---|---|
 | Reference model | A Python model of the chip is compared with the Verilog design on every clock tick. | 200 programs (199 random), with 237 program words rewritten while running: no differences |
-| Verilog tests | Every feature and protocol run on the Verilog design. | 47 of 47 pass |
+| Verilog tests | Every feature and protocol run on the Verilog design. | 57 of 57 pass |
 | Line Code Atlas | Every wire format the line coder's table can describe, run through the Verilog coder and decoder and compared with a separate rule-based predictor. | 139,808 formats, 15,099,264 runs, 0 differences; 96,230 formats carry any data ([atlas](docs/line-code-atlas.md)) |
 | Gate-level tests | The same tests on the final chip netlist from the layout, with the real cell models. | 43 of 43 pass on the current layout (21 Dec), including the test that reloads one processor while the other two keep running. The reference-model comparison needs internal signals, so it runs only on the Verilog |
 | Formal proofs | A tool checks every possible input, not just test cases: FIFOs, checksum unit, line coder and decoder. | 5 of 5 proved. A sixth check covers every table at once: what the coder sends, the decoder gives back (first 8 bits of any message) |
-| SDK tests | The Python software (assembler, drivers, models, command line, the README's own examples). | 159 pass; the built package also passes on Python 3.11, 3.12 and 3.13 |
+| SDK tests | The Python software (assembler, drivers, models, command line, the README's own examples). | 195 pass (the built package was last checked at 156, on Python 3.11, 3.12 and 3.13) |
 | Layout checks | Design rules, layout vs. circuit, antenna rules, Tiny Tapeout's final check. | all pass, 0 errors |
 | Power supply drop | How much the supply voltage sags across the chip. | 0.25 mV at most (about 0.02 %) |
 

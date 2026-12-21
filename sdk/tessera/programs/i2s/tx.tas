@@ -1,0 +1,31 @@
+; I2S transmitter (Philips I2S format): 32 bits per channel, MSB first, left channel while
+; WS is low. SD changes on the falling edge of BCLK; WS changes one BCLK before the first
+; bit of a channel, so the last bit of each word goes out with WS already switched.
+; Host words: left, right, left, right ... (24-bit samples sit in bits 31:8).
+; Every BCLK edge sits on an exact HALF-clock grid. If the host stops sending, BCLK pauses
+; and then catches up; keep the FIFO fed (one word lasts 64 * HALF clocks).
+; Needs: HALF (clocks per BCLK half period, >= 4). Config: OUT base = SD (count 1),
+; side-set base = BCLK, 2 bits (bit 0 BCLK, bit 1 WS on the next pin), OUT shift left,
+; autopull at 32.
+
+.side_set 2
+        pull block      side 0b01       ; wait for the first sample
+        set t, 1        side 0b01
+        set x, 30       side 0b01
+left:   waitt HALF      side 0b01
+        out pins, 1     side 0b00       ; BCLK falls, next bit
+        waitt HALF      side 0b00
+        jmp x--, left   side 0b01       ; BCLK rises
+        waitt HALF      side 0b01
+        out pins, 1     side 0b10       ; last bit of the left word, WS goes high
+        waitt HALF      side 0b10
+        set x, 30       side 0b11
+right:  waitt HALF      side 0b11
+        out pins, 1     side 0b10
+        waitt HALF      side 0b10
+        jmp x--, right  side 0b11
+        waitt HALF      side 0b11
+        out pins, 1     side 0b00       ; last bit of the right word, WS goes low
+        waitt HALF      side 0b00
+        set x, 30       side 0b01
+        jmp left        side 0b01

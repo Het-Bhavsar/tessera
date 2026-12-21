@@ -1,0 +1,40 @@
+; DHT22 / AM2302 temperature and humidity sensor, host side, on one open-drain wire.
+; Any word from the host starts a reading: the line is held low for 2 * START clocks, then
+; released. The sensor answers low, high, and then 40 bits: each is a low time followed by a
+; high time that is short for a 0 and long for a 1. The engine samples TH clocks after each
+; rising edge: still high = 1.
+; Results: word 1 = humidity (31:16) and temperature (15:0), both in tenths; word 2 = the
+; checksum byte. With no sensor on the wire the engine waits; restart it to give up.
+; Needs: START (<= 65535), TH. Config: SET and IN base = DATA (count 1), IN shift left,
+; ODMASK = PINMASK = DATA.
+
+        set pins, 1             ; released
+        set pindirs, 1
+go:     pull block
+        set t, 1
+        waitt START             ; passes at once
+        set pins, 0             ; start signal
+        waitt START
+        waitt 0
+        set pins, 1             ; release
+        wait 1 pin 0            ; the pull-up brings the line high
+        wait 0 pin 0            ; sensor: response low
+        wait 1 pin 0            ; sensor: response high
+        wait 0 pin 0            ; first bit begins
+        set x, 31
+b1:     wait 1 pin 0
+        set t, TH
+        waitt 0
+        in pins, 1              ; still high: a 1
+        wait 0 pin 0            ; end of this bit's high time
+        jmp x--, b1
+        push block              ; humidity and temperature
+        set x, 7
+b2:     wait 1 pin 0
+        set t, TH
+        waitt 0
+        in pins, 1
+        wait 0 pin 0
+        jmp x--, b2
+        push block              ; checksum
+        jmp go

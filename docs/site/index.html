@@ -330,20 +330,20 @@ footer .wrap { border-top: 1px solid var(--line); padding-top: 20px; display: fl
 <section class="light" id="support">
   <div class="wrap">
     <div class="head">
-      <h2>Fourteen protocols. One chip.</h2>
+      <h2>Twenty-two protocols. One chip.</h2>
     </div>
     <div class="score">
       <div class="mcu">
         <h3>A usual microcontroller</h3>
-        <div class="big">3<small> of 14 built in</small></div>
-        <p>4 more only on chips that include the block. The other 7 need the CPU to toggle pins in software.</p>
-        <div class="bar3" aria-hidden="true"><span style="flex:3;background:#1d1d1f"></span><span style="flex:4;background:#ff9f0a"></span><span style="flex:7;background:#d2d2d7"></span></div>
+        <div class="big">3<small> of 22 built in</small></div>
+        <p>10 more only on chips that include the right block, or with workarounds. The other 9 need the CPU to toggle pins in software.</p>
+        <div class="bar3" aria-hidden="true"><span style="flex:3;background:#1d1d1f"></span><span style="flex:10;background:#ff9f0a"></span><span style="flex:9;background:#d2d2d7"></span></div>
         <div class="legend3"><span><i style="background:#1d1d1f"></i>Built in</span><span><i style="background:#ff9f0a"></i>On some chips</span><span><i style="background:#d2d2d7"></i>Software only</span></div>
       </div>
       <div class="tes">
         <h3>Tessera</h3>
-        <div class="big">14<small> of 14</small></div>
-        <p>Every one runs on Tessera's own processors with exact timing, and every one is tested in simulation and on the final chip netlist (DALI and NEC sped up 20 times there).</p>
+        <div class="big">22<small> of 22</small></div>
+        <p>Every one runs on Tessera's own processors with exact timing. The first 14 are tested in simulation and on the final chip netlist (DALI and NEC sped up 20 times there). The 8 added on 21 December are tested in simulation so far.</p>
         <div class="bar3" aria-hidden="true"><span style="flex:1;background:#30d158"></span></div>
         <div class="legend3"><span style="color:#a1a1a6"><i style="background:#30d158"></i>Supported and tested</span></div>
       </div>
@@ -431,6 +431,7 @@ footer .wrap { border-top: 1px solid var(--line); padding-top: 20px; display: fl
       <svg class="wave labwave" id="lab-wave" viewBox="0 0 900 150" role="img" aria-label="Line coding waveform"></svg>
       <p class="cap" id="lab-cap"></p>
       <p class="cap">The table is small enough to try every value. All 139,808 possible formats were run through the chip's Verilog: 96,230 of them carry any data, and every run matched a separate prediction. <a href="https://github.com/Het-Bhavsar/tessera/blob/main/docs/line-code-atlas.md">Line Code Atlas</a></p>
+      <p class="cap">It works backwards too. Tessera times every edge of a signal nobody documented, the software works out its table, and the chip then speaks that format. Tested in simulation with FM0 and Miller.</p>
     </div>
   </div>
 </section>
@@ -466,8 +467,8 @@ footer .wrap { border-top: 1px solid var(--line); padding-top: 20px; display: fl
       <h2>Tested before it is made.</h2>
     </div>
     <div class="stats">
-      <div><b>14</b><span>protocols running as programs</span></div>
-      <div><b>11</b><span>of them added after the chip design was finished</span></div>
+      <div><b>22</b><span>protocols running as programs</span></div>
+      <div><b>19</b><span>of them added after the chip design was finished</span></div>
       <div><b>62.1<small> MHz</small></b><span>top speed in the worst case (it runs at 60)</span></div>
       <div><b>43 / 43</b><span>tests pass on the chip netlist after layout</span></div>
     </div>
@@ -681,7 +682,11 @@ const MATRIX = [
   ["10BASE-T Ethernet", "wired networking", "some", "With an Ethernet block and a PHY chip"], ["DMX512", "stage lighting", "some", "A UART, with workarounds"],
   ["JTAG", "chip testing", "sw", "Software only"], ["SWD", "ARM debugging", "sw", "Software only"], ["PS/2", "keyboards and mice", "sw", "Software only"],
   ["WS2812", "RGB LED strips", "sw", "Software only"], ["1-Wire", "temperature sensors", "sw", "Software only"],
-  ["DALI", "building lighting", "sw", "Software only"], ["NEC infrared", "TV remotes", "sw", "Software only"]
+  ["DALI", "building lighting", "sw", "Software only"], ["NEC infrared", "TV remotes", "sw", "Software only"],
+  ["MIDI", "musical instruments", "some", "A UART that can make 31,250 baud"], ["LIN", "car body electronics", "some", "A UART with break support"],
+  ["Modbus RTU", "industrial equipment", "some", "A UART plus software for the CRC and gaps"], ["SMBus", "battery and power chips", "some", "An I2C block; error checking on some"],
+  ["I2S", "digital audio", "some", "With an I2S block"], ["MDIO", "Ethernet PHY registers", "some", "With an Ethernet block"],
+  ["Wiegand", "door card readers", "sw", "Software only"], ["DHT22", "temperature and humidity sensors", "sw", "Software only"]
 ];
 const ICON = { yes: "✓", some: "◐", sw: "✕" };
 document.querySelector("#matrix tbody").innerHTML = MATRIX.map(([n, u, st, t]) =>
@@ -712,7 +717,9 @@ document.getElementById("protos").innerHTML = [
   ["UART", "serial ports"], ["SPI, host and device", "flash, sensors"], ["I2C", "sensors, EEPROMs"], ["JTAG", "chip testing"],
   ["SWD", "ARM debugging"], ["PS/2", "keyboards"], ["CAN", "cars, machines"], ["USB", "low and full speed"],
   ["10BASE-T", "Ethernet"], ["WS2812", "LED strips"], ["DMX512", "stage lighting"], ["1-Wire", "temperature sensors"],
-  ["DALI", "building lighting"], ["NEC infrared", "TV remotes"], ["Six line codings", "plus one made up in a test"]
+  ["DALI", "building lighting"], ["NEC infrared", "TV remotes"], ["MIDI", "musical instruments"], ["LIN", "car body electronics"],
+  ["Modbus RTU", "industrial equipment"], ["SMBus", "battery and power chips"], ["I2S", "digital audio"], ["MDIO", "Ethernet PHY registers"],
+  ["Wiegand", "door card readers"], ["DHT22", "temperature and humidity"], ["Ten line codings", "and 139,808 tested in the atlas"]
 ].map(([a, b]) => `<p><b>${a}</b> <span>${b}</span></p>`).join("");
 
 /* ---------- 3D story ---------- */
