@@ -32,7 +32,7 @@ State on 21 Dec 2026: the 48 MHz build of main c773eff runs on the Vaaman. Bring
 | 3 | I2C on real pins | 4.7 kOhm pull-ups to 3.3 V on `uio[0]` (SDA) and `uio[1]` (SCL), two analyzer channels in `capture/wiring.json`, a 24C02 at 0x50 if there is one; `capture/run.py --port ... --mhz 48 --only i2c_400k` | Krupal |
 | 4 | Real devices on the pins, with photos: a USB-serial adapter reading the UART, a WS2812 strip, the EEPROM | the same demos; the devices replace the decoder as the judge | Krupal |
 | 5 | Quad host link on the board | `uo_out[5:7]` are on the user LEDs: move them to three free header GPIOs in `pins.csv` (TODO: choose them from Vicharak's pinout guide), rebuild, wire GP3-5 and GP7-9 | Krupal, after 1-4 |
-| 6 | 60 MHz on the FPGA (fails: 53.6 MHz, worst path pin configuration to `pout`). 10BASE-T needs it: 3 clocks per chip | an FPGA-only change under `TESSERA_FPGA`, or placement seeds; the ASIC is not touched | open |
+| 6 | 60 MHz on the FPGA: timing closes on ten of ten seeds ([report](efinity/timing-closure-60mhz.md)). 10BASE-T needs it: 3 clocks per chip | run the RTL tests (`make FPGA=yes`, lockstep) on this change, then bring-up with the 60 MHz bitstream | open |
 | 7 | Demos the capture kit does not have yet: CAN, JTAG, SWD, PS/2, 1-Wire, DALI, USB full speed, 10BASE-T | new entries in `capture/demos.py`, checked on the model first | open |
 
 What to send back for each run: the report file the script writes, the `.vcd` captures, a photo of the
