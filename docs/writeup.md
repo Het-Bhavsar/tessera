@@ -168,9 +168,12 @@ configuration bug found by the formal proof, a host-link race found by RTL tests
 - **Receive reuses transmit.** The decoder reads the coder's table.
 - **12 protocols, and full I2C transactions, after the RTL was finished.** The engines were feature-complete at commit `a9c56e8`
   (17 Dec). The commits that added protocols since (`84d0d69`, `ce72130`, `0c990ba`, `4d7016e`) touch no
-  file in `src/` (`git diff --stat <commit>^ <commit> -- src` is empty). The RTL changed twice
-  afterwards, for the host link and for timing, never for a protocol: SPI v2 (`80d7abf`) and registered
-  jump flags (`0ce5826`, same behaviour clock for clock, checked by lockstep).
+  file in `src/` (`git diff --stat <commit>^ <commit> -- src` is empty). The RTL has changed since,
+  for the host link, for timing and for buffers, never for a protocol: SPI v2 (`80d7abf`) and the
+  quad host link; registered jump flags (`0ce5826`), a registered reset and two more flags, all the
+  same behaviour clock for clock (lockstep); a deeper RX FIFO on engine 0, a flush bit and an
+  overflow flag (20-21 Dec, [decisions](decisions.md)). Every program written before those changes
+  still assembles and runs.
 
   | Added | Protocols | What it needed |
   |---|---|---|
@@ -179,6 +182,12 @@ configuration bug found by the formal proof, a host-link race found by RTL tests
   | 18 Dec | WS2812 LEDs | one table entry and a 9-instruction program |
   | 18 Dec | DMX512, 1-Wire, DALI, NEC infrared | programs and configuration |
 
+- **Reprogramming while running.** `test_reprogram_one_engine_while_others_run` loads engine 1
+  three times over the host link (SPI mode 0, UART, SPI mode 3 on the same pins: stop, load, flush,
+  restart) with no chip reset, while engine 0 keeps sending UART with every edge on its bit grid and
+  engine 2 keeps receiving. The every-clock lockstep also rewrites program words under a running
+  engine (70 in the 60-program run) and matches the model. A full 256-word program is 256 host frames:
+  about 1.5 ms on one lane and 0.45 ms on the quad link at 60 MHz.
 - **Blind test.** Someone outside the team picks a protocol we have not implemented; we add it as
   firmware only and record the time and commits: [blind-test.md](blind-test.md).
 

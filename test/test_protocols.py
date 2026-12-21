@@ -11,7 +11,7 @@ import random
 import cocotb
 from cocotb.triggers import ClockCycles, RisingEdge
 
-from tessera_host import (PinRecorder, contains, crc_bits, edge_times, lccfg, pincfg, prog, ref_line, spi_decode,
+from tessera_host import (E_STATUS, R_CTRL, PinRecorder, ereg, contains, crc_bits, edge_times, lccfg, pincfg, prog, ref_line, spi_decode,
                           reset, shiftcfg, sidecfg, stuff, uart_decode)
 
 
@@ -277,3 +277,84 @@ async def test_three_protocols_concurrently(dut):
     assert uart_decode(uart_rec.samples, BIT)[0] == tx_data
     assert spi_decode(mosi_rec.samples, sck_rec.samples) == spi_data
     assert [await host.pop(2) & 0xFF for _ in rx_data] == rx_data
+
+
+@cocotb.test()
+async def test_reprogram_one_engine_while_others_run(dut):
+    """Reprogramming in the field, the competition's main criterion: engine 1 is loaded three
+    times over the host link (SPI mode 0 host, then a UART transmitter, then SPI mode 3) with no
+    chip reset (stop, load, flush the FIFOs, restart), while engine 0 keeps sending UART bytes
+    and engine 2 keeps receiving them.
+    Engine 0's edges stay on its bit grid through every reload, engine 2 loses nothing, and
+    each of engine 1's three protocols decodes correctly on the same two pins."""
+    host = await reset(dut)
+    BIT0, BIT1, BIT2 = 24, 30, 200
+    uart0 = PinRecorder(dut, UO1)
+    pin_a, pin_b = PinRecorder(dut, UO4), PinRecorder(dut, UO5)
+    for r in (uart0, pin_a, pin_b):
+        cocotb.start_soon(r.run())
+    host.set_ui(UI3, 1)
+    await setup_uart_tx(host, 0, UO1, BIT0)
+    await setup_uart_rx(host, 2, UI3, BIT2)
+    await setup_spi(host, 1, UO4, UO5, UI5, half=8)
+    await host.start(0b0111)
+    rx_data = [0xC3, 0x7E, 0x01, 0xFE]                 # 4 bytes: engine 2's RX FIFO holds 4 words
+    feeder = cocotb.start_soon(uart_drive(dut, host, UI3, rx_data, BIT2))
+    sent0 = []
+
+    async def tick0(byte):                              # engine 0 keeps working between steps
+        sent0.append(byte)
+        await host.push(0, byte)
+
+    # 1: SPI mode 0
+    await tick0(0x11)
+    spi_a = [0x96, 0x0F]
+    for d in spi_a:
+        await host.push(1, d << 24)
+    await ClockCycles(dut.clk, 400)
+    cut1 = len(pin_a.samples)
+
+    # 2: stop engine 1 only, load a UART transmitter into it, restart it (engines 0 and 2 run on)
+    await tick0(0x22)
+    await host.write(R_CTRL, 0b101)
+    await setup_uart_tx(host, 1, UO4, BIT1)
+    await tick0(0x33)
+    await host.write(R_CTRL, (0b010 << 16) | (0b010 << 8) | 0b111)   # flush, restart, run
+    uart_b = [0x5A, 0xE1]
+    for d in uart_b:
+        await host.push(1, d)
+    await ClockCycles(dut.clk, 12 * BIT1 * 2)
+    cut2 = len(pin_a.samples)
+
+    # 3: again, SPI mode 3 this time (clock idles high)
+    await tick0(0x44)
+    await host.write(R_CTRL, 0b101)
+    # the flush at the last reload removed the two words SPI mode 0 left in engine 1's RX FIFO
+    assert (await host.read(ereg(1, E_STATUS)) >> 15) & 7 == 0
+    await setup_spi(host, 1, UO4, UO5, UI5, half=8, mode=3)
+    await tick0(0x55)
+    await host.write(R_CTRL, (0b010 << 16) | (0b010 << 8) | 0b111)   # flush, restart, run
+    spi_c = [0xA5, 0x3C]
+    for d in spi_c:
+        await host.push(1, d << 24)
+    await ClockCycles(dut.clk, 400)
+    await tick0(0x66)
+    await feeder
+    await ClockCycles(dut.clk, 12 * BIT2)
+    for r in (uart0, pin_a, pin_b):
+        r.running = False
+
+    # engine 1: three protocols on the same pins
+    a, b = pin_a.samples, pin_b.samples
+    assert spi_decode(a[:cut1], b[:cut1]) == spi_a
+    assert uart_decode(a[cut1:cut2], BIT1)[0] == uart_b
+    assert b[-1] == 1, "mode 3: SCK idles high"
+    assert spi_decode(a[cut2:], b[cut2:], cpol=1, cpha=1) == spi_c
+    # engine 0: every byte, every edge on the bit grid, through both reloads
+    got, starts = uart_decode(uart0.samples, BIT0)
+    assert got == sent0, [hex(v) for v in got]
+    for s in starts:
+        frame_edges = [e for e in edge_times(uart0.samples) if s <= e < s + 9 * BIT0]
+        assert all((e - s) % BIT0 == 0 for e in frame_edges), "engine 0 edge off the bit grid"
+    # engine 2: nothing lost
+    assert [v & 0xFF for v in await host.drain(2, len(rx_data))] == rx_data

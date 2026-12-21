@@ -29,6 +29,8 @@ module engine #(
     input  wire          rst_n,
     input  wire          enable,
     input  wire          restart,     // pulse: PC = 0, clear registers, refetch
+    input  wire          flush,       // pulse: empty both FIFOs and the line coder's and decoder's bit
+                                      // buffers (a clean start for a new program)
     input  wire          imem_wr,     // host wrote program memory this cycle
     output reg  [AW-1:0] fetch_addr,
     input  wire [31:0]   instr,
@@ -161,6 +163,8 @@ module engine #(
   reg          rx_en;
   reg          edge_prev;
   reg          stalled;
+  reg          rx_drop;     // sticky: a non-blocking PUSH met a full RX FIFO and its word was lost
+  reg          rx_drop_c;
 
   // ---------------- local pin synchronizer stage 2 ----------------
   reg  [7:0]  ui_s2, uio_s2;
@@ -195,10 +199,10 @@ module engine #(
   wire        commit;
 
   fifo #(.WIDTH(32), .AW(1)) u_txf (
-      .clk(clk), .rst_n(rst_n), .push(tx_push), .din(tx_wdata), .pop(tx_pop_c & commit),
+      .clk(clk), .rst_n(rst_n), .push(tx_push), .din(tx_wdata), .pop(tx_pop_c & commit), .clr(flush),
       .dout(tx_dout), .full(tx_full), .empty(tx_empty), .count(tx_count));
   fifo #(.WIDTH(32), .AW(RXF_AW), .LAND(1)) u_rxf (
-      .clk(clk), .rst_n(rst_n), .push(rx_push_c & commit), .din(rx_din_c), .pop(rx_pop),
+      .clk(clk), .rst_n(rst_n), .push(rx_push_c & commit), .din(rx_din_c), .pop(rx_pop), .clr(flush),
       .dout(rx_rdata), .full(rx_full), .empty(rx_empty), .count(rx_count));
 
   assign fifo_flags = {~tx_full, ~rx_empty};
@@ -233,13 +237,13 @@ module engine #(
       .ldata(ser_data), .ln(n), .busy(crc_busy), .result(crc_result));
 
   linecoder u_lc (
-      .clk(clk), .rst_n(rst_n), .en(lc_en), .flush(lc_flush_c & commit), .cfg(cfg_lc),
+      .clk(clk), .rst_n(rst_n), .en(lc_en), .flush((lc_flush_c & commit) | flush), .cfg(cfg_lc),
       .div(cfg_lcdiv[15:0]), .push(lc_push_c & commit), .pdata(ser_data), .pn(n),
       .can_push(lc_can_push), .line(lc_line), .idle(lc_idle),
       .tap_valid(lc_tap_valid), .tap_bit(lc_tap_bit));
 
   linedec u_rx (
-      .clk(clk), .rst_n(rst_n), .en(rx_en), .clr(rx_clr_c & commit), .lccfg(cfg_lc),
+      .clk(clk), .rst_n(rst_n), .en(rx_en), .clr((rx_clr_c & commit) | flush), .lccfg(cfg_lc),
       .div(cfg_lcdiv[15:0]), .rxcfg(cfg_lcdiv[31:16]),
       .din((rx_pin <= 5'd23) ? pins_in[rx_pin] : 1'b0),
       .take(rx_take_c & commit), .tn(n), .rbuf(rx_buf), .rcnt(rx_cnt), .active(rx_active),
@@ -353,6 +357,7 @@ module engine #(
     evc_c      = 8'd0;
     tx_pop_c   = 1'b0;
     rx_push_c  = 1'b0;
+    rx_drop_c  = 1'b0;
     rx_din_c   = isr;
     crc_init_c = 1'b0;
     crc_load_c = 1'b0;
@@ -470,6 +475,7 @@ module engine #(
           if (rx_full && ir[20]) stall = 1'b1;
           else begin
             rx_push_c = ~rx_full;
+            rx_drop_c = rx_full;                         // non-blocking and full: the word is lost
             rx_din_c  = isr;
             isr_n     = 32'd0;
             isrc_n    = 6'd0;
@@ -640,6 +646,7 @@ module engine #(
       rx_en     <= 1'b0;
       edge_prev <= 1'b0;
       stalled   <= 1'b0;
+      rx_drop   <= 1'b0;
       evt_set   <= 8'd0;
       evt_clr   <= 8'd0;
     end else begin
@@ -666,6 +673,7 @@ module engine #(
         lc_en   <= 1'b0;
         rx_en   <= 1'b0;
         stalled <= 1'b0;
+        rx_drop <= 1'b0;
       end else begin
         fpc     <= fetch_addr;
         fv      <= enable & ~imem_wr;                  // a host write steals the memory port
@@ -701,6 +709,7 @@ module engine #(
             osr_cnt <= osrc_n;
             lc_en   <= lc_en_c;
             rx_en   <= rx_en_c;
+            if (rx_drop_c) rx_drop <= 1'b1;
             dcnt    <= delay_val;
             evt_set <= evs_c;
             evt_clr <= evc_c;
@@ -724,7 +733,7 @@ module engine #(
     pins_oe  = poe | lc_mask;
   end
 
-  assign status = {4'd0, rx_cnt, rx_err, rx_eof, rx_active, lc_en, rx_count_sat, 1'b0, tx_count,
+  assign status = {3'd0, rx_drop, rx_cnt, rx_err, rx_eof, rx_active, lc_en, rx_count_sat, 1'b0, tx_count,
                    crc_busy, lc_idle, stalled, ir_v,
                    {(8 - AW){1'b0}}, ir_pc};
   always @(*) begin

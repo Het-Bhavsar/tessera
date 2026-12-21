@@ -59,7 +59,8 @@ module tt_um_tessera_het (
 
   // ---------------- inputs ----------------
   wire [7:0] ui_s, uio_s, ui_s1, uio_s1;
-  sync2 #(.WIDTH(8)) u_sync_ui  (.clk(clk), .rst_n(rst_i), .d_async(ui_in),  .q(ui_s),  .q1(ui_s1));
+  // ui[1] is the host's CS_N: it reads 1 (not selected) during reset, so no frame starts at reset
+  sync2 #(.WIDTH(8), .RST_VAL(8'h02)) u_sync_ui  (.clk(clk), .rst_n(rst_i), .d_async(ui_in),  .q(ui_s),  .q1(ui_s1));
   sync2 #(.WIDTH(8)) u_sync_uio (.clk(clk), .rst_n(rst_i), .d_async(uio_in), .q(uio_s), .q1(uio_s1));
 
   reg  [7:1] uo_q;
@@ -68,7 +69,8 @@ module tt_um_tessera_het (
   wire [23:0] pins_in = {uio_s, uo_q, 1'b0, ui_s};
   // Engines get the first synchronizer stage and register the second stage locally, so no
   // logic hangs off one flop driving all three engines across the die (60 MHz, 16 Dec 2026).
-  // Each local copy holds exactly the same value as pins_in.
+  // Each local copy holds exactly the same value as pins_in (but for ui[1], which reads 1 here
+  // and 0 in the engines during reset and the 2 clocks after it, before any engine can run).
   wire [23:0] pins_s1 = {uio_s1, uo_q, 1'b0, ui_s1};
 
   // ---------------- timebase ----------------
@@ -230,6 +232,7 @@ module tt_um_tessera_het (
       wire [31:0]        instr;
       wire imem_we  = g_we && reg_addr == 7'h09 && imem_sel == g;
       wire restart  = g_we && reg_addr == 7'h07 && reg_wdata[8+g];
+      wire flush    = g_we && reg_addr == 7'h07 && reg_wdata[16+g];   // empty this engine's FIFOs
       // A push or pop happens only if this frame's status byte said the FIFO had room / data
       // (engines 0-2; see host_spi.v), so the host's view and the chip's action always agree.
       wire may_push = (g > 2) || host_status_q[7 - 2*(g % 3)];
@@ -252,7 +255,7 @@ module tt_um_tessera_het (
           .wdata(reg_wdata), .raddr(fetch_addr), .rdata(instr));
 
       engine #(.AW(IMEM_AW), .RXF_AW(g == 0 ? RXF_AW0 : RXF_AWN)) u_engine (
-          .clk(clk), .rst_n(rst_i), .enable(eng_en[g]), .restart(restart), .imem_wr(imem_we),
+          .clk(clk), .rst_n(rst_i), .enable(eng_en[g]), .restart(restart), .flush(flush), .imem_wr(imem_we),
           .fetch_addr(fetch_addr), .instr(instr), .pins_s1(pins_s1), .evt_in(evt),
           .evt_set(evt_set_all[g*8 +: 8]), .evt_clr(evt_clr_all[g*8 +: 8]),
           .cfg_pin(cfg_pin[g]), .cfg_side(cfg_side[g]), .cfg_shift(cfg_shift[g]),

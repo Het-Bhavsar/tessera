@@ -174,7 +174,8 @@ class Lockstep:
                 ("lcdiv", "lcdiv"), ("cpoly", "crc_poly"), ("cinit", "crc_init"),
                 ("ccfg", "crc_cfg"), ("cxor", "crc_xor"))}
         return EngineInputs(
-            enable=int(e.enable.value), restart=int(e.restart.value), imem_wr=int(e.imem_wr.value),
+            enable=int(e.enable.value), restart=int(e.restart.value), flush=int(e.flush.value),
+            imem_wr=int(e.imem_wr.value),
             imem_waddr=int(self.m.waddr.value), imem_wdata=int(self.m.wdata.value),
             now=int(e.now.value), pins_in=int(e.pins_in.value), evt_in=int(e.evt_in.value),
             cfg=cfg, tx_push=int(e.tx_push.value), tx_wdata=int(e.tx_wdata.value),
@@ -205,6 +206,7 @@ class Lockstep:
         got["lc_sbuf"], want["lc_sbuf"] = int(e.u_lc.sbuf.value), md.lc.sbuf
         got["tx_count"], want["tx_count"] = int(e.u_txf.count.value), md.txf.count
         got["rx_count"], want["rx_count"] = int(e.u_rxf.count.value), md.rxf.count
+        got["rx_dout"], want["rx_dout"] = int(e.rx_rdata.value), md.rxf.dout   # through the landing register
         pout, poe = md.pins(cfg)
         got["pins_out"], want["pins_out"] = int(e.pins_out.value), pout
         got["pins_oe"], want["pins_oe"] = int(e.pins_oe.value), poe
@@ -222,7 +224,7 @@ class Lockstep:
             self.prev = dict(instr=hex(md.instr), pc=md.ir_pc, ir=hex(md.ir), osr_cnt=md.osr_cnt, lc_cnt=md.lc.cnt,
                              lc_en=md.lc_en, tx=md.txf.count, crc_cnt=md.crc.cnt,
                              shift=hex(i.cfg["shift"]), lc=hex(i.cfg["lc"]), tx_push=i.tx_push,
-                             enable=i.enable, restart=i.restart, imem_wr=i.imem_wr,
+                             enable=i.enable, restart=i.restart, flush=i.flush, imem_wr=i.imem_wr,
                              rtl_can_push=str(self.e.lc_can_push.value), 
                              rtl_stall=str(self.e.stall.value), rtl_instr=str(self.e.instr.value),
                              rtl_oh=str(self.e.ir_oh.value), rtl_f3=str(self.e.f3.value), rtl_n=str(self.e.n.value),
@@ -265,6 +267,7 @@ async def test_lockstep_random_programs(dut):
             dut.uio_in.value = rng.getrandbits(8)
     cocotb.start_soon(wiggle())
 
+    patches = 0
     for p in range(PROGRAMS):
         await host.write(0x07, 0)                      # stop engine 0
         cfg = COVERAGE_CONFIG if p == 0 else random_config(rng)
@@ -285,10 +288,18 @@ async def test_lockstep_random_programs(dut):
                 await host.write(ereg(0, 0), rng.getrandbits(32))
             elif r < 0.7:
                 await host.read(ereg(0, 1))
-            elif r < 0.85:
+            elif r < 0.8:
                 await host.write(0x0A, rng.getrandbits(8))
-            else:
+            elif r < 0.9:
+                # hot patch: rewrite one word of the program while the engine is running it
+                # (the write takes the memory port for a clock; the engine refetches)
+                await host.write(0x08, rng.randrange(len(words)))
+                await host.write(0x09, random_program(rng, 3)[1])   # one random instruction
+                patches += 1
+            elif r < 0.95:
                 await host.start(0b0001)
+            else:                                      # flush the FIFOs, with or without a restart
+                await host.write(0x07, 1 | (rng.getrandbits(1) << 8) | (1 << 16))
         assert ls.mismatch is None, f"program {p}: RTL != model at cycle {ls.mismatch}"
         dut._log.info(f"program {p}: {len(words)} words, lockstep ok "
                       f"({ls.cycles} cycles, {ls.exec_cycles} instructions completed)")
@@ -297,6 +308,8 @@ async def test_lockstep_random_programs(dut):
              "stamp", "crcinit", "lc", "evt"]
     cover = dict(zip(names, ls.commits))
     dut._log.info(f"instructions completed per opcode: {cover}")
+    dut._log.info(f"program words rewritten while the engine ran: {patches}")
+    assert patches >= PROGRAMS // 2, "too few hot patches for a meaningful check"
     missing = [k for k, v in cover.items() if v < 20]
     assert not missing, f"coverage too low for {missing}"
     need = {(0, c) for c in range(8)} | {(9, f) for f in range(7)} | {(3, s) for s in range(8)} \

@@ -4,6 +4,7 @@
  *
  * Synchronous FIFO, 2**AW entries. Push when full and pop when empty are ignored.
  * dout shows the head entry (first-word fall-through).
+ * clr empties the FIFO (pointers and count to 0; a push or pop in the same clock is ignored).
  *
  * LAND = 1 (the 16-word RX FIFOs, 21 Dec 2026): a pushed word first lands in one register L and
  * is copied into mem the next clock, so din (the end of the engine's IN/shift path) drives 32
@@ -25,6 +26,7 @@ module fifo #(
     input  wire             push,
     input  wire [WIDTH-1:0] din,
     input  wire             pop,
+    input  wire             clr,     // synchronous flush (CTRL flush bits, 21 Dec 2026)
     output wire [WIDTH-1:0] dout,
     output wire             full,
     output wire             empty,
@@ -46,8 +48,8 @@ module fifo #(
   assign empty = (count == {(AW+1){1'b0}});
   assign dout  = (LAND != 0 && lpend && lidx == rptr) ? land : mem[rptr];
 
-  wire do_push = push & ~full;
-  wire do_pop  = pop & ~empty;
+  wire do_push = push & ~full & ~clr;
+  wire do_pop  = pop & ~empty & ~clr;
 
   integer i;
   always @(posedge clk) begin
@@ -77,6 +79,11 @@ module fifo #(
         2'b01:   count <= count - 1'b1;
         default: ;
       endcase
+      if (clr) begin
+        rptr  <= {AW{1'b0}};
+        wptr  <= {AW{1'b0}};
+        count <= {(AW+1){1'b0}};
+      end
     end
   end
 

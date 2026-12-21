@@ -105,7 +105,7 @@ Global:
 | 0x04 | GPIO_OUT | RW | pin vector bits, for pins no engine owns |
 | 0x05 | GPIO_OE | RW | pin vector bits (only uio 23:16 have output enables) |
 | 0x06 | PINS_IN | R | synchronized pin vector |
-| 0x07 | CTRL | RW | [3:0] engine enable; write [11:8] = 1 to restart engines (PC = 0, registers cleared) |
+| 0x07 | CTRL | RW | [3:0] engine enable; write [11:8] = 1 to restart engines (PC = 0, registers cleared); write [19:16] = 1 to flush an engine's buffers: TX and RX FIFOs emptied, the line coder and line decoder cleared as by `lc flush` / `lc rxclr` (VERSION 5; restart alone keeps them, so data can be queued before a start) |
 | 0x08 | IMEM_ADDR | RW | [7:0] address, [9:8] engine |
 | 0x09 | IMEM_DATA | W | write instruction, address auto-increments |
 | 0x0A | EVENTS | RW | 8 event lines |
@@ -118,7 +118,7 @@ Engine e (0 to NENG-1; NENG = 3, read CAPS) at base 0x10 × (e + 1). Configurati
 |---|---|---|---|
 | 0x0 | TXFIFO | W | push, if the frame's status byte showed space |
 | 0x1 | RXFIFO | R | pop, if the frame's status byte showed data |
-| 0x2 | STATUS | R | [7:0] PC, [8] valid, [9] stalled, [10] coder idle, [11] CRC busy, [14:12] TX count, [17:15] RX count (saturates at 7: 7 means 7 or more words waiting), [18] coder on, [19] RX active, [20] RX end of frame, [21] RX error, [27:22] RX bits waiting |
+| 0x2 | STATUS | R | [7:0] PC, [8] valid, [9] stalled, [10] coder idle, [11] CRC busy, [14:12] TX count, [17:15] RX count (saturates at 7: 7 means 7 or more words waiting), [18] coder on, [19] RX active, [20] RX end of frame, [21] RX error, [27:22] RX bits waiting, [28] RX word dropped: sticky, set when a non-blocking `push` met a full RX FIFO, cleared by restart (VERSION 5) |
 | 0x3 | PINCFG | W | [4:0] OUT_BASE, [9:5] OUT_COUNT, [14:10] IN_BASE, [19:15] SET_BASE, [22:20] SET_COUNT, [27:23] JMP_PIN |
 | 0x4 | SIDECFG | W | [4:0] SIDE_BASE, [7:5] SIDESET_BITS (0-4), [12:8] EDGE_PIN |
 | 0x5 | SHIFTCFG | W | [0] IN shift right, [1] OUT shift right, [2] autopush, [3] autopull, [9:4] PUSH_TH, [15:10] PULL_TH (0 = 32) |

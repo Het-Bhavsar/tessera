@@ -23,6 +23,8 @@ written from the protocol definitions, not from our RTL or tables.
 | ID, VERSION, CAPS, SCRATCH, TIMEBASE, GPIO, MISO idle | host interface | RTL | pass |
 | `host_status_byte` | host SPI v2: status byte on every frame (`10101001` at idle), a push into a full TX FIFO is refused and reported in the same frame, a pop of an empty RX FIFO likewise, words then flow through an echo engine | RTL | pass |
 | `quad_host_link` | quad host link (VERSION 5): HOSTCFG on and off, register reads and writes on 4 lanes, the status byte, gated push and pop of 18 words, lanes idle low | RTL | pass |
+| `reprogram_one_engine_while_others_run` | engine 1 loaded three times over the host link with no chip reset (SPI mode 0, UART, SPI mode 3 on the same pins: stop, load, flush, restart) while engine 0 keeps sending UART with every edge on its bit grid and engine 2 keeps receiving without loss | RTL | pass |
+| `rx_overflow_flag`, `rx_fifo_depths` | STATUS[28] set by a lost non-blocking push only, sticky, cleared by restart; CTRL flush empties the FIFOs; RX depth 16 on engine 0, 4 on engines 1-2 | RTL | pass |
 | `host_spi_fastest_sck` | 1,000 random scratch write/read pairs at SCK = clk/8, the v2 limit; every other test also runs at clk/8 | RTL | pass |
 | `uart_tx_exact_timing` | UART 8N1 TX; every edge on an exact BIT-clock grid (absolute-time I/O) | RTL | pass |
 | `uart_rx` | UART RX with mid-bit sampling via WAITT | RTL | pass |

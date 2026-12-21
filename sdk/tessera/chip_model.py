@@ -78,7 +78,7 @@ class ChipModel:
         return ((m.ir_pc & 0xFF) | m.ir_v << 8 | m.stalled << 9 | m.lc.idle() << 10
                 | int(m.crc.busy()) << 11 | m.txf.count << 12 | min(m.rxf.count, 7) << 15
                 | m.lc_en << 18 | rx.active << 19 | rx.eof << 20 | rx.err << 21
-                | (rx.rcnt & 63) << 22)
+                | (rx.rcnt & 63) << 22 | m.rx_drop << 28)
 
     def _engine_read(self, e, off):
         m, c = self.engines[e], self.cfg[e]
@@ -146,6 +146,7 @@ class ChipModel:
             m.step(EngineInputs(
                 enable=(self.eng_en >> e) & 1,
                 restart=int(g_we and addr == R_CTRL and (wdata >> (8 + e)) & 1),
+                flush=int(g_we and addr == R_CTRL and (wdata >> (16 + e)) & 1),
                 imem_wr=int(g_we and addr == R_IMEM_DATA and self.imem_sel == e),
                 imem_waddr=self.imem_addr, imem_wdata=wdata, now=self.now, pins_in=pins_in,
                 evt_in=self.evt, cfg=self._ecfg(e),

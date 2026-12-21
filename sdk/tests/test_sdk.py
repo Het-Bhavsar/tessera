@@ -149,3 +149,34 @@ def test_three_engines_at_once():
     assert rx.read(1) == b"\xc3"
     assert bytes(uart_decode(rec["tx"], tx.bit)[0]) == b"\x12\xef"
     assert spi_decode(rec["mosi"], rec["sck"]) == [0x96]
+
+
+def test_reprogram_engine_between_protocols():
+    """One engine, three protocols in a row, no chip reset: creating a driver stops the engine,
+    flushes what the last program left in its FIFOs and loads the new program. Another engine
+    keeps sending UART the whole time."""
+    dev = Tessera()
+    rec = Recorder(dev.model, {"u0": uo(1), "a": uo(4), "b": uo(5)})
+    wire(dev.model, uo(4), 5)                          # engine 1's data pin loops back to ui5
+    bg = UartTx(dev, 0, uo(1), baud=2_500_000)
+    bg.write(b"\x11")
+    spi = SpiHost(dev, 1, mosi=uo(4), sck=uo(5), miso=ui(5))
+    dev.push(1, 0x96 << 24)                            # raw push: its echo stays unread in RX
+    dev.wait(400)
+    assert dev.status(1)["rx_count"] == 1
+    cut1 = len(rec["a"])
+    bg.write(b"\x22")
+    uart = UartTx(dev, 1, uo(4), baud=2_000_000)       # same engine, same pin, new protocol
+    assert dev.status(1)["rx_count"] == 0, "the old program's unread word is gone"
+    uart.write(b"\x5a\xe1")
+    dev.wait(11 * uart.bit * 2)
+    cut2 = len(rec["a"])
+    bg.write(b"\x33")
+    spi = SpiHost(dev, 1, mosi=uo(4), sck=uo(5), miso=ui(5), mode=3)
+    assert spi.transfer(b"\xa5\x3c") == b"\xa5\x3c"
+    bg.write(b"\x44")
+    dev.wait(11 * bg.bit)
+    assert spi_decode(rec["a"][:cut1], rec["b"][:cut1]) == [0x96]
+    assert bytes(uart_decode(rec["a"][cut1:cut2], uart.bit)[0]) == b"\x5a\xe1"
+    assert spi_decode(rec["a"][cut2:], rec["b"][cut2:], cpol=1, cpha=1) == [0xA5, 0x3C]
+    assert bytes(uart_decode(rec["u0"], bg.bit)[0]) == b"\x11\x22\x33\x44"

@@ -67,7 +67,10 @@ class Fifo:
     def dout(self):
         return self.mem[self.rptr]
 
-    def clock(self, push, din, pop):
+    def clock(self, push, din, pop, clr=0):
+        if clr:                              # flush: empty, any push or pop this clock ignored
+            self.rptr = self.wptr = self.count = 0
+            return
         do_push = push and not self.full
         do_pop = pop and not self.empty
         if do_push:
@@ -294,6 +297,7 @@ class LineDec:
 class EngineInputs:
     enable: int = 0
     restart: int = 0
+    flush: int = 0
     imem_wr: int = 0
     imem_waddr: int = 0
     imem_wdata: int = 0
@@ -308,7 +312,7 @@ class EngineInputs:
 
 class EngineModel:
     STATE = ("fpc", "fv", "ir_pc", "ir_v", "ir", "ir_widx", "ir_wzero", "dcnt", "x", "y", "isr", "osr", "t", "stamp", "isr_cnt",
-             "osr_cnt", "pout", "poe", "lc_en", "rx_en", "stalled")
+             "osr_cnt", "pout", "poe", "lc_en", "rx_en", "stalled", "rx_drop")
 
     def __init__(self, aw=8, rx_depth=RX_FIFO_DEPTH):
         self.aw = aw
@@ -322,6 +326,7 @@ class EngineModel:
         self.x = self.y = self.isr = self.osr = self.t = self.stamp = 0
         self.isr_cnt, self.osr_cnt = 0, 32
         self.pout = self.poe = self.lc_en = self.rx_en = self.edge_prev = self.stalled = 0
+        self.rx_drop = 0                     # sticky: a non-blocking PUSH lost its word (STATUS[28])
         self.rx = LineDec()
         self.evt_set = self.evt_clr = 0
         self.txf, self.rxf = Fifo(2), Fifo(self.rx_depth)
@@ -377,7 +382,7 @@ class EngineModel:
         x, y, isr, osr, t = self.x, self.y, self.isr, self.osr, self.t
         isrc, osrc, pout, poe = self.isr_cnt, self.osr_cnt, self.pout, self.poe
         evs = evc = 0
-        tx_pop = rx_push = 0
+        tx_pop = rx_push = rx_drop_c = 0
         rx_din = self.isr
         crc_init = crc_load = lc_push = lc_flush = 0
         lc_en_c = self.lc_en
@@ -479,6 +484,7 @@ class EngineModel:
                     stall = 1
                 else:
                     rx_push, rx_din, isr, isrc = int(not self.rxf.full), self.isr, 0, 0
+                    rx_drop_c = int(self.rxf.full)
         elif op == OP_PULL:
             if not (bit(ins, 21) and self.osr_cnt < pull_th):
                 if self.txf.empty:
@@ -577,15 +583,15 @@ class EngineModel:
         else:
             tap_valid, tap_bit = self.lc.tap_valid, self.lc.tap_bit
         rx_pin = (c["lcdiv"] >> 16) & 31
-        rx.clock(self.rx_en, rx_clr and commit, c["lc"], c["lcdiv"] & 0xFFFF,
+        rx.clock(self.rx_en, (rx_clr and commit) or i.flush, c["lc"], c["lcdiv"] & 0xFFFF,
                  (c["lcdiv"] >> 16) & 0xFFFF, bit(i.pins_in, rx_pin) if rx_pin <= 23 else 0,
                  rx_take and commit, n)
         self.crc.clock(c["cpoly"], c["cinit"], c["ccfg"], crc_init and commit, lc_crctap,
                        tap_valid, tap_bit, crc_load and commit, ordered, n)
-        self.lc.clock(self.lc_en, lc_flush and commit, c["lc"], c["lcdiv"] & 0xFFFF,
+        self.lc.clock(self.lc_en, (lc_flush and commit) or i.flush, c["lc"], c["lcdiv"] & 0xFFFF,
                       lc_push and commit, ordered, n)
-        self.txf.clock(i.tx_push, i.tx_wdata, tx_pop and commit)
-        self.rxf.clock(rx_push and commit, rx_din, i.rx_pop)
+        self.txf.clock(i.tx_push, i.tx_wdata, tx_pop and commit, i.flush)
+        self.rxf.clock(rx_push and commit, rx_din, i.rx_pop, i.flush)
 
         # ---- program memory (synchronous read) and IR ----
         dout = self.instr                    # memory output this cycle (before the clock edge)
@@ -605,7 +611,7 @@ class EngineModel:
             self.fpc = self.fv = self.ir_v = self.dcnt = 0
             self.x = self.y = self.isr = self.osr = self.t = 0
             self.isr_cnt, self.osr_cnt, self.lc_en, self.stalled = 0, 32, 0, 0
-            self.rx_en = 0
+            self.rx_en = self.rx_drop = 0
             return
         ir_v0 = self.ir_v                    # registers update together: use pre-edge values below
         if redirect:
@@ -630,6 +636,7 @@ class EngineModel:
                 self.x, self.y, self.isr, self.osr, self.t = x, y, isr, osr, t
                 self.isr_cnt, self.osr_cnt, self.lc_en = isrc, osrc, lc_en_c
                 self.rx_en = rx_en_c
+                self.rx_drop |= rx_drop_c
                 self.dcnt = delay_val
                 self.evt_set, self.evt_clr = evs, evc
         elif i.enable and ir_v0 and self.dcnt != 0:

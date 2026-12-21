@@ -123,4 +123,5 @@ def decode_status(v):
     return dict(pc=v & 0xFF, valid=(v >> 8) & 1, stalled=(v >> 9) & 1, lc_idle=(v >> 10) & 1,
                 crc_busy=(v >> 11) & 1, tx_count=(v >> 12) & 7, rx_count=(v >> 15) & 7,
                 lc_on=(v >> 18) & 1, rx_active=(v >> 19) & 1, rx_eof=(v >> 20) & 1,
-                rx_err=(v >> 21) & 1, rx_bits=(v >> 22) & 63)
+                rx_err=(v >> 21) & 1, rx_bits=(v >> 22) & 63,
+                rx_dropped=(v >> 28) & 1)

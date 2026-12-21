@@ -101,12 +101,17 @@ class Tessera:
                 raise TesseraError(f"unknown engine register '{k}'")
             self.t.write(ereg(eng, CONFIG_REGS[k]), v)
 
-    def start(self, enable_mask, restart_mask=None):
-        """Enable engines; engines in restart_mask (default: the same) restart from PC 0."""
+    def start(self, enable_mask, restart_mask=None, flush_mask=0):
+        """Enable engines; engines in restart_mask (default: the same) restart from PC 0;
+        engines in flush_mask get both FIFOs emptied (a clean start for a new program)."""
         if restart_mask is None:
             restart_mask = enable_mask
         self.enabled = enable_mask
-        self.t.write(R_CTRL, (restart_mask << 8) | enable_mask)
+        self.t.write(R_CTRL, (flush_mask << 16) | (restart_mask << 8) | enable_mask)
+
+    def flush(self, mask):
+        """Empty the TX and RX FIFOs of the engines in mask; nothing else changes."""
+        self.t.write(R_CTRL, (mask << 16) | self.enabled)
 
     def stop(self, mask=None):
         self.enabled &= ~(mask if mask is not None else 0xF)

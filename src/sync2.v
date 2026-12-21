@@ -9,7 +9,8 @@
 `default_nettype none
 
 module sync2 #(
-    parameter integer WIDTH = 1
+    parameter integer WIDTH = 1,
+    parameter [WIDTH-1:0] RST_VAL = {WIDTH{1'b0}}   // value held during reset (an active-low select idles at 1)
 ) (
     input  wire             clk,
     input  wire             rst_n,
@@ -23,8 +24,8 @@ module sync2 #(
 
   always @(posedge clk) begin
     if (!rst_n) begin
-      s1 <= {WIDTH{1'b0}};
-      s2 <= {WIDTH{1'b0}};
+      s1 <= RST_VAL;
+      s2 <= RST_VAL;
     end else begin
       s1 <= d_async;
       s2 <= s1;

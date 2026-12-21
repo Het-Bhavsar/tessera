@@ -21,6 +21,9 @@ class Driver:
 
     def __init__(self, dev, eng):
         self.dev, self.eng = dev, eng
+        # A new driver takes the engine over: stop whatever ran there and flush its FIFOs and
+        # line buffers, so nothing the old program left behind reaches this protocol.
+        dev.start(dev.enabled & ~(1 << eng), restart_mask=0, flush_mask=1 << eng)
 
     def _start(self):
         self.dev.start(self.dev.enabled | 1 << self.eng, restart_mask=1 << self.eng)

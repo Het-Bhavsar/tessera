@@ -93,8 +93,13 @@ are the same. More detail on every row: [write-up](docs/writeup.md#4-protocols-d
 
 **How to check the ⭐ claim yourself.** The chip design was finished at commit `a9c56e8` (17 Dec).
 The commits that added the ⭐ protocols (`84d0d69`, `ce72130`, `0c990ba`, `4d7016e`) change no file in
-`src/`: run `git diff --stat <commit>^ <commit> -- src` and it prints nothing. The chip design changed
-twice after that, for speed and for the computer connection, never to add a protocol.
+`src/`: run `git diff --stat <commit>^ <commit> -- src` and it prints nothing. The chip design has changed
+since then for speed, for the computer connection and for buffers, never to add a protocol
+([list](docs/decisions.md)).
+
+**Switching protocols needs no reset.** One test loads a processor three times in a row (SPI, then
+UART, then SPI in another mode, on the same pins) while the other two keep sending and receiving
+without a glitch.
 
 ### What the signals look like
 

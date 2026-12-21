@@ -182,3 +182,30 @@ async def test_rx_fifo_depths(dut):
             await ClockCycles(dut.clk, 40)
         assert sent == depth + 3, (e, sent)         # + 2 in TX + 1 held by the engine (OSR)
         assert await host.drain(e, sent) == [0x5000_0000 + 0x100 * e + i for i in range(sent)]
+
+
+@cocotb.test()
+async def test_rx_overflow_flag(dut):
+    """STATUS[28]: a non-blocking push into a full RX FIFO loses its word and sets a sticky flag,
+    so the host can tell that data was lost; a blocking push never loses a word and never sets
+    it; restart clears it. CTRL[19:16] empties an engine's FIFOs (used between the two halves:
+    the first program's leftover words must not reach the second program's reader)."""
+    from tessera.asm import assemble
+    host = await reset(dut)
+    for kind, lost in (("noblock", 1), ("block", 0)):
+        await host.write(R_CTRL, 0b010 << 16)             # stop engine 1 and empty its FIFOs
+        assert (await host.read(ereg(1, E_STATUS)) >> 15) & 7 == 0, "flush empties the RX FIFO"
+        await host.write(R_IMEM_ADDR, 1 << 8)
+        for w in assemble(f"set x, 0\ntop: add x, 1\n mov isr, x\n push {kind}\n jmp top"):
+            await host.write(R_IMEM_DATA, w)
+        await host.write(R_CTRL, (0b010 << 8) | 0b010)
+        await ClockCycles(dut.clk, 200)                    # far more than 4 pushes
+        st = await host.read(ereg(1, E_STATUS))
+        assert (st >> 28) & 1 == lost, (kind, hex(st))
+        assert (st >> 15) & 7 == 4, "engine 1's RX FIFO is full (4 words)"
+        assert await host.drain(1, 4) == [1, 2, 3, 4], "the first 4 words are kept in order"
+        if lost:
+            await ClockCycles(dut.clk, 50)
+            assert (await host.read(ereg(1, E_STATUS)) >> 28) & 1 == 1, "sticky"
+            await host.write(R_CTRL, (0b010 << 8) | 0b000)   # restart, stopped
+            assert (await host.read(ereg(1, E_STATUS)) >> 28) & 1 == 0, "restart clears it"
