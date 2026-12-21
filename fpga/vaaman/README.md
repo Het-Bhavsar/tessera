@@ -17,7 +17,7 @@ PC ──USB── Pico 2 (host/pico2-bridge) ──SPI 7.5 MHz + reset── Va
 | Synthesis for Trion: maps to LUT4/FF/adders and **6 × EFX_RAM_5K**; about 17.4k LUT4 (15.5 % of the T120's 112,128 LEs), 4.7k FF (16-word RX FIFOs since 20 Dec; was ~14k LUT4, 3.3k FF) | `synth/` (Yosys `synth_efinix`), CI `fpga` | pass |
 | Bring-up script, run on the Python chip model (link, SPI, engines, internal loopback, jumper loopbacks) | `bringup/smoke.py --model --jumper`, CI `fpga` | pass |
 | Efinity place and route, timing at 60 MHz, Interface Designer script, bitstream | `efinity/` | run 21 Dec 2026 on Windows on main c773eff (Efinity 2026.2.305.1.7, not in CI): interface script, synthesis, place and route and bitstream pass; 18,130 LEs (16.17 %), 6 block RAMs. **Timing fails at 60 MHz**: setup slack −1.994 ns, Fmax 53.588 MHz (worst path `cfg_pin[2][11]` → engine 2 `pout[22]`, 14 logic levels). **48 MHz build (`gen_interface.py --mhz 48`) passes**: setup +2.403 ns, hold +0.307 ns; use it for bring-up (Ethernet needs 60). Reports: [21 Dec](efinity/timing-closure-2026-12-21.md), [20 Dec, main 2f36246](efinity/timing-closure-2026-12-20.md) |
-| On the board | `bringup/smoke.py --port …` | **not run yet** |
+| On the board | `bringup/smoke.py --port …` | **not run yet**. Prepared 21 Dec 2026: board boots Linux and is reachable over SSH, `vaaman-ctl` present, 48 MHz bitstream copied to it (MD5 checked), not loaded |
 
 ## Files
 
@@ -38,37 +38,39 @@ PC ──USB── Pico 2 (host/pico2-bridge) ──SPI 7.5 MHz + reset── Va
 Trion GPIO names are from Vicharak's [Vaaman pinout guide](https://docs.vicharak.in/_static/files/Vaaman0.3_Pinout_Guide_Rev0.3.pdf)
 (FPGA 40-pin header) and their Efinity demos (clock `GPIOR_188` into `PLL_BR2`; user LEDs on
 `GPIOT_RXN27`, `GPIOT_RXP27`, `GPIOT_RXP24`, `GPIOT_RXN24`). All 25 header GPIOs are used.
-**Before wiring:** find each GPIO name's header pin number in the pinout guide, and set the bank
-voltage jumpers (banks 1B, 1C, 2F) to **3.3 V**.
+Header pin numbers are from the same guide (board V0.3).
+**Before wiring**, with the power off: set both bank voltage jumpers (VCCIO2F and VCCIO1B_1C) to **3.3 V**,
+pins 1-2 of each 6-pin block (the default). The board has two 40-pin headers side by side: the FPGA's
+is the **outer** one, at the board edge; the inner one belongs to the RK3399. Pins 1 and 3 carry 5 V.
 
-| Signal | Trion GPIO | Mode | Pull | Connects to |
-|---|---|---|---|---|
-| `clk_ref` | `GPIOR_188` | pll_clkin | none | board 10 MHz oscillator |
-| `rst_n_pin` | `GPIOT_RXN29` | input | weak pullup | Pico 2 GP20 (optional) |
-| `ui_in[0]` | `GPIOL_72` | input | none | Pico 2 GP10 SCK |
-| `ui_in[1]` | `GPIOL_73` | input | none | Pico 2 GP11 CS_N |
-| `ui_in[2]` | `GPIOL_75` | input | none | Pico 2 GP2 MOSI lane 0 |
-| `ui_in[3]` | `GPIOR_168` | input | none | loopback from uo_out[1] |
-| `ui_in[4]` | `GPIOR_173` | input | none | loopback from uo_out[2] |
-| `ui_in[5]` | `GPIOR_174` | input | none | — |
-| `ui_in[6]` | `GPIOR_178` | input | none | — |
-| `ui_in[7]` | `GPIOR_183` | input | none | — |
-| `uo_out[0]` | `GPIOR_187` | output | none | Pico 2 GP6 MISO lane 0 |
-| `uo_out[1]` | `GPIOT_RXP28` | output | none | loopback to ui_in[3] |
-| `uo_out[2]` | `GPIOT_RXN28` | output | none | loopback to ui_in[4] |
-| `uo_out[3]` | `GPIOT_RXP29` | output | none | — |
-| `uo_out[4]` | `GPIOT_RXN27` | output | none | user LED |
-| `uo_out[5]` | `GPIOT_RXP27` | output | none | user LED |
-| `uo_out[6]` | `GPIOT_RXP24` | output | none | user LED |
-| `uo_out[7]` | `GPIOT_RXN24` | output | none | user LED |
-| `uio[0]` | `GPIOL_17` | inout | weak pullup | — |
-| `uio[1]` | `GPIOL_18` | inout | weak pullup | — |
-| `uio[2]` | `GPIOL_20` | inout | weak pullup | — |
-| `uio[3]` | `GPIOL_22` | inout | weak pullup | — |
-| `uio[4]` | `GPIOL_24` | inout | weak pullup | — |
-| `uio[5]` | `GPIOL_62` | inout | weak pullup | — |
-| `uio[6]` | `GPIOL_63` | inout | weak pullup | — |
-| `uio[7]` | `GPIOL_66` | inout | weak pullup | — |
+| Signal | Trion GPIO | Header pin | Mode | Pull | Connects to |
+|---|---|---|---|---|---|
+| `clk_ref` | `GPIOR_188` | — (on board) | pll_clkin | none | board 10 MHz oscillator |
+| `rst_n_pin` | `GPIOT_RXN29` | 23 | input | weak pullup | Pico 2 GP20 (optional) |
+| `ui_in[0]` | `GPIOL_72` | 10 | input | none | Pico 2 GP10 SCK |
+| `ui_in[1]` | `GPIOL_73` | 7 | input | none | Pico 2 GP11 CS_N |
+| `ui_in[2]` | `GPIOL_75` | 8 | input | none | Pico 2 GP2 MOSI lane 0 |
+| `ui_in[3]` | `GPIOR_168` | 29 | input | none | loopback from uo_out[1] |
+| `ui_in[4]` | `GPIOR_173` | 9 | input | none | loopback from uo_out[2] |
+| `ui_in[5]` | `GPIOR_174` | 11 | input | none | — |
+| `ui_in[6]` | `GPIOR_178` | 12 | input | none | — |
+| `ui_in[7]` | `GPIOR_183` | 14 | input | none | — |
+| `uo_out[0]` | `GPIOR_187` | 30 | output | none | Pico 2 GP6 MISO lane 0 |
+| `uo_out[1]` | `GPIOT_RXP28` | 5 | output | none | loopback to ui_in[3] |
+| `uo_out[2]` | `GPIOT_RXN28` | 6 | output | none | loopback to ui_in[4] |
+| `uo_out[3]` | `GPIOT_RXP29` | 24 | output | none | — |
+| `uo_out[4]` | `GPIOT_RXN27` | 13 | output | none | user LED |
+| `uo_out[5]` | `GPIOT_RXP27` | 15 | output | none | user LED |
+| `uo_out[6]` | `GPIOT_RXP24` | 16 | output | none | user LED |
+| `uo_out[7]` | `GPIOT_RXN24` | 18 | output | none | user LED |
+| `uio[0]` | `GPIOL_17` | 31 | inout | weak pullup | — |
+| `uio[1]` | `GPIOL_18` | 35 | inout | weak pullup | — |
+| `uio[2]` | `GPIOL_20` | 33 | inout | weak pullup | — |
+| `uio[3]` | `GPIOL_22` | 25 | inout | weak pullup | — |
+| `uio[4]` | `GPIOL_24` | 32 | inout | weak pullup | — |
+| `uio[5]` | `GPIOL_62` | 36 | inout | weak pullup | — |
+| `uio[6]` | `GPIOL_63` | 17 | inout | weak pullup | — |
+| `uio[7]` | `GPIOL_66` | 34 | inout | weak pullup | — |
 
 uo[7:4] sit on the header pins that also drive the board's user LEDs, so they show activity.
 The uio pull-ups are the FPGA's weak pull-ups: enough for chip-internal open-drain buses at low speed;
@@ -87,7 +89,36 @@ python3 gen_interface.py                      # pins.csv -> tessera_vaaman.peri.
 efx_run.py tessera_vaaman.xml --flow compile  # or open tessera_vaaman.xml in the Efinity IDE
 ```
 Check the timing report for the 60 MHz `clk` (the ASIC meets 62.1 MHz at its worst corner; the
-FPGA has its own margin). Program the board as Vicharak's docs describe.
+FPGA has its own margin). For bring-up use the 48 MHz build (`gen_interface.py --mhz 48`): the 60 MHz
+build fails timing today.
+
+### Loading the bitstream
+
+The Vaaman's own Linux (RK3399) loads the FPGA; no JTAG cable is needed. Copy
+`outflow/tessera_vaaman.hex` to the board and run there:
+
+```
+sudo vaaman-ctl -i tessera_vaaman.hex
+```
+
+The tool writes to the FPGA over `/dev/spidev0.0` and resets it through a GPIO, so expect to reload after
+every power cycle (TODO: confirm on the board). The alternative is Efinity's programmer with a USB-to-JTAG
+module on the 10-pin JTAG header.
+
+### Console without a screen or Ethernet
+
+A Pico 2 running Raspberry Pi's `debugprobe_on_pico2.uf2` works as the USB serial adapter
+(1,500,000 baud, 8N1). Used 21 Dec 2026 to log in and join Wi-Fi; after that SSH is enough.
+
+| RK3399 header (inner) | Pico 2 |
+|---|---|
+| 6 GND | pin 8 GND |
+| 8 board TX | pin 7 GP5 |
+| 10 board RX | pin 6 GP4 |
+
+Pins 2 and 4, next to them, carry 5 V. Power the Vaaman first and plug the Pico in after it has booted;
+unplug the Pico first when switching off. Press Enter to get the login prompt.
+Power the Vaaman from a USB-C PD or QC supply that gives 12 V, never a plain 5 V one.
 
 Without Efinity, everything else runs anywhere:
 
@@ -101,17 +132,22 @@ python3 fpga/vaaman/bringup/smoke.py --model --jumper        # the bring-up scri
 
 1. **Pico 2**: flash `tessera_bridge.uf2` (CI artifact of `pico2-bridge`, bridge 3). Wire GP10→ui[0] SCK,
    GP11→ui[1] CS_N, GP2→ui[2] MOSI, uo[0] MISO→GP6, GP20→rst_n_pin, GND↔GND
-   (`host/pico2-bridge/README.md`). Quad host link: also GP3-5→ui[5:7] and uo[5:7]→GP7-9. On the
+   (`host/pico2-bridge/README.md`): FPGA header pins 10, 7, 8, 30, 23 and 19 in that order. Quad host link: also GP3-5→ui[5:7] and uo[5:7]→GP7-9. On the
    Vaaman uo_out[5:7] go to user LEDs today: to use quad, move them to free header GPIOs in
    `pins.csv` / `efinity/gen_interface.py` (TODO: pick them from Vicharak's pinout guide).
-2. `python3 fpga/vaaman/bringup/smoke.py --port /dev/ttyACM0` checks, and records in
+2. `python3 fpga/vaaman/bringup/smoke.py --port /dev/ttyACM0` (add `--mhz 48` for the 48 MHz build)
+   checks, and records in
    `bringup_report.md`:
-   - link: bridge version, chip ID = `0x54455331`, VERSION = 3, CAPS = `0x10803`, status byte `xxxxxx01`;
+   - link: bridge version, chip ID = `0x54455331`, VERSION = 5, CAPS = `0x234803`, status byte `xxxxxx01`;
    - SPI at 1, 2, 4, 6 and 7.5 MHz, 2,000 random write/read pairs each, keeps the fastest clean rate;
    - the chip clock against the PC clock (60 MHz ± 1 %);
    - every engine runs an echo program from block RAM;
    - UART at 3 Mbaud from uo[1] read back by another engine inside the chip.
-3. Add a jumper **uo[1] (`GPIOT_RXP28`) → ui[3] (`GPIOR_168`)** and run with `--jumper`: UART at 1 and
+
+   Known issue: the script's first register reads use the bridge's default SCK, 7.5 MHz, above the 6 MHz
+   (clk/8) limit of the 48 MHz build, and can fail with good wiring. TODO: start at 1 MHz
+   (`SerialTransport(..., spi_hz=1_000_000)`).
+3. Add a jumper **uo[1] (`GPIOT_RXP28`, pin 5) → ui[3] (`GPIOR_168`, pin 29)** and run with `--jumper`: UART at 1 and
    3 Mbaud and Manchester at 20 Mchip/s through the real pads.
 4. Then the protocol demos: `python3 fpga/vaaman/capture/run.py --port /dev/ttyACM0 --la fx2lafw`
    records the pins with a logic analyzer (sigrok) and checks every capture with the SDK's
