@@ -383,3 +383,8 @@ class LiveReprogram:
             f"engine 1 SPI mode 0, UART, new line coding, SPI mode 3: {ok1}, reloads {ms} ms; meanwhile "
             f"engine 0 sent {len(data)} UART bytes (in order {ok0}, spacing within {off0:.0f} clocks), "
             f"engine 2 {len(counts)} LED frames (in order {ok2}, spacing within {off2:.0f} clocks)")
+
+
+# The demos added on 22 Dec 2026 (atlas line codes, newer protocols, the identifier) live in
+# demos_more.py and register themselves in DEMOS when it is imported.
+import demos_more  # noqa: E402,F401

@@ -12,7 +12,7 @@
 [![docs](../../workflows/docs/badge.svg)](../../actions/workflows/docs.yaml)
 
 [Interactive explainer](https://tessera-chip.github.io/) ([mirror](https://het-bhavsar.github.io/tessera/)) · [Write-up](docs/writeup.md) · [Architecture](docs/architecture.md) · [Instruction set](docs/isa.md) ·
-[Verification](docs/verification.md) · [Decisions](docs/decisions.md) · [FPGA](fpga/vaaman/README.md) · [SDK](sdk/README.md)
+[Verification](docs/verification.md) · [Decisions](docs/decisions.md) · [FPGA](fpga/README.md) · [SDK](sdk/README.md)
 
 </div>
 

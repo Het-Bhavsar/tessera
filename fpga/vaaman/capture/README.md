@@ -50,6 +50,24 @@ team wrote.
 | `three_at_once` | `uo[1]`, `uo[2]`, `uo[3]`, `uo[6]` | UART, SPI and WS2812 on three engines at once |
 | `live_reprogram` | `uo[1]`, `uo[2]`, `uo[4]`, `uo[5]`, `uo[6]` | engine 1 runs four protocols in a row on `uo[4]`/`uo[5]` (SPI mode 0, UART, the table-defined coding, SPI mode 3) with no chip reset, while engine 0 (UART) and engine 2 (WS2812) count without the host: no count missing, spacing even. `uo[2]` is high during each reload |
 
+Added on 22 Dec 2026 (`demos_more.py`). They pass on the chip model at 48 and 60 MHz; **none has run
+on the board yet.**
+
+| Demo | Pins recorded | What is checked | Needs |
+|---|---|---|---|
+| `line_fm0`, `line_miller`, `line_biphase_mark`, `line_diff_manchester`, `line_pwm_quarter`, `line_no_name_1537` | `uo[3]` | six line codes from the [Line Code Atlas](../../../docs/line-code-atlas.md), chip by chip against each code's definition; only the 16-bit table differs between them | analyzer only |
+| `midi` | `uo[1]` | two notes at 31,250 baud, the second on running status | analyzer only |
+| `lin_frame` | `uo[1]` | a LIN frame: a slave model checks sync, ID parity and checksum; the break must be at least 12.9 bit times | analyzer only |
+| `modbus_request` | `uo[1]` | a Modbus RTU request; a server model checks the CRC-16 the chip appended | analyzer only |
+| `i2s` | `uo[1]` SD, `uo[2]` BCLK, `uo[3]` WS | three stereo frames into a DAC model | analyzer only |
+| `mdio_write` | `uo[1]` MDC, `uio[0]` MDIO | a clause 22 write, decoded by a PHY model | the 4.7 kOhm pull-up on `uio[0]` |
+| `wiegand` | `uo[4]` D0, `uo[5]` D1 | a 26-bit card code: pulse widths, gaps and both parity bits | analyzer only |
+| `identify_fm0` | `uo[1]` | the chip stamps every edge of an FM0 frame, the SDK names the code and finds its table, the chip then receives a second frame with it; the analyzer's capture must give the same table | a jumper `uo[1]` to `ui[3]` |
+
+On the board `identify_fm0` runs slowly on purpose (60,000 clocks per chip): every edge time is one
+USB round trip to the PC.
+
+
 Not here, because a 24 MS/s analyzer cannot resolve them: USB full speed (12 Mbit/s) and
 10BASE-T (10 Mbit/s Manchester) need ≥ 100 MS/s; use a faster analyzer or the `--jumper` loopback
 checks in `smoke.py`.
