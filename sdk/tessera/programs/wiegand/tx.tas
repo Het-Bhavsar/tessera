@@ -1,0 +1,23 @@
+; Wiegand output (what a card reader sends to a door controller): two lines, D0 and D1, idle
+; high. A 0 is a low pulse on D0, a 1 is a low pulse on D1; PULSE clocks wide, the next pulse
+; GAP clocks after the end of the last one. BITS bits per code, first bit first.
+; Host word: the code in the top BITS bits (code << (32 - BITS)).
+; Needs: BITS, PULSE, GAP (each <= 65535). Config: SET base = D0, count 2 (D1 = D0 + 1),
+; OUT shift left.
+
+        set pins, 3             ; both lines high
+frame:  pull block
+        set y, BITS - 1
+        set t, 1
+bit:    out x, 1
+        jmp !x, zero
+        waitt PULSE             ; end of the gap (passes at once for the first bit)
+        set pins, 1             ; D1 low: a 1
+        jmp pulse
+zero:   waitt PULSE
+        set pins, 2             ; D0 low: a 0
+pulse:  waitt GAP               ; end of the pulse
+        set pins, 3
+        jmp y--, bit
+        waitt 0                 ; the gap after the last bit
+        jmp frame

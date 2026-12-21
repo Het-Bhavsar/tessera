@@ -1267,3 +1267,419 @@ class NecRx(Driver):
 
 __all__ = ["UartTx", "UartRx", "SpiHost", "I2cHost", "I2cBus", "SpiTarget", "JtagHost", "SwdHost", "Ps2Device", "Ps2Host", "CanTx", "CanRx", "UsbTx", "UsbRx", "EthTx", "EthRx", "Crc", "LineTx", "LineRx", "Ws2812", "DmxTx", "DmxRx", "OneWire", "Dali",
            "NecTx", "NecRx"]
+
+
+# ---------------- added 21 Dec 2026 (firmware only): MIDI, LIN, Modbus RTU, SMBus, I2S, MDIO,
+# ---------------- Wiegand, DHT22. No change to the Verilog.
+
+def exchange(dev, tx_eng, words, rx_eng, done, limit=20000):
+    """Push `words` to one engine while collecting words from another (or the same one),
+    until done(collected) is true. Neither FIFO can block the other."""
+    words, got = list(words), []
+    for _ in range(limit):
+        if not words and done(got):
+            return got
+        if dev.status(rx_eng)["rx_count"]:
+            got.append(dev.pop(rx_eng))
+        elif words and dev.status(tx_eng)["tx_count"] < 2:
+            dev.push(tx_eng, words.pop(0))
+    raise TesseraError("no answer on the wire")
+
+
+def midi_messages(data):
+    """Split a MIDI byte stream into messages (tuples starting with the status byte). Handles
+    running status, real-time bytes in the middle of a message, and system exclusive."""
+    length = {0x8: 2, 0x9: 2, 0xA: 2, 0xB: 2, 0xC: 1, 0xD: 1, 0xE: 2}
+    out, status, buf, sysex = [], None, [], None
+    for b in bytes(data):
+        if b >= 0xF8:                                   # real time: one byte, anywhere
+            out.append((b,))
+        elif b == 0xF0:
+            sysex, status = [b], None
+        elif b == 0xF7 and sysex is not None:
+            out.append(tuple(sysex + [b]))
+            sysex = None
+        elif sysex is not None and b < 0x80:
+            sysex.append(b)
+        elif b & 0x80:
+            status, buf, sysex = b, [], None
+        elif status is not None and status < 0xF0:
+            buf.append(b)
+            if len(buf) == length[status >> 4]:
+                out.append((status, *buf))
+                buf = []                                # running status: the status stays
+    return out
+
+
+class MidiOut(UartTx):
+    """MIDI out: a UART at 31,250 baud (1,920 clocks per bit at 60 MHz, exact), 8N1."""
+
+    BAUD = 31250
+
+    def __init__(self, dev, eng, tx):
+        super().__init__(dev, eng, tx, baud=self.BAUD)
+
+    def note_on(self, channel, note, velocity=64):
+        self.write([0x90 | channel, note, velocity])
+
+    def note_off(self, channel, note, velocity=0):
+        self.write([0x80 | channel, note, velocity])
+
+    def control(self, channel, controller, value):
+        self.write([0xB0 | channel, controller, value])
+
+
+class MidiIn(UartRx):
+    """MIDI in: the UART receiver at 31,250 baud; `messages` splits the bytes."""
+
+    def __init__(self, dev, eng, rx):
+        super().__init__(dev, eng, rx, baud=MidiOut.BAUD)
+
+    def messages(self, nbytes):
+        return midi_messages(self.read(nbytes))
+
+
+def lin_pid(ident):
+    """LIN protected identifier: the 6-bit ID with its two parity bits."""
+    p0 = (ident ^ ident >> 1 ^ ident >> 2 ^ ident >> 4) & 1
+    p1 = ~(ident >> 1 ^ ident >> 3 ^ ident >> 4 ^ ident >> 5) & 1
+    return (ident & 0x3F) | p0 << 6 | p1 << 7
+
+
+def lin_checksum(data, pid=None):
+    """LIN checksum over the data (classic) or the protected ID and the data (enhanced)."""
+    total = sum(bytes(data)) + (0 if pid is None else pid)
+    while total > 0xFF:
+        total = (total & 0xFF) + (total >> 8)
+    return 0xFF ^ total
+
+
+class LinMaster(Driver):
+    """LIN master. One engine sends the header (break, sync, protected ID) and, for frames the
+    master publishes, the data and checksum. A second engine listens on the bus through the
+    transceiver's RXD, so the master also hears what the slaves answer. TXD and RXD are
+    separate pins, as on every LIN transceiver."""
+
+    program, rx_program = "lin/master.tas", "dmx/rx.tas"    # the receiver reports the stop bit
+
+    def __init__(self, dev, eng, rx_eng, txd, rxd, baud=19200, break_bits=13, enhanced=True):
+        super().__init__(dev, eng)
+        self.rx = Driver(dev, rx_eng)
+        self.enhanced = enhanced
+        dev.load(eng, self.program, **self.defines(dev.clocks(baud), break_bits))
+        dev.configure(eng, **self.regs(txd))
+        dev.load(rx_eng, self.rx_program, BIT=dev.clocks(baud))
+        dev.configure(rx_eng, **self.rx_regs(rxd))
+        self.rx._start()
+        self._start()
+
+    @staticmethod
+    def defines(bit, break_bits=13):
+        return dict(BIT=bit, BRK=break_bits * bit, DEL=bit)
+
+    @staticmethod
+    def regs(txd):
+        return dict(pin=pincfg(out_base=txd, out_count=1, set_base=txd, set_count=1),
+                    shift=shiftcfg(out_right=1), mask=1 << txd)
+
+    @staticmethod
+    def rx_regs(rxd):
+        return dict(pin=pincfg(in_base=rxd), shift=shiftcfg(in_right=1))
+
+    @staticmethod
+    def words(ident, data=None, enhanced=True):
+        """Words for the sending engine: the header, plus data and checksum if given."""
+        pid = lin_pid(ident)
+        out = [0x100 | 0x55, pid]
+        if data is not None:
+            out += list(bytes(data)) + [lin_checksum(data, pid if enhanced else None)]
+        return out
+
+    @staticmethod
+    def parse(rxwords, enhanced=True):
+        """What the listening engine heard for one frame -> (id, data, checksum ok).
+        Its first word is the break: a zero byte with a low stop bit."""
+        ws = list(rxwords)
+        if (ws[0] >> 8) & 1 or ws[1] & 0xFF != 0x55:
+            raise TesseraError("LIN: no break and sync at the start of the frame")
+        pid = ws[2] & 0xFF
+        data, ck = bytes(w & 0xFF for w in ws[3:-1]), ws[-1] & 0xFF
+        return pid & 0x3F, data, ck == lin_checksum(data, pid if enhanced else None)
+
+    def _frame(self, words, ndata):
+        got = exchange(self.dev, self.eng, words, self.rx.eng, lambda g: len(g) >= ndata + 4)
+        return self.parse(got, self.enhanced)
+
+    def publish(self, ident, data):
+        """Send a whole frame. Returns it as heard back on the bus."""
+        return self._frame(self.words(ident, data, self.enhanced), len(data))
+
+    def subscribe(self, ident, ndata):
+        """Send a header and collect a slave's answer of `ndata` bytes."""
+        return self._frame(self.words(ident), ndata)
+
+
+class Modbus(Driver):
+    """Modbus RTU client (master), 8N2. The sending engine computes the CRC-16 as the bytes go
+    out, appends it and keeps 3.5 character times of silence. The receiving engine pushes each
+    byte, runs it through the CRC unit and reports the end of the frame with the CRC verdict.
+    Use an RS-485 transceiver with automatic direction control, or drive DE from a GPIO."""
+
+    program, rx_program = "modbus/tx.tas", "modbus/rx.tas"
+
+    def __init__(self, dev, eng, rx_eng, tx, rx, baud=115200):
+        super().__init__(dev, eng)
+        self.rx = Driver(dev, rx_eng)
+        d = self.defines(dev.clocks(baud))
+        dev.load(eng, self.program, **d)
+        dev.configure(eng, **self.regs(tx))
+        dev.load(rx_eng, self.rx_program, **d)
+        dev.configure(rx_eng, **self.rx_regs(rx))
+        self.rx._start()
+        self._start()
+
+    @staticmethod
+    def defines(bit):
+        gap = round(3.5 * 11 * bit)
+        if gap > 0xFFFF:
+            raise ValueError("this program covers 3.5 characters up to 65,535 clocks")
+        return dict(BIT=bit, GAP=gap)
+
+    @staticmethod
+    def _crc():
+        c = crc_regs("CRC-16/MODBUS")
+        return dict(cpoly=c["cpoly"], cinit=c["cinit"], ccfg=c["ccfg"], cxor=c["cxor"])
+
+    @classmethod
+    def regs(cls, tx):
+        return dict(pin=pincfg(out_base=tx, out_count=1, set_base=tx, set_count=1),
+                    shift=shiftcfg(out_right=1), mask=1 << tx, **cls._crc())
+
+    @classmethod
+    def rx_regs(cls, rx):
+        return dict(pin=pincfg(in_base=rx, jmp_pin=rx), shift=shiftcfg(in_right=1, out_right=1),
+                    **cls._crc())
+
+    @staticmethod
+    def words(frame):
+        """Words for the sending engine: the bytes without CRC, the last one flagged."""
+        frame = bytes(frame)
+        return list(frame[:-1]) + [0x100 | frame[-1]]
+
+    @staticmethod
+    def parse(rxwords):
+        """Receiver words -> (frame without its CRC bytes, CRC ok)."""
+        body = bytes(w & 0xFF for w in rxwords[:-1])
+        return body[:-2], rxwords[-1] == 0x100
+
+    def request(self, frame):
+        """Send a request (address, function, data: no CRC). Returns (answer, CRC ok)."""
+        got = exchange(self.dev, self.eng, self.words(frame), self.rx.eng,
+                       lambda g: bool(g) and g[-1] >= 0x100)
+        return self.parse(got)
+
+    def read_holding(self, unit, first, count):
+        ans, ok = self.request(bytes([unit, 3, first >> 8, first & 0xFF, count >> 8, count & 0xFF]))
+        if not ok or len(ans) != 3 + 2 * count or ans[1] != 3:
+            return None
+        return [ans[3 + 2 * i] << 8 | ans[4 + 2 * i] for i in range(count)]
+
+    def write_single(self, unit, reg, value):
+        req = bytes([unit, 6, reg >> 8, reg & 0xFF, value >> 8, value & 0xFF])
+        ans, ok = self.request(req)
+        return ok and ans == req
+
+
+class SmBus:
+    """SMBus on the I2C program, with packet error checking (PEC). The PEC is a CRC-8 over
+    every byte of the message; it is computed and checked by the CRC unit of a second
+    engine, not in Python."""
+
+    def __init__(self, dev, eng, crc_eng, sda, scl, hz=100_000):
+        self.bus = I2cBus(dev, eng, sda, scl, hz=hz)
+        self.crc = Crc(dev, crc_eng, "CRC-8/SMBUS")
+
+    def write_byte_data(self, addr7, command, value):
+        """Write Byte with PEC. True if every byte was acknowledged."""
+        msg = [addr7 << 1, command, value]
+        acks, _ = self.bus.transaction(addr7, write=bytes(msg[1:] + [self.crc.compute(msg)]))
+        return all(acks)
+
+    def read_data(self, addr7, command, nbytes=1):
+        """Read Byte (1) or Read Word (2) with PEC: (data, PEC ok), or None if not acknowledged."""
+        acks, data = self.bus.transaction(addr7, write=bytes([command]), read=nbytes + 1)
+        if not all(acks):
+            return None
+        msg = [addr7 << 1, command, addr7 << 1 | 1] + list(data)
+        return data[:nbytes], self.crc.compute(msg) == 0
+
+
+class I2sTx(Driver):
+    """I2S transmitter: BCLK and WS from the side-set pins (WS is the pin after BCLK), data
+    MSB first, 32 bits per channel. BCLK = clock / (2 * half); sample rate = BCLK / 64.
+    At 60 MHz, half = 10 gives 46,875 Hz (48 kHz exactly needs a 61.44 MHz clock)."""
+
+    program = "i2s/tx.tas"
+
+    def __init__(self, dev, eng, sd, bclk, half=10):
+        super().__init__(dev, eng)
+        self.sample_rate = dev.clock_hz / (2 * half) / 64
+        dev.load(eng, self.program, HALF=half)
+        dev.configure(eng, **self.regs(sd, bclk))
+        self._start()
+
+    @staticmethod
+    def regs(sd, bclk):
+        return dict(pin=pincfg(out_base=sd, out_count=1), side=sidecfg(base=bclk, bits=2),
+                    shift=shiftcfg(out_right=0, autopull=1, pull_th=32),
+                    mask=(1 << sd) | (3 << bclk))
+
+    def write(self, frames):
+        """frames: (left, right) pairs of 32-bit words."""
+        for left, right in frames:
+            self.dev.push(self.eng, left & 0xFFFFFFFF)
+            self.dev.push(self.eng, right & 0xFFFFFFFF)
+
+
+class Mdio(Driver):
+    """MDIO station (IEEE 802.3 clause 22): reads and writes the registers of Ethernet PHYs.
+    MDC at clock / (2 * half): 1.875 MHz at 60 MHz with half = 16 (the limit is 2.5 MHz)."""
+
+    program = "mdio/host.tas"
+
+    def __init__(self, dev, eng, mdc, mdio, half=16):
+        super().__init__(dev, eng)
+        dev.load(eng, self.program, HALF=half)
+        dev.configure(eng, **self.regs(mdc, mdio))
+        self._start()
+
+    @staticmethod
+    def regs(mdc, mdio):
+        return dict(pin=pincfg(out_base=mdio, out_count=1, set_base=mdio, set_count=1,
+                               in_base=mdio),
+                    side=sidecfg(base=mdc, bits=1),
+                    shift=shiftcfg(in_right=0, out_right=0, autopush=1, autopull=1,
+                                   push_th=8, pull_th=8),
+                    mask=(1 << mdio) | (1 << mdc), od=1 << mdio)
+
+    @staticmethod
+    def frame(phy, reg, value=None):
+        """The 8 bytes of a frame: a read if `value` is None (ones from the turnaround on)."""
+        if value is None:
+            head, value = 0b0110 << 12 | phy << 7 | reg << 2 | 0b11, 0xFFFF
+        else:
+            head = 0b0101 << 12 | phy << 7 | reg << 2 | 0b10
+        return bytes([0xFF] * 4 + [head >> 8, head & 0xFF, value >> 8, value & 0xFF])
+
+    def _xfer(self, data):
+        out = []
+        for b in data:
+            self.dev.push(self.eng, b << 24)
+            out.append(self.dev.drain(self.eng, 1)[0] & 0xFF)
+        return out
+
+    def read(self, phy, reg):
+        """Register value, or None if no PHY drove the turnaround bit low."""
+        got = self._xfer(self.frame(phy, reg))
+        return None if got[5] & 1 else got[6] << 8 | got[7]
+
+    def write(self, phy, reg, value):
+        self._xfer(self.frame(phy, reg, value))
+
+
+def wiegand26(facility, card):
+    """The 26-bit Wiegand code: even parity, 8-bit facility code, 16-bit card number, odd parity."""
+    body = (facility & 0xFF) << 16 | (card & 0xFFFF)
+    even = bin(body >> 12).count("1") & 1               # over the first 12 data bits
+    odd = 1 - (bin(body & 0xFFF).count("1") & 1)        # over the last 12
+    return even << 25 | body << 1 | odd
+
+
+class WiegandTx(Driver):
+    """Wiegand output, as a card reader sends it: a 50 us low pulse on D0 for a 0 or on D1 (the
+    pin after D0) for a 1, one bit every millisecond. `scale` divides the times (tests only)."""
+
+    program = "wiegand/tx.tas"
+
+    def __init__(self, dev, eng, d0, bits=26, scale=1):
+        super().__init__(dev, eng)
+        self.bits = bits
+        dev.load(eng, self.program, **self.defines(dev.clock_hz, bits, scale))
+        dev.configure(eng, **self.regs(d0))
+        self._start()
+
+    @staticmethod
+    def defines(clock_hz, bits=26, scale=1):
+        us = clock_hz / 1e6 / scale
+        return dict(BITS=bits, PULSE=round(50 * us), GAP=round(950 * us))
+
+    @staticmethod
+    def regs(d0):
+        return dict(pin=pincfg(set_base=d0, set_count=2), shift=shiftcfg(out_right=0),
+                    mask=3 << d0)
+
+    def send(self, code):
+        self.dev.push(self.eng, (code << (32 - self.bits)) & 0xFFFFFFFF)
+
+
+class Dht22(Driver):
+    """DHT22 / AM2302 temperature and humidity sensor on one open-drain pin with a pull-up.
+    `scale` divides the times (tests only)."""
+
+    program = "dht/host.tas"
+
+    def __init__(self, dev, eng, data, scale=1):
+        super().__init__(dev, eng)
+        dev.load(eng, self.program, **self.defines(dev.clock_hz, scale))
+        dev.configure(eng, **self.regs(data))
+        self._start()
+
+    @staticmethod
+    def defines(clock_hz, scale=1):
+        us = clock_hz / 1e6 / scale
+        return dict(START=round(1000 * us), TH=round(48 * us))
+
+    @staticmethod
+    def regs(data):
+        return dict(pin=pincfg(set_base=data, set_count=1, in_base=data),
+                    shift=shiftcfg(in_right=0), mask=1 << data, od=1 << data)
+
+    @staticmethod
+    def parse(words):
+        """(humidity in %, temperature in degrees C, checksum ok) from the two result words."""
+        raw, ck = words[0], words[1] & 0xFF
+        b = [(raw >> s) & 0xFF for s in (24, 16, 8, 0)]
+        t = ((b[2] & 0x7F) << 8 | b[3]) / 10
+        return (b[0] << 8 | b[1]) / 10, -t if b[2] & 0x80 else t, sum(b) & 0xFF == ck
+
+    def read(self):
+        self.dev.push(self.eng, 0)
+        return self.parse(self.dev.drain(self.eng, 2))
+
+
+class EdgeCapture(Driver):
+    """Stamp every edge on a pin with the chip's clock counter. With tessera.identify this
+    names an unknown line code and finds its table. `idle` is the line's level at rest."""
+
+    program = "capture/edges.tas"
+
+    def __init__(self, dev, eng, pin, idle=0):
+        super().__init__(dev, eng)
+        self.first_level = 1 - idle
+        dev.load(eng, self.program, FIRST=self.first_level)
+        dev.configure(eng, **self.regs(pin))
+        self._start()
+
+    @staticmethod
+    def regs(pin):
+        return dict(pin=pincfg(in_base=pin), side=sidecfg(edge_pin=pin))
+
+    def read(self, quiet=30):
+        """Edge times, until none arrives for about 2 * `quiet` host frames. Each word takes
+        one host frame, so edges may come about every 350 clocks on average on one lane."""
+        out = []
+        while True:
+            try:
+                out += self.dev.drain(self.eng, 1, tries=quiet)
+            except TesseraError:
+                return out

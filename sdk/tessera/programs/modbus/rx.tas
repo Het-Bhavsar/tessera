@@ -1,0 +1,32 @@
+; Modbus RTU receiver: 8N2 (or 8E1 with BITS = 9) bytes, each pushed to the host and fed
+; through the CRC unit. A frame ends after the line stays idle for about 3.5 character times
+; (GAP polls of 4 clocks each); the engine then pushes one more word:
+;   0x100 = frame end, CRC matched      0x101 = frame end, CRC wrong
+; Needs: BIT, GAP (<= 65535). Config: IN base = JMP pin = RX pin, IN and OUT shift right,
+; CRC-16/MODBUS. The CRC of a frame followed by its own CRC bytes is 0.
+
+        wait 1 pin 0            ; line idle
+frame:  crcinit
+        wait 0 pin 0            ; first start bit
+byte:   set t, BIT + BIT // 2   ; middle of data bit 0
+        set x, 7
+bit:    waitt BIT
+        in pins, 1
+        jmp x--, bit
+        in null, 24             ; byte in 7:0
+        mov osr, isr
+        out crc, 8
+        push block
+        waitt 0                 ; middle of the first stop bit
+        set y, GAP
+poll:   jmp pin, high
+        jmp byte                ; a start bit: the frame goes on
+high:   jmp y--, poll
+        mov x, crc              ; silence: the frame is over
+        jmp !x, good
+        set x, 0x101
+        jmp done
+good:   set x, 0x100
+done:   mov isr, x
+        push block
+        jmp frame

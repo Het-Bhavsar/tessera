@@ -1,0 +1,42 @@
+; Modbus RTU transmitter: 8N2 bytes, LSB first; the CRC-16 is computed by the CRC unit as
+; the bytes go out and the engine appends it (low byte first), then keeps the line silent
+; for GAP clocks (3.5 character times) so the next frame cannot start early.
+; Host word: bits 7:0 the byte; bit 8 = 1 on the last byte of the frame.
+; Needs: BIT, GAP (<= 65535). Config: OUT and SET base = TX pin (count 1), OUT shift right,
+; CRC-16/MODBUS (poly 0x8005, init 0xFFFF, reflected).
+
+        set pins, 1             ; idle (mark)
+frame:  crcinit
+next:   pull block
+        mov x, osr              ; keep the word
+        out crc, 8              ; the byte goes through the CRC, LSB first as on the wire
+        out y, 1                ; y = last-byte flag
+        mov osr, x
+        set t, 1
+        waitt BIT               ; passes at once
+        set pins, 0             ; start bit
+        set x, 7
+bit:    waitt BIT
+        out pins, 1
+        jmp x--, bit
+        waitt BIT
+        set pins, 1             ; stop bit 1
+        waitt BIT               ; stop bit 2
+        waitt 0
+        jmp !y, next
+        mov osr, crc            ; frame data done: send the CRC, low byte first
+        set y, 1
+cbyte:  waitt BIT               ; passes at once (T is the end of the last stop bit)
+        set pins, 0
+        set x, 7
+cbit:   waitt BIT
+        out pins, 1
+        jmp x--, cbit
+        waitt BIT
+        set pins, 1
+        waitt BIT
+        waitt 0
+        jmp y--, cbyte
+        waitt GAP               ; 3.5 characters of silence
+        waitt 0
+        jmp frame
