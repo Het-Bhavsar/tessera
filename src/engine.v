@@ -48,6 +48,10 @@ module engine #(
     input  wire [31:0]   cfg_crc_init,
     input  wire [31:0]   cfg_crc_cfg,
     input  wire [31:0]   cfg_crc_xor,
+`ifdef TESSERA_FPGA
+    input  wire [31:0]   cfg_pin_d,   // the values cfg_pin and cfg_crc_cfg take at the next
+    input  wire [31:0]   cfg_crc_d,   // clock edge (for the decoded copies below)
+`endif
     // host FIFOs
     input  wire          tx_push,
     input  wire [31:0]   tx_wdata,
@@ -112,6 +116,44 @@ module engine #(
     end
   endfunction
 
+`ifdef TESSERA_FPGA
+  // Shifts by a one-hot amount (AND-OR instead of five 2:1 stages).
+  function [23:0] shl24_oh(input [23:0] v, input [23:0] oh);
+    integer k;
+    begin
+      shl24_oh = 24'd0;
+      for (k = 0; k < 24; k = k + 1) shl24_oh = shl24_oh | ((v << k) & {24{oh[k]}});
+    end
+  endfunction
+
+  function [23:0] shr24_oh(input [23:0] v, input [23:0] oh);
+    integer k;
+    begin
+      shr24_oh = 24'd0;
+      for (k = 0; k < 24; k = k + 1) shr24_oh = shr24_oh | ((v >> k) & {24{oh[k]}});
+    end
+  endfunction
+
+  // OUT data before the pin shift: the low n bits (shift right) or the top n bits (shift left).
+  function [23:0] out24(input [31:0] v, input right, input [23:0] nm, input [31:0] nc_oh);
+    integer k;
+    reg [31:0] top;
+    begin
+      top = 32'd0;
+      for (k = 0; k < 32; k = k + 1) top = top | ((v >> k) & {32{nc_oh[k]}});
+      out24 = right ? (v[23:0] & nm) : top[23:0];
+    end
+  endfunction
+
+  // MOV operation (0 none, 1 invert, 2 reverse, 3 none), low 24 bits.
+  function [23:0] mov24(input [31:0] v, input [1:0] op);
+    integer k;
+    begin
+      for (k = 0; k < 24; k = k + 1) mov24[k] = (op == 2'd2) ? v[31-k] : (v[k] ^ (op == 2'd1));
+    end
+  endfunction
+`endif
+
   // ---------------- configuration fields ----------------
   wire [4:0] out_base  = cfg_pin[4:0];
   wire [4:0] out_count = cfg_pin[9:5];
@@ -131,6 +173,25 @@ module engine #(
   wire [4:0] lc_pin    = cfg_lc[25:21];
   wire       lc_diff   = cfg_lc[20];
   wire       lc_crctap = cfg_lc[26];
+
+`ifdef TESSERA_FPGA
+  // Decoded copies of PINCFG, written on the same edge as cfg_pin.
+  reg  [23:0] out_oh, in_oh;                             // one-hot OUT_BASE, IN_BASE
+  reg  [23:0] out_mask, set_mask;                        // pins of the OUT and SET groups
+  always @(posedge clk) begin
+    if (!rst_n) begin                                    // cfg_pin = 0
+      out_oh   <= 24'd1;
+      in_oh    <= 24'd1;
+      out_mask <= 24'd0;
+      set_mask <= 24'd0;
+    end else begin
+      out_oh   <= 24'd1 << cfg_pin_d[4:0];
+      in_oh    <= 24'd1 << cfg_pin_d[14:10];
+      out_mask <= shl24(mask24({1'b0, cfg_pin_d[9:5]}), cfg_pin_d[4:0]);
+      set_mask <= shl24(mask24({3'd0, cfg_pin_d[22:20]}), cfg_pin_d[19:15]);
+    end
+  end
+`endif
 
   // ---------------- state ----------------
   reg [4:0]    dcnt;
@@ -167,7 +228,12 @@ module engine #(
   reg          rx_drop_c;
 
   // ---------------- local pin synchronizer stage 2 ----------------
+`ifdef TESSERA_FPGA
+  // Keep one copy per engine: Efinity merged them, so one engine's flops drove another engine.
+  (* syn_preserve = "true" *) reg  [7:0]  ui_s2, uio_s2;
+`else
   reg  [7:0]  ui_s2, uio_s2;
+`endif
   always @(posedge clk) begin
     if (!rst_n) begin
       ui_s2  <= 8'd0;
@@ -213,6 +279,9 @@ module engine #(
   reg  [31:0] ir;
   reg  [5:0]  ir_n, ir_nc;          // n (1-32) and 32 - n
   reg  [31:0] ir_nmask;             // low n bits set
+`ifdef TESSERA_FPGA
+  reg  [31:0] ir_nc_oh;             // 32 - n, one-hot
+`endif
   reg  [4:0]  ir_widx;              // WAIT gpio/pin: absolute index into vpins (pin = IN_BASE + idx)
   reg         ir_wzero;             // WAIT pin past pin 23: reads 0
   reg  [13:0] ir_oh;                // opcode one-hot (bit k = opcode k; reserved 14-31 = none)
@@ -231,6 +300,9 @@ module engine #(
 
   crc_unit u_crc (
       .clk(clk), .rst_n(rst_n), .poly(cfg_crc_poly), .init_val(cfg_crc_init), .cfg(cfg_crc_cfg),
+`ifdef TESSERA_FPGA
+      .cfg_d(cfg_crc_d),
+`endif
       .xorout(cfg_crc_xor), .init_p(crc_init_c & commit), .use_tap(lc_crctap),
       .tap_valid(rx_crc ? rx_tap_valid : lc_tap_valid), .tap_bit(rx_crc ? rx_tap_bit : lc_tap_bit),
       .load(crc_load_c & commit),
@@ -271,7 +343,11 @@ module engine #(
 
   wire        exec = enable & ir_v & (dcnt == 5'd0);
 
+`ifdef TESSERA_FPGA
+  wire [23:0] pins_view = shr24_oh(pins_in, in_oh);
+`else
   wire [23:0] pins_view = shr24(pins_in, in_base);
+`endif
   wire        pull_due  = autopull & (osr_cnt >= pull_th);
 
   reg         stall, jump, cond;
@@ -590,6 +666,54 @@ module engine #(
 
   end
 
+`ifdef TESSERA_FPGA
+  // ---------------- pin writes, FPGA form ----------------
+  // Same function as pout_n / poe_n / pout_next in the ASIC form, arranged for the Trion, where
+  // every one of the worst 60 MHz paths ended at pout or poe (21 Dec 2026,
+  // fpga/vaaman/efinity/timing-closure-60mhz.md): two shifters in series, then the late selects.
+  // Here each source has its own shifter, shift amounts are one-hot flops, and `commit` (after
+  // `stall`, the latest signal) drives only the last 2:1 select.
+
+  reg  [31:0] mv_reg;                                    // MOV sources that are plain registers
+  always @(*) begin
+    case (ir[16:14])
+      3'd1:    mv_reg = x;
+      3'd2:    mv_reg = y;
+      3'd3:    mv_reg = isr;
+      3'd4:    mv_reg = osr;
+      3'd5:    mv_reg = now;
+      default: mv_reg = stamp;
+    endcase
+  end
+  wire        is_mov   = ir_oh[OH_MOV];
+  wire        is_set   = ir_oh[OH_SET];
+  wire        mv_pins  = is_mov & (ir[16:14] == 3'd0);
+  wire        mv_crc   = is_mov & (ir[16:14] == 3'd6);
+  wire        mv_other = is_mov & (ir[16:14] != 3'd0) & (ir[16:14] != 3'd6);
+
+  // pull_due with an empty TX FIFO stalls, so tx_empty does not matter here.
+  wire [23:0] od_osr   = out24(osr,     out_right, ir_nmask[23:0], ir_nc_oh);
+  wire [23:0] od_txf   = out24(tx_dout, out_right, ir_nmask[23:0], ir_nc_oh);
+  wire [23:0] pd_out   = shl24_oh(pull_due ? od_txf : od_osr, out_oh);
+  wire [23:0] pd_reg   = shl24_oh(mov24(mv_reg, ir[18:17]), out_oh);
+  wire [23:0] pd_pins  = shl24_oh(mov24({8'd0, pins_view}, ir[18:17]), out_oh);
+  wire [23:0] pd_crc   = shl24_oh(mov24(crc_result, ir[18:17]), out_oh);
+  wire [23:0] pd_set   = shl24({8'd0, imm16}, set_base);
+  wire [23:0] pd       = (pd_out  & {24{is_out}})  | (pd_reg & {24{mv_other}}) |
+                         (pd_pins & {24{mv_pins}}) | (pd_crc & {24{mv_crc}}) | (pd_set & {24{is_set}});
+
+  wire        wr_out   = ((is_out | is_mov | is_set) & (f3 == 3'd0));
+  wire        wr_oe    = (is_out & (f3 == 3'd4)) | (is_mov & (f3 == 3'd6)) | (is_set & (f3 == 3'd3));
+  wire [23:0] pw_mask  = is_set ? set_mask : out_mask;
+  wire [23:0] pout_hit = pw_mask & ~side_mask & {24{wr_out}};      // side-set wins over a pin write
+  wire [23:0] poe_hit  = pw_mask & {24{wr_oe}};
+  wire [23:0] pout_alt = (pout & ~side_mask) | (side_pins & side_mask);
+  // side-set applies whenever the instruction is presented, even while stalled
+  wire [23:0] pout_next = (pout_alt & ~(pout_hit & {24{commit}})) | (pd & pout_hit & {24{commit}});
+  wire [23:0] poe_next  = (poe & ~poe_hit) | (pd & poe_hit);       // written only on commit
+  wire        _unused_pw = &{pout_n, poe_n, cfg_pin_d[31:23], 1'b0};
+`endif
+
   // ---------------- pipeline: fetch and IR ----------------
   // IR frees when empty, or when its instruction commits without a redirect (the next
   // instruction then waits in IR through the delay cycles, as before the pipeline).
@@ -610,9 +734,11 @@ module engine #(
   wire       fill_pin = (instr[20:18] == 3'd1);                       // WAIT src = pin (IN_BASE-relative)
   wire [5:0] fill_sum = {1'b0, in_base} + {1'b0, instr[4:0]};
 
+`ifndef TESSERA_FPGA
   // side-set applies whenever the instruction is presented, even while stalled
   wire [23:0] pout_base = commit ? pout_n : pout;
   wire [23:0] pout_next = (sbits != 3'd0) ? ((pout_base & ~side_mask) | (side_pins & side_mask)) : pout_base;
+`endif
 
   // ---------------- state update ----------------
   always @(posedge clk) begin
@@ -623,6 +749,9 @@ module engine #(
       ir_n      <= 6'd32;
       ir_nc     <= 6'd0;
       ir_nmask  <= 32'hFFFF_FFFF;
+`ifdef TESSERA_FPGA
+      ir_nc_oh  <= 32'd1;
+`endif
       ir_pc     <= {AW{1'b0}};
       ir_v      <= 1'b0;
       ir_widx   <= 5'd0;
@@ -684,6 +813,9 @@ module engine #(
           ir_n     <= fill_n;
           ir_nc    <= 6'd32 - fill_n;
           ir_nmask <= 32'hFFFF_FFFF >> (6'd32 - fill_n);
+`ifdef TESSERA_FPGA
+          ir_nc_oh <= 32'd1 << (6'd32 - fill_n);
+`endif
           ir_pc    <= fpc;
           ir_v     <= 1'b1;
           ir_widx  <= fill_pin ? fill_sum[4:0] : instr[4:0];
@@ -696,7 +828,11 @@ module engine #(
         if (exec) begin
           pout <= pout_next;
           if (commit) begin
+`ifdef TESSERA_FPGA
+            poe     <= poe_next;
+`else
             poe     <= poe_n;
+`endif
             x       <= x_n;
             y       <= y_n;
             x_zero  <= (x_n == 32'd0);

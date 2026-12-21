@@ -360,6 +360,8 @@ class LiveReprogram:
         runs = [(sig["a"][s:e], sig["b"][s:e]) for s, e in zip(downs, ups[1:] + [len(load)])]
         line = [c for k in range(32) for c in ([1, 0] if 0xDEADBEEF >> k & 1 else [0, 1])]
         got = chips(runs[2][0], self.chip)
+        if got[:63] != line[:63]:               # the first chip is at the idle level: no edge to see
+            got = [line[0]] + got
         ok1 = [bytes(spi_decode(*runs[0])) == self.spi0,
                bytes(uart_decode(runs[1][0], self.bit1)[0]) == self.uart_bytes,
                got[:63] == line[:63],                  # the last chip runs into the idle level
