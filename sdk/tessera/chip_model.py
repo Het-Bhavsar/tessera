@@ -13,7 +13,7 @@ clk/16; ModelTransport adds that time (tessera.transport) so polling loops behav
     m.uo_out        # bit 1 now high (outputs are registered: one clock of latency)
 """
 
-from .engine_model import M24, M32, EngineInputs, EngineModel
+from .engine_model import M24, M32, RX_FIFO_DEPTH, RX_FIFO_DEPTH_OTHERS, EngineInputs, EngineModel
 from .regs import (CONFIG_REGS, E_RX, E_STATUS, E_TX, ID_VALUE, R_CAPS, R_CTRL, R_EVT,
                    R_GPIO_IN, R_GPIO_OE, R_GPIO_OUT, R_ID, R_IMEM_ADDR, R_IMEM_DATA, R_SCRATCH,
                    R_TIME, R_VERSION, VERSION_VALUE, R_HOSTCFG)
@@ -34,7 +34,8 @@ class ChipModel:
 
     # ---------------- state ----------------
     def reset(self):
-        self.engines = [EngineModel(self.aw) for _ in range(self.neng)]
+        self.engines = [EngineModel(self.aw, RX_FIFO_DEPTH if e == 0 else RX_FIFO_DEPTH_OTHERS)
+                        for e in range(self.neng)]
         self.cfg = [{k: 0 for k in CFG_KEYS} for _ in range(self.neng)]
         self.now = 0
         self.scratch = self.gpio_out = self.gpio_oe = self.eng_en = 0
@@ -124,7 +125,7 @@ class ChipModel:
                          R_SCRATCH: self.scratch, R_GPIO_OUT: self.gpio_out,
                          R_GPIO_OE: self.gpio_oe, R_GPIO_IN: pins_in, R_CTRL: self.eng_en,
                          R_IMEM_ADDR: self.imem_sel << 8 | self.imem_addr, R_EVT: self.evt,
-                         R_CAPS: 1 << 17 | 1 << 16 | (4 << 12) | (self.aw << 8) | self.neng,
+                         R_CAPS: 2 << 20 | 1 << 17 | 1 << 16 | (4 << 12) | (self.aw << 8) | self.neng,
                          R_HOSTCFG: self.quad_en}.get(addr, 0)
 
         out = oe = own = 0

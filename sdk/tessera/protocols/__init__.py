@@ -679,6 +679,13 @@ class UsbTx(Driver):
         self.send({"ACK": 0x2, "NAK": 0xA, "STALL": 0xE}[name])
 
 
+def need_deep_rx(dev, eng, who):
+    """USB and Ethernet receivers need the 16-word RX FIFO, which only engine 0 has."""
+    if dev.rx_fifo_words(eng) < 16:
+        raise TesseraError(f"{who} needs a 16-word RX FIFO: use engine 0 "
+                           f"(engine {eng} has {dev.rx_fifo_words(eng)} words)")
+
+
 class UsbRx(Driver):
     """USB 1.x/2.0 packet receiver, low or full speed: the line decoder undoes NRZI and bit
     stuffing with clock recovery; whole packets, up to the 64-byte full-speed maximum (see
@@ -690,6 +697,7 @@ class UsbRx(Driver):
 
     def __init__(self, dev, eng, pin, speed="full"):
         super().__init__(dev, eng)
+        need_deep_rx(dev, eng, "UsbRx")
         self.bit = dev.clocks(UsbTx.SPEEDS[speed])
         dev.load(eng, self.program)
         dev.configure(eng, **self.regs(pin, self.bit))
@@ -841,6 +849,7 @@ class EthRx(Driver):
     def __init__(self, dev, eng, pin, whole=False):
         super().__init__(dev, eng)
         self.whole = whole
+        need_deep_rx(dev, eng, "EthRx")
         self.program = "eth/rx_full.tas" if whole else "eth/rx.tas"
         dev.load(eng, self.program)
         dev.configure(eng, **self.regs(pin))

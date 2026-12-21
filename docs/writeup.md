@@ -35,7 +35,7 @@ because the decoder reads the same table as the coder, anything Tessera can send
 ![Block diagram](images/architecture.png)
 
 Three engines (a parameter) share 24 pins, a 32-bit timebase and 8 event lines. Each engine has a
-256 × 32 IHP SRAM for its program, X/Y/ISR/OSR/T registers, side-set and delay, a 2-word TX FIFO and a 16-word RX FIFO,
+256 × 32 IHP SRAM for its program, X/Y/ISR/OSR/T registers, side-set and delay, a 2-word TX FIFO and an RX FIFO (16 words on engine 0, 4 on engines 1 and 2),
 a line coder, a line decoder with clock recovery and a CRC unit. A host (a Raspberry Pi Pico 2 on the
 demo board) loads programs and moves data over SPI. The host link (v2) returns a status byte with every
 engine's FIFO flags in each 40-bit frame and performs the frame's push or pop only if that byte allowed
@@ -202,7 +202,7 @@ the real layout flow, and the team reviewed it. Entry by entry: [ai-use.md](ai-u
   a 1-chip coding (NRZ/NRZI) it decodes idle chips until end of frame (firmware frames by length or
   CRC). No hardware USB EOP detection.
 - Host link: ~5.5 Mbit/s of payload over SPI v2 on one lane, ~18.5 Mbit/s on the quad link
-  (VERSION 5, opt-in, borrows ui[7:5] and uo[7:5]). Each engine's RX FIFO is 16 words, so a whole
+  (VERSION 5, opt-in, borrows ui[7:5] and uo[7:5]). Engine 0's RX FIFO is 16 words (engines 1 and 2: 4), so a whole
   USB packet (up to the 64-byte maximum) streams to the host on one lane; whole 10BASE-T frames
   (up to 1,518 bytes) need the quad link, and on one lane the receiver keeps each frame's first 64
   bytes with its length and FCS check ([decisions](decisions.md), 18 and 20 Dec).

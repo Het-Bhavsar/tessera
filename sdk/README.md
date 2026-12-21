@@ -70,7 +70,8 @@ Vaaman FPGA build once the bridge exists.
   outside SCK up to 2.5 MHz (3 clocks of input synchronizer per edge) and holds 2 reply bytes.
 - At 400 kHz the host cannot feed `I2cBus` one command per byte, so SCL pauses (held low)
   between bytes; inside a byte the timing is exact. At 100 kHz there are no pauses.
-- The RX FIFO is 16 words. `UsbRx` receives whole packets (up to 64 data bytes; keep reading while
+- The RX FIFO is 16 words on engine 0 and 4 on engines 1-2; `UsbRx` and `EthRx` need engine 0.
+  `UsbRx` receives whole packets (up to 64 data bytes; keep reading while
   the packet arrives). `EthRx(..., whole=True)` receives whole frames after `dev.set_quad()` (quad
   host link, ~104 clocks per access); plain `EthRx` reports each frame's first 64 bytes, its length
   and the FCS check, on either link.

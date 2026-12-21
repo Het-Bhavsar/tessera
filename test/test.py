@@ -23,7 +23,8 @@ async def test_id_and_version(dut):
     assert caps & 0xF == 3, "expected 3 engines"
     assert (caps >> 8) & 0xF in (4, 8), "program address bits"
     assert (caps >> 16) & 1 == 1, "host SPI v2 status byte"
-    assert (caps >> 12) & 0xF == 4, "16-word RX FIFOs"
+    assert (caps >> 12) & 0xF == 4, "engine 0: 16-word RX FIFO"
+    assert (caps >> 20) & 0xF == 2, "engines 1 and 2: 4-word RX FIFOs"
     assert (caps >> 17) & 1 == 1, "quad host link"
 
 
@@ -155,3 +156,29 @@ async def test_host_spi_fastest_sck(dut):
         assert await host.read(R_ID) == ID_VALUE
     finally:
         tessera_host.SCK_HALF = old
+
+
+@cocotb.test()
+async def test_rx_fifo_depths(dut):
+    """Engine 0's RX FIFO holds 16 words, engines 1 and 2 hold 4 (21 Dec 2026): an echo program
+    on each moves pushed words into RX until it is full; then it holds one more (blocked on push)
+    and the TX FIFO fills (2 more)."""
+    from tessera.asm import assemble
+    host = await reset(dut)
+    prog = assemble("top: pull block\n mov isr, osr\n push block\n jmp top")
+    for e in range(3):
+        await host.write(R_IMEM_ADDR, e << 8)
+        for w in prog:
+            await host.write(R_IMEM_DATA, w)
+    await host.write(R_CTRL, 0x107)
+    for e, depth in ((0, 16), (1, 4), (2, 4)):
+        sent = 0
+        for i in range(depth + 4):
+            # one frame per word: the status byte says whether the push landed (TX had room)
+            await host.write(ereg(e, E_TX), 0x5000_0000 + 0x100 * e + i)
+            if not host.tx_space(host.last_status, e):
+                break
+            sent += 1
+            await ClockCycles(dut.clk, 40)
+        assert sent == depth + 3, (e, sent)         # + 2 in TX + 1 held by the engine (OSR)
+        assert await host.drain(e, sent) == [0x5000_0000 + 0x100 * e + i for i in range(sent)]

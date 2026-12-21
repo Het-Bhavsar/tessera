@@ -44,7 +44,8 @@ def bit(v, i):
     return (v >> i) & 1
 
 
-RX_FIFO_DEPTH = 16   # words; must match RXF_AW in src/tt_um_tessera_het.v (TX FIFO: 2)
+RX_FIFO_DEPTH = 16   # words, engine 0; must match RXF_AW0 in src/tt_um_tessera_het.v (TX FIFO: 2)
+RX_FIFO_DEPTH_OTHERS = 4   # engines 1 and 2 (RXF_AWN), since 21 Dec 2026
 
 
 # ---------------------------------------------------------------- FIFO
@@ -309,8 +310,9 @@ class EngineModel:
     STATE = ("fpc", "fv", "ir_pc", "ir_v", "ir", "ir_widx", "ir_wzero", "dcnt", "x", "y", "isr", "osr", "t", "stamp", "isr_cnt",
              "osr_cnt", "pout", "poe", "lc_en", "rx_en", "stalled")
 
-    def __init__(self, aw=8):
+    def __init__(self, aw=8, rx_depth=RX_FIFO_DEPTH):
         self.aw = aw
+        self.rx_depth = rx_depth
         self.mem = [0] * (1 << aw)
         self.written = set()                 # addresses the host has written (others read as X on silicon)
         self.instr = 0                       # memory output (synchronous read of fpc)
@@ -322,7 +324,7 @@ class EngineModel:
         self.pout = self.poe = self.lc_en = self.rx_en = self.edge_prev = self.stalled = 0
         self.rx = LineDec()
         self.evt_set = self.evt_clr = 0
-        self.txf, self.rxf = Fifo(2), Fifo(RX_FIFO_DEPTH)
+        self.txf, self.rxf = Fifo(2), Fifo(self.rx_depth)
         self.crc, self.lc = Crc(), LineCoder()
 
     # outputs (combinational from state)

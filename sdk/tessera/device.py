@@ -52,6 +52,7 @@ class Tessera:
             raise TesseraError(f"no Tessera found (ID {ident:#010x})")
         return dict(id="TES1", version=ver, engines=caps & 0xF, program_words=1 << ((caps >> 8) & 0xF),
                     rx_fifo_words=1 << ((caps >> 12) & 0xF), status_byte=bool((caps >> 16) & 1),
+                    rx_fifo_words_others=1 << ((caps >> 20) & 0xF),
                     quad_link=bool((caps >> 17) & 1))
 
     def set_quad(self, on=True):
@@ -64,6 +65,11 @@ class Tessera:
             self.t.set_quad(bool(on))         # writes HOSTCFG in the old mode, then switches
         else:
             self.t.write(R_HOSTCFG, int(bool(on)))
+
+    def rx_fifo_words(self, eng):
+        """RX FIFO depth of one engine: 16 for engine 0, 4 for the others (CAPS)."""
+        caps = self.t.read(R_CAPS)
+        return 1 << (((caps >> 12) if eng == 0 else (caps >> 20)) & 0xF)
 
     def time(self):
         return self.t.read(0x02)

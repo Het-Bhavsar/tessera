@@ -6,7 +6,7 @@ Changes after the freeze go in `docs/decisions.md` with a reason.
 ## Engine model
 
 Each engine has X, Y (32-bit scratch), ISR and OSR (32-bit shift registers with bit counters),
-T (32-bit time target), PC, a 2-entry TX FIFO (host → engine) and a 16-entry RX FIFO (engine → host; 2 entries before VERSION 4),
+T (32-bit time target), PC, a 2-entry TX FIFO (host → engine) and an RX FIFO (engine → host) of 16 entries on engine 0 and 4 on engines 1-2 (2 entries before VERSION 4),
 a CRC unit and a line coder. A stalled instruction retries every clock.
 
 **Cycle rules (v0.1, 16 Dec 2026; deterministic, never data-dependent):**
@@ -109,7 +109,7 @@ Global:
 | 0x08 | IMEM_ADDR | RW | [7:0] address, [9:8] engine |
 | 0x09 | IMEM_DATA | W | write instruction, address auto-increments |
 | 0x0A | EVENTS | RW | 8 event lines |
-| 0x0B | CAPS | R | [3:0] engines, [11:8] program address bits (4 = 16 words flop build, 8 = 256 words SRAM build), [15:12] RX FIFO address bits (4 = 16 words), [16] status byte (host SPI v2), [17] quad host link |
+| 0x0B | CAPS | R | [3:0] engines, [11:8] program address bits (4 = 16 words flop build, 8 = 256 words SRAM build), [15:12] engine 0's RX FIFO address bits (4 = 16 words), [16] status byte (host SPI v2), [17] quad host link, [23:20] RX FIFO address bits of engines 1+ (2 = 4 words) |
 | 0x0C | HOSTCFG | RW | [0] quad host link: from the next frame, 4 lanes each way (MOSI lanes 3:1 = ui[7:5], MISO lanes 3:1 = uo[7:5]); engines lose uo[7:5] while it is set |
 
 Engine e (0 to NENG-1; NENG = 3, read CAPS) at base 0x10 × (e + 1). Configuration registers are write-only:

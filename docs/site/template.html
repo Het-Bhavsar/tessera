@@ -361,7 +361,7 @@ footer .wrap { border-top: 1px solid var(--line); padding-top: 20px; display: fl
         <tr><th scope="row">Receiving</th><td>Fixed in each block</td><td>Written as a program</td><td class="us">The same table read backwards, with clock recovery</td></tr>
         <tr><th scope="row">Protocol engines</th><td>One fixed block per protocol</td><td>12 state machines on the RP2350 (3 blocks of 4)</td><td class="us">3 processors, each with its own line coder and checksum unit</td></tr>
         <tr><th scope="row">Program space</th><td>None</td><td>32 instructions per block, shared by its 4 state machines</td><td class="us">256 instructions for each processor</td></tr>
-        <tr><th scope="row">Receive buffer</th><td>Fixed per block</td><td>4 words per state machine (8 if the send side is given up)</td><td class="us">16 words per processor, enough to receive a whole USB packet while the computer reads it</td></tr>
+        <tr><th scope="row">Receive buffer</th><td>Fixed per block</td><td>4 words per state machine (8 if the send side is given up)</td><td class="us">16 words on the first processor, enough to receive a whole USB packet while the computer reads it; 4 on the others</td></tr>
         <tr><th scope="row">A protocol it was not built for</th><td>A new chip, or slow software toggling pins</td><td>A new program</td><td class="us">A new program and table values</td></tr>
       </tbody>
     </table>

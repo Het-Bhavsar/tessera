@@ -35,13 +35,18 @@ module tt_um_tessera_het (
   localparam IMEM_AW = 8;   // IHP SRAM: 256 words per engine
 `endif
 
-  localparam RXF_AW = 4;    // RX FIFO 16 words per engine (TX stays 2)
+  // RX FIFOs (TX stays 2 words): engine 0 has 16 words, enough for whole USB packets and, on the
+  // quad host link, whole Ethernet frames; engines 1 and 2 have 4. Three 16-word FIFOs filled the
+  // die to 74 % and placement failed (CI c446d98, 21 Dec 2026, decisions.md).
+  localparam RXF_AW0 = 4;
+  localparam RXF_AWN = 2;
 
   localparam [31:0] ID_VALUE      = 32'h5445_5331;  // "TES1"
   localparam [31:0] VERSION_VALUE = 32'h0000_0005;   // 5: quad host link (4: 16-word RX FIFOs, 3: SPI v2)
-  // [17] quad host link, [16] host status byte, [15:12] RX FIFO address bits,
-  // [11:8] program address bits, [3:0] engines
-  localparam [31:0] CAPS_VALUE    = (32'd1 << 17) | (32'd1 << 16) | (RXF_AW << 12) | (IMEM_AW << 8) | NENG;
+  // [23:20] RX FIFO address bits of engines 1+, [17] quad host link, [16] host status byte,
+  // [15:12] RX FIFO address bits of engine 0, [11:8] program address bits, [3:0] engines
+  localparam [31:0] CAPS_VALUE    = (RXF_AWN << 20) | (32'd1 << 17) | (32'd1 << 16) | (RXF_AW0 << 12) |
+                                    (IMEM_AW << 8) | NENG;
 
   // ---------------- reset ----------------
   // rst_n is registered twice before anything uses it (a reset synchronizer, 2 clocks of latency).
@@ -246,7 +251,7 @@ module tt_um_tessera_het (
           .clk(clk), .rst_n(rst_i), .we(imem_we), .waddr(imem_addr[IMEM_AW-1:0]),
           .wdata(reg_wdata), .raddr(fetch_addr), .rdata(instr));
 
-      engine #(.AW(IMEM_AW), .RXF_AW(RXF_AW)) u_engine (
+      engine #(.AW(IMEM_AW), .RXF_AW(g == 0 ? RXF_AW0 : RXF_AWN)) u_engine (
           .clk(clk), .rst_n(rst_i), .enable(eng_en[g]), .restart(restart), .imem_wr(imem_we),
           .fetch_addr(fetch_addr), .instr(instr), .pins_s1(pins_s1), .evt_in(evt),
           .evt_set(evt_set_all[g*8 +: 8]), .evt_clr(evt_clr_all[g*8 +: 8]),
