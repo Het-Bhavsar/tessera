@@ -11,7 +11,7 @@
 [![pico2-bridge](../../workflows/pico2-bridge/badge.svg)](../../actions/workflows/pico2-bridge.yaml)
 [![docs](../../workflows/docs/badge.svg)](../../actions/workflows/docs.yaml)
 
-[Interactive explainer](https://het-bhavsar.github.io/tessera/) ([mirror](https://htmlpreview.github.io/?https://github.com/Het-Bhavsar/tessera/blob/main/docs/site/index.html)) · [Write-up](docs/writeup.md) · [Architecture](docs/architecture.md) · [Instruction set](docs/isa.md) ·
+[Interactive explainer](https://tessera-chip.github.io/) ([mirror](https://het-bhavsar.github.io/tessera/)) · [Write-up](docs/writeup.md) · [Architecture](docs/architecture.md) · [Instruction set](docs/isa.md) ·
 [Verification](docs/verification.md) · [Decisions](docs/decisions.md) · [FPGA](fpga/vaaman/README.md) · [SDK](sdk/README.md)
 
 </div>
