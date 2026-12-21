@@ -1,0 +1,18 @@
+; Script player: replaces the host computer. It pushes COUNT words from its own memory (words
+; SCRIPT and up), waits PERIOD times 65,536 clocks and starts again. With the LINK register
+; carrying its output to another engine's TX FIFO, that engine's command-driven program (I2C,
+; 1-Wire, SWD, JTAG, UART ...) runs its commands from memory, with nobody outside the chip.
+; Needs: COUNT, SCRIPT (word address), PERIOD (1-65535; 1 = 1.09 ms at 60 MHz).
+
+again:  set y, SCRIPT
+        set x, COUNT - 1
+next:   ld isr, [y++]
+        push block
+        jmp x--, next
+        set x, PERIOD - 1
+        set t, 0
+pause:  waitt 0xFFFF
+        set tadd, 1
+        jmp x--, pause
+        waitt 0
+        jmp again

@@ -1683,3 +1683,98 @@ class EdgeCapture(Driver):
                 out += self.dev.drain(self.eng, 1, tries=quiet)
             except TesseraError:
                 return out
+
+
+# ---------------- added 22 Dec 2026: programs that need the data memory and links of ISA v1
+
+class I2cEeprom(Driver):
+    """The chip as an I2C EEPROM (24C02 style, 256 bytes) on its own: after `__init__` no host
+    access is needed. The contents are the engine's memory words 128-191."""
+
+    program = "emulate/i2c_eeprom.tas"
+    DATA_WORD = 128
+
+    def __init__(self, dev, eng, sda, addr=0x50, contents=b""):
+        super().__init__(dev, eng)
+        self.dev.load(eng, self.program, ADDR=addr)
+        dev.load_data(eng, self.DATA_WORD, bytes(contents).ljust(256, b"\xff"))
+        dev.configure(eng, **self.regs(sda))
+        self._start()
+
+    @staticmethod
+    def regs(sda):
+        """SDA on pin `sda`, SCL on the next pin."""
+        return dict(pin=pincfg(out_base=sda, out_count=1, set_base=sda, set_count=1, in_base=sda,
+                               jmp_pin=sda + 1),
+                    shift=shiftcfg(in_right=0, out_right=0), mask=1 << sda, od=1 << sda)
+
+
+class SpiFlash(Driver):
+    """The chip as a small SPI NOR flash (mode 0; commands 0x9F and 0x03) on its own. Contents:
+    768 bytes at addresses 256-1023."""
+
+    program = "emulate/spi_flash.tas"
+    BASE = 256
+
+    def __init__(self, dev, eng, mosi, miso, cs, jedec=(0xEF, 0x40, 0x10), contents=b""):
+        """SCK is the pin after MOSI."""
+        super().__init__(dev, eng)
+        dev.load(eng, self.program, CS=cs)
+        dev.load_data(eng, 63, bytes(jedec) + b"\0")
+        dev.load_data(eng, self.BASE // 4, bytes(contents).ljust(768, b"\xff"))
+        dev.configure(eng, **self.regs(mosi, miso, cs))
+        self._start()
+
+    @staticmethod
+    def regs(mosi, miso, cs):
+        return dict(pin=pincfg(out_base=miso, out_count=1, in_base=mosi, jmp_pin=cs),
+                    shift=shiftcfg(in_right=0, out_right=0), mask=1 << miso)
+
+
+class AutoRateRx(Driver):
+    """Receive a line code at a bit rate nobody gave: the engine times the preamble and writes
+    its own LC_DIV. `per`: chips from one rising preamble edge to the next (2, 4 or 8).
+    receive(n) returns (clocks per chip, words)."""
+
+    program = "line/autorate_rx.tas"
+
+    def __init__(self, dev, eng, pin, code="manchester", per=2, align=1, eof_n=3, idle=0):
+        super().__init__(dev, eng)
+        dev.load(eng, self.program, **self.defines(pin, per, align, eof_n))
+        dev.configure(eng, **self.regs(pin, code, idle))
+        self._start()
+
+    @staticmethod
+    def defines(pin, per, align, eof_n):
+        return dict(PER=per, LOG=(8 * per).bit_length() - 1, RXCFG=rxcfg(pin, align=align, eof_n=eof_n))
+
+    @staticmethod
+    def regs(pin, code, idle=0):
+        return dict(pin=pincfg(in_base=pin), side=sidecfg(edge_pin=pin), shift=shiftcfg(in_right=1),
+                    lc=lccfg(code, 31, idle=idle))
+
+    def receive(self, nwords):
+        got = self.dev.drain(self.eng, nwords + 1)
+        return got[0], got[1:]
+
+
+class StandaloneLogger:
+    """All three engines, no host: engine 2 plays an I2C read from its memory every `period_ms`,
+    engine 0 runs it on the bus, engine 1 prints the bytes as hex text on a UART. The LINK
+    register carries engine 2 -> engine 0 -> engine 1. After `__init__` the host can go away."""
+
+    def __init__(self, dev, sda, scl, tx, addr7, reg, nbytes, baud=115200, hz=400_000, period_ms=100):
+        cmds = [w for w, _ in I2cBus.commands(addr7, write=bytes([reg]), read=nbytes)]
+        ms = dev.clock_hz / 1000
+        bus, log, play = Driver(dev, 0), Driver(dev, 1), Driver(dev, 2)
+        dev.load(0, I2cBus.program, H=dev.clocks(2 * hz))
+        dev.configure(0, **I2cBus.regs(sda, scl))
+        dev.load(1, "standalone/hexlog.tas", BIT=dev.clocks(baud), SKIP=3, COUNT=nbytes)
+        dev.configure(1, **DmxTx.regs(tx))
+        dev.load(2, "standalone/player.tas", COUNT=len(cmds), SCRIPT=64,
+                 PERIOD=max(1, round(period_ms * ms / 65536)))
+        dev.load_data(2, 64, b"".join(w.to_bytes(4, "little") for w in cmds))
+        dev.link({2: 0, 0: 1})
+        for d in (log, bus, play):
+            d._start()
+

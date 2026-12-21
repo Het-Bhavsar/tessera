@@ -14,7 +14,7 @@
 
 from .asm import assemble, assemble_file
 from .regs import (CONFIG_REGS, E_RX, E_STATUS, E_TX, ID_VALUE, R_CAPS, R_CTRL, R_EVT,
-                   R_GPIO_IN, R_GPIO_OE, R_GPIO_OUT, R_ID, R_IMEM_ADDR, R_IMEM_DATA, R_VERSION, R_HOSTCFG,
+                   R_GPIO_IN, R_GPIO_OE, R_GPIO_OUT, R_ID, R_IMEM_ADDR, R_IMEM_DATA, R_VERSION, R_HOSTCFG, R_LINK,
                    decode_status, ereg)
 from .transport import ModelTransport, SerialTransport
 
@@ -30,6 +30,7 @@ class Tessera:
     def __init__(self, transport=None):
         self.t = transport or ModelTransport()
         self.enabled = 0
+        self.program_len = {}                    # words loaded per engine (load_data checks it)
 
     @classmethod
     def serial(cls, port, **kw):
@@ -89,6 +90,7 @@ class Tessera:
             words = assemble_file(program, **defines)
         if len(words) > PROGRAM_WORDS:
             raise TesseraError(f"program has {len(words)} words; an engine holds {PROGRAM_WORDS}")
+        self.program_len[eng] = len(words)
         self.t.write(R_IMEM_ADDR, eng << 8)
         burst = getattr(self.t, "burst", None)
         if burst:
@@ -97,6 +99,27 @@ class Tessera:
             for w in words:
                 self.t.write(R_IMEM_DATA, w)
         return words
+
+    def load_data(self, eng, word_addr, data):
+        """Write bytes into an engine's memory from word `word_addr` on (byte 0 = bits 7:0, as
+        `ldb` sees them). Programs read them with ld / ldb. Load the program first."""
+        data = bytes(data)
+        data += b"\0" * (-len(data) % 4)
+        if word_addr < self.program_len.get(eng, 0):
+            raise TesseraError(f"data at word {word_addr} would overwrite the program "
+                               f"({self.program_len[eng]} words)")
+        if word_addr + len(data) // 4 > PROGRAM_WORDS:
+            raise TesseraError(f"{len(data)} bytes at word {word_addr} do not fit in {PROGRAM_WORDS} words")
+        self.t.write(R_IMEM_ADDR, eng << 8 | word_addr)
+        for k in range(0, len(data), 4):
+            self.t.write(R_IMEM_DATA, int.from_bytes(data[k:k + 4], "little"))
+
+    def link(self, routes):
+        """Engine links: {source engine: destination engine}. The source's RX FIFO then feeds the
+        destination's TX FIFO inside the chip; the host no longer sees either side. {} = none."""
+        if not (self.t.read(R_CAPS) >> 19) & 1:
+            raise TesseraError("this chip has no engine links (VERSION < 6)")
+        self.t.write(R_LINK, sum((dst + 1) << (2 * src) for src, dst in routes.items()))
 
     def configure(self, eng, **regs):
         """Write engine configuration registers: pin side shift mask od lc lcdiv cpoly cinit

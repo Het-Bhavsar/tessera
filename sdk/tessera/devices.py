@@ -1389,3 +1389,61 @@ class Dht22Sensor(Device):
         self._p = v
         self.drive[self.net] = self._out
 
+
+class I2cHostDevice(Device):
+    """An outside I2C host (controller) on an open-drain bus: runs the transactions queued with
+    `run(ops)` and never looks at what the chip is. ops: ("start",), ("w", byte), ("r", nack),
+    ("stop",). Bits change in the middle of SCL low and are sampled in the middle of SCL high.
+    `results` collects one list per transaction: True/False for each written byte (acknowledged
+    or not), the value of each byte read."""
+
+    def __init__(self, sda, scl, half):
+        super().__init__()
+        self.sda, self.scl, self.half = sda, scl, half
+        self.queue, self.results = [], []
+        self._ev, self._t, self._cur, self._bits = [], 0, None, []
+        self.drive = {sda: None, scl: None}
+
+    def run(self, ops):
+        self.queue.append(list(ops))
+
+    def busy(self):
+        return bool(self.queue) or bool(self._ev)
+
+    def _plan(self, ops):
+        h, q, t, ev = self.half, self.half // 2, self.half, []
+        for op in ops:
+            if op[0] == "start":                    # SDA high, SCL high, SDA falls, SCL falls
+                ev += [(t + q, "sda", None), (t + h, "scl", None), (t + 2 * h, "sda", 0),
+                       (t + 3 * h, "scl", 0)]
+                t += 3 * h
+            elif op[0] == "stop":
+                ev += [(t + q, "sda", 0), (t + h, "scl", None), (t + 2 * h, "sda", None)]
+                t += 4 * h
+            else:
+                w = op[0] == "w"
+                bits = _bits_msb(op[1], 8) + [1] if w else [1] * 8 + [op[1]]
+                for k, b in enumerate(bits):
+                    ev += [(t + q, "sda", None if b else 0), (t + h, "scl", None),
+                           (t + h + q, "sample", (op[0], k)), (t + 2 * h, "scl", 0)]
+                    t += 2 * h
+        return ev
+
+    def clock(self, lv, now):
+        if not self._ev:
+            if not self.queue:
+                return
+            self._ev, self._t, self._cur = self._plan(self.queue.pop(0)), 0, []
+            self.results.append(self._cur)
+        while self._ev and self._ev[0][0] <= self._t:
+            _, kind, v = self._ev.pop(0)
+            if kind == "sample":
+                op, k = v
+                self._bits = ([] if k == 0 else self._bits) + [lv[self.sda]]
+                if k == 8:
+                    self._cur.append(self._bits[8] == 0 if op == "w"
+                                     else int("".join(map(str, self._bits[:8])), 2))
+            else:
+                self.drive[getattr(self, kind)] = v
+        self._t += 1
+

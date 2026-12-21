@@ -1,0 +1,101 @@
+; The chip pretends to be an I2C EEPROM (24C02 style, 256 bytes), with no host involved: the
+; contents live in the engine's own memory (bytes 512-767, words 128-191), next to this program.
+;   write: START, address + W, byte pointer, data ... (the pointer counts up and wraps at 256)
+;   read:  START, address + R, data ... from the pointer on, until the host answers NACK
+;   random read: write the pointer, repeated START, read
+; Other addresses are not acknowledged. The host computer can load or read back the contents
+; through the program-memory port before the engine starts.
+; Needs: ADDR (7-bit I2C address).
+; Config: IN, OUT and SET base = SDA (count 1), SCL = SDA + 1 = JMP_PIN, shifts left,
+; ODMASK = PINMASK = SDA. No clock stretching: SCL up to 400 kHz at 48-60 MHz.
+
+.define DATA 512                ; byte address of the contents
+.define FIRST 127               ; word 127: 1 while the next byte written is the pointer
+
+        set pins, 1             ; SDA released
+        set pindirs, 1
+        set y, 0                ; y holds the byte pointer throughout
+
+; ---- bus idle: START is SDA falling while SCL is high ----
+idle:   set pins, 1
+        wait 1 pin 0
+        wait 0 pin 0
+        jmp pin, start
+        jmp idle
+start:  wait 0 pin 1
+        set x, 7
+abit:   wait 1 pin 1            ; address byte
+        in pins, 1
+        wait 0 pin 1
+        jmp x--, abit
+        mov x, isr
+        and x, 255
+        xor x, ADDR * 2         ; 0 = our address, write; 1 = our address, read
+        jmp !x, wr
+        sub x, 1
+        jmp !x, rd
+        jmp idle                ; not for us: no ACK
+
+; ---- write: pointer first, then data ----
+wr:     set x, 1
+        st [FIRST], x           ; the first byte is the pointer
+ack:    set pins, 0             ; ACK
+        wait 1 pin 1
+        wait 0 pin 1
+        set pins, 1
+        wait 1 pin 1            ; first bit of a byte, or STOP / repeated START
+        mov x, pins             ; SDA and SCL in one look
+        in x, 1
+        and x, 1
+        jmp !x, low
+high:   mov x, pins             ; sampled 1: SDA falling now would be a repeated START
+        and x, 3
+        xor x, 3
+        jmp !x, high
+        xor x, 1
+        jmp !x, start
+        jmp rest
+low:    mov x, pins             ; sampled 0: SDA rising now would be a STOP
+        and x, 3
+        xor x, 2
+        jmp !x, low
+        xor x, 1
+        jmp !x, idle
+rest:   set x, 6                ; the other seven bits
+rbit:   wait 1 pin 1
+        in pins, 1
+        wait 0 pin 1
+        jmp x--, rbit
+        ld x, [FIRST]
+        jmp !x, data
+        mov y, isr              ; the pointer
+        and y, 255
+        set x, 0
+        st [FIRST], x
+        jmp ack
+data:   stb [y + DATA], isr
+        add y, 1
+        and y, 255
+        jmp ack
+
+; ---- read: bytes from the pointer on, MSB first ----
+rd:     set pins, 0             ; ACK our address
+        wait 1 pin 1
+        wait 0 pin 1
+rbyte:  ldb x, [y + DATA]
+        add y, 1
+        and y, 255
+        shl x, 24
+        mov osr, x
+        set x, 7
+tbit:   out pins, 1             ; SDA changes while SCL is low
+        wait 1 pin 1
+        wait 0 pin 1
+        jmp x--, tbit
+        set pins, 1             ; release SDA for the host's ACK
+        wait 1 pin 1
+        mov x, pins
+        and x, 1
+        wait 0 pin 1
+        jmp !x, rbyte           ; ACK: next byte
+        jmp idle                ; NACK: the host is done

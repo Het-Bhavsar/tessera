@@ -1,0 +1,36 @@
+; Receive a line code whose bit rate nobody told the chip. The engine times 8 periods of the
+; preamble, works out the clocks per chip, writes its own LC_DIV register and starts the line
+; decoder. The coding itself (table, chips per bit, mode) is set in LC_CFG as usual.
+; The preamble must be regular: a full period (rising edge to rising edge) every PER chips. For
+; Manchester that is PER = 2 for a run of equal bits and 4 for 1010...
+; Needs: PER (2, 4 or 8), LOG = log2(8 * PER), word RXCFG = the upper half of LC_DIV (pin,
+; align, end of frame; regs.rxcfg).
+; Config: IN base = EDGE_PIN = the receive pin, IN shift right.
+; Results: first the clocks per chip it found, then 32-bit words, as rx/frame_rx.tas.
+
+        wait 0 pin 0
+        wait 1 pin 0
+        stamp
+        mov y, isr              ; time of the first rising edge
+        set x, 7
+per:    wait 0 pin 0
+        wait 1 pin 0
+        jmp x--, per
+        stamp
+        mov x, isr
+        sub x, y                ; 8 periods
+        add x, 4 * PER          ; round to nearest
+        shr x, LOG
+        mov isr, x
+        push block
+        ld y, [CFG]
+        add x, y
+        st cfg.lcdiv, x         ; the chip sets its own bit rate
+        crcinit
+        wait 0 pin 0            ; arm right after a rising edge, so the decoder's first edge is
+        wait 1 pin 0            ; always a falling one (that fixes `align`)
+        lc rxon
+loop:   in line, 32
+        push block
+        jmp loop
+CFG:    .word RXCFG
