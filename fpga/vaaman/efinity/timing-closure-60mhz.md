@@ -1,12 +1,13 @@
 # Vaaman (Trion T120F324, C3): 60 MHz closes in Efinity, 21 Dec 2026
 
-Evidence level: FPGA place and route (static timing from Efinity). Not run on a board.
+Evidence level: FPGA place and route (static timing from Efinity). The seed 4 bitstream also runs on the
+board ([bring-up](../bringup/reports/2026-12-21-60mhz.md), [demos](../capture/reports/2026-12-21-60mhz/capture_report.md)).
 RTL: commit 3cababf (branch `fpga/60mhz-pin-path`). Tools: Efinity 2026.2.305.1.7 on Windows 11.
 Project settings and constraints unchanged: P&R `TIMING_3`, placer effort 5, one 16.667 ns clock.
 Previous report: [timing-closure-2026-12-21.md](timing-closure-2026-12-21.md) (main c773eff).
 
 **60 MHz passes on all ten seeds (0-9): setup slack +0.826 to +1.469 ns, hold +0.306 ns or better.**
-**The cocotb and lockstep tests have not been run on this commit** (see "Equivalence").
+The cocotb and lockstep tests pass on this commit in both forms (see "Equivalence").
 
 ## Results per seed
 
@@ -63,9 +64,11 @@ memory address, `t_early`, `pout`, the CRC and the line coder.
   input. Three planted bugs (side-set priority, late TX FIFO select, CRC reflect amount) are each caught.
 - The proof cuts out the engine's submodules, which are unchanged except `crc_unit` (proved separately),
   and assumes `cfg_pin_d` / `cfg_crc_d` are the next register values. That wiring in the top level is
-  covered only by review until the RTL tests run.
-- **Not run:** `make FPGA=yes`, its `test_lockstep`, and the same without `FPGA=yes`; this machine has
-  no Icarus or cocotb. They must pass before this is merged or its bitstream is used as evidence.
+  covered by the RTL tests below.
+- RTL tests, run on a Mac (Icarus 13, cocotb 2.1.0): on 3cababf 45 of 45 in the FPGA form and 45 of 45 in the
+  ASIC form; lockstep against the golden model on 200 random programs (four seeds) in the FPGA form and 30 in the
+  ASIC form, 0 mismatches. After merging main: 57 of 57 in each form. Verilator 5.054 `--lint-only -Wall`: no
+  warnings in either form.
 
 ## Commands
 
