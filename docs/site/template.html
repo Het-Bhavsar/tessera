@@ -320,8 +320,9 @@ footer .wrap { border-top: 1px solid var(--line); padding-top: 20px; display: fl
     <div class="words" aria-label="Words used on this page">
       <div><b>Protocol.</b> The rules two devices follow to talk over a wire. UART, USB and Ethernet are protocols.</div>
       <div><b>Program.</b> A short list of instructions, at most 256, that tells a processor when to move each pin.</div>
-      <div><b>Line coding.</b> The shape a 0 or a 1 takes on the wire, such as high then low.</div>
+      <div><b>Line coding.</b> The shape a 0 or a 1 takes on the wire, such as high then low. Each processor has its own 16-bit table for it, so the three can use three different shapes at once.</div>
       <div><b>Checksum.</b> A number sent with the data so the receiver can tell if anything changed on the way.</div>
+      <div><b>Word.</b> 32 bits of data, which is 4 bytes. The computer and the chip pass data to each other one word at a time.</div>
     </div>
   </div>
 </section>
@@ -448,7 +449,7 @@ footer .wrap { border-top: 1px solid var(--line); padding-top: 20px; display: fl
         <tr><th scope="row">Receiving</th><td>Fixed in each block</td><td>Written as a program</td><td class="us">The same table read backwards, with clock recovery</td></tr>
         <tr><th scope="row">Protocol engines</th><td>One fixed block per protocol</td><td>12 state machines on the RP2350 (3 blocks of 4)</td><td class="us">3 processors, each with its own line coder and checksum unit</td></tr>
         <tr><th scope="row">Program space</th><td>None</td><td>32 instructions per block, shared by its 4 state machines</td><td class="us">256 instructions for each processor</td></tr>
-        <tr><th scope="row">Receive buffer</th><td>Fixed per block</td><td>4 words per state machine (8 if the send side is given up)</td><td class="us">16 words on the first processor, enough to receive a whole USB packet while the computer reads it; 4 on the others</td></tr>
+        <tr><th scope="row">Receive buffer</th><td>Fixed per block</td><td>4 words per state machine (8 if the send side is given up)</td><td class="us">16 words (64 bytes) on the first processor, enough to receive a whole USB packet while the computer reads it; 4 words on the others</td></tr>
         <tr><th scope="row">Link to the computer</th><td>The chip's own CPU</td><td>The chip's own CPU</td><td class="us">1 data line (about 5.5 Mbit/s) or 4 (about 18.5 Mbit/s): enough for whole Ethernet frames</td></tr>
         <tr><th scope="row">A protocol it was not built for</th><td>A new chip, or slow software toggling pins</td><td>A new program</td><td class="us">A new program and table values</td></tr>
       </tbody>
