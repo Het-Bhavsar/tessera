@@ -254,6 +254,14 @@ module tt_um_tessera_het (
           .clk(clk), .rst_n(rst_i), .we(imem_we), .waddr(imem_addr[IMEM_AW-1:0]),
           .wdata(reg_wdata), .raddr(fetch_addr), .rdata(instr));
 
+`ifdef TESSERA_FPGA
+      // The values PINCFG and CRCCFG take at the next clock edge: the engine keeps decoded copies
+      // (pin masks, one-hot shift amounts) in flops written on the same edge (FPGA timing).
+      wire        cfg_we    = reg_we && is_eng && eidx == g;
+      wire [31:0] cfg_pin_d = (cfg_we && ereg == 4'h3) ? reg_wdata : cfg_pin[g];
+      wire [31:0] cfg_crc_d = (cfg_we && ereg == 4'hC) ? reg_wdata : cfg_ccfg[g];
+`endif
+
       engine #(.AW(IMEM_AW), .RXF_AW(g == 0 ? RXF_AW0 : RXF_AWN)) u_engine (
           .clk(clk), .rst_n(rst_i), .enable(eng_en[g]), .restart(restart), .flush(flush), .imem_wr(imem_we),
           .fetch_addr(fetch_addr), .instr(instr), .pins_s1(pins_s1), .evt_in(evt),
@@ -261,6 +269,9 @@ module tt_um_tessera_het (
           .cfg_pin(cfg_pin[g]), .cfg_side(cfg_side[g]), .cfg_shift(cfg_shift[g]),
           .cfg_lc(cfg_lc[g]), .cfg_lcdiv(cfg_lcdiv[g]), .cfg_crc_poly(cfg_cpoly[g]),
           .cfg_crc_init(cfg_cinit[g]), .cfg_crc_cfg(cfg_ccfg[g]), .cfg_crc_xor(cfg_cxor[g]),
+`ifdef TESSERA_FPGA
+          .cfg_pin_d(cfg_pin_d), .cfg_crc_d(cfg_crc_d),
+`endif
           .tx_push(tx_push), .tx_wdata(reg_wdata), .rx_pop(rx_pop),
           .rd_reg(ereg), .rd_data(rd_data),
           .pins_out(pout), .pins_oe(poe),
