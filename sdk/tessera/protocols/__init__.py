@@ -1265,7 +1265,7 @@ class NecRx(Driver):
         return [self.decode(w) for w in self.dev.drain(self.eng, n, tries=tries)]
 
 
-__all__ = ["UartTx", "UartRx", "SpiHost", "I2cHost", "I2cBus", "SpiTarget", "JtagHost", "SwdHost", "Ps2Device", "Ps2Host", "CanTx", "CanRx", "UsbTx", "UsbRx", "EthTx", "EthRx", "Crc", "LineTx", "LineRx", "Ws2812", "DmxTx", "DmxRx", "OneWire", "Dali",
+__all__ = ["UartTx", "UartRx", "SpiHost", "I2cHost", "I2cBus", "SpiTarget", "JtagHost", "SwdHost", "Ps2Device", "Ps2Host", "CanTx", "CanRx", "UsbTx", "UsbRx", "UsbDevice", "EthTx", "EthRx", "IpEcho", "Crc", "LineTx", "LineRx", "Ws2812", "DmxTx", "DmxRx", "OneWire", "Dali",
            "NecTx", "NecRx"]
 
 
@@ -1729,6 +1729,149 @@ class SpiFlash(Driver):
     def regs(mosi, miso, cs):
         return dict(pin=pincfg(out_base=miso, out_count=1, in_base=mosi, jmp_pin=cs),
                     shift=shiftcfg(in_right=0, out_right=0), mask=1 << miso)
+
+
+class UsbDevice(Driver):
+    """A USB low-speed device (1.5 Mbit/s) on its own: after `__init__` the chip enumerates and
+    answers control requests from the engine's memory, with no host access. What the device is, is
+    data: `requests` maps the first four SETUP bytes (bmRequestType, bRequest, wValue) to the bytes
+    to answer (b"" = accept, nothing to send); every other request gets STALL. The default is a
+    three-button HID mouse. `pin` is D-, the next pin D+ (both bidirectional). Reports are words in
+    the TX FIFO, from `report` or from another engine over a link. Logic levels: the board needs
+    3.3 V signalling, series resistors and the 1.5 kohm pull-up on D-."""
+
+    program = "usb/device_ls.tas"
+    END = 245                   # the program's variables start here; the request table ends here
+    TOK, PID1 = 249, 254
+
+    MOUSE_REPORT = bytes.fromhex(           # three buttons, 5 bits of padding, X and Y (relative)
+        "05010902a10105091901290315002501950375018102950175058103"
+        "0501093009311581257f750895028106c0")
+
+    @classmethod
+    def mouse(cls, vid=0x1209, pid=0x0001, product="Tessera"):
+        """Requests of a HID boot mouse. 1209:0001 is the pid.codes number for private testing."""
+        def le(v):
+            return v.to_bytes(2, "little")
+        rep = cls.MOUSE_REPORT
+        device = bytes([18, 1, 0x10, 0x01, 0, 0, 0, 8]) + le(vid) + le(pid) + le(0x0100) + bytes([0, 1, 0, 1])
+        config = (bytes([9, 2, 34, 0, 1, 1, 0, 0x80, 50])               # 1 interface, bus powered, 100 mA
+                  + bytes([9, 4, 0, 0, 1, 3, 1, 2, 0])                  # HID, boot, mouse
+                  + bytes([9, 0x21, 0x11, 0x01, 0, 1, 0x22]) + le(len(rep))
+                  + bytes([7, 5, 0x81, 3, 3, 0, 10]))                   # endpoint 1 IN, 3 bytes, 10 ms
+        name = product.encode("utf-16-le")
+        return {(0x80, 6, 0x0100): device, (0x80, 6, 0x0200): config,
+                (0x80, 6, 0x0300): bytes([4, 3, 0x09, 0x04]),           # US English
+                (0x80, 6, 0x0301): bytes([2 + len(name), 3]) + name,
+                (0x81, 6, 0x2200): rep, (0x00, 9, 1): b"", (0x21, 10, 0): b""}
+
+    def __init__(self, dev, eng, pin, requests=None):
+        super().__init__(dev, eng)
+        bit = dev.clocks(1_500_000)
+        requests = self.mouse() if requests is None else requests
+        tab = self.END - 2 * len(requests)
+        n = len(dev.load(eng, self.program, BIT=bit, TAB=tab))
+        for word, data in self.image(requests, n):
+            dev.load_data(eng, word, data)
+        dev.configure(eng, **self.regs(pin, bit))
+        self._start()
+
+    @classmethod
+    def image(cls, requests, first):
+        """What goes into the engine's memory after the program (`first` words): [(word, bytes)]."""
+        tab = cls.END - 2 * len(requests)
+        blob, table = b"", b""
+        for (rtype, req, value), data in requests.items():
+            table += bytes([rtype, req]) + value.to_bytes(2, "little")
+            table += (first * 4 + len(blob) | len(data) << 16).to_bytes(4, "little")
+            blob += data
+        if first * 4 + len(blob) > tab * 4:
+            raise TesseraError(f"the descriptors need {len(blob)} bytes; {(tab - first) * 4} are free")
+        from ..decode import lsb_bits, usb_crc_bits
+        zero = [0] * 11
+        token = sum(b << i for i, b in enumerate(zero + usb_crc_bits(zero, 5)))
+        var = [0] * (256 - cls.END)
+        var[cls.TOK - cls.END], var[cls.PID1 - cls.END] = token, 0xC380
+        return [(first, blob), (tab, table + b"".join(v.to_bytes(4, "little") for v in var))]
+
+    @staticmethod
+    def regs(pin, bit):
+        return dict(pin=pincfg(set_base=pin, set_count=2, in_base=pin),
+                    shift=shiftcfg(in_right=0, out_right=1), mask=3 << pin,
+                    lc=lccfg("nrzi", pin, idle=1, diff=1, stuff_n=6, stuff_mode=0),
+                    lcdiv=bit | rxcfg(pin, eof_n=0),
+                    cpoly=0x8005, cinit=0xFFFF, ccfg=0x2F, cxor=0xFFFF)
+
+    @staticmethod
+    def report_word(buttons=0, dx=0, dy=0):
+        return 1 << 24 | (dy & 0xFF) << 16 | (dx & 0xFF) << 8 | buttons & 7
+
+    def report(self, buttons=0, dx=0, dy=0):
+        self.dev.push(self.eng, self.report_word(buttons, dx, dy))
+
+    @classmethod
+    def play(cls, dev, eng, to, moves):
+        """Engine `eng` plays (buttons, dx, dy) moves from its memory, over and over, into the USB
+        engine `to`: the mouse moves with no host computer. The PC's polling sets the pace."""
+        dev.load(eng, "standalone/player.tas", COUNT=len(moves), SCRIPT=64, PERIOD=1)
+        dev.load_data(eng, 64, b"".join(cls.report_word(*m).to_bytes(4, "little") for m in moves))
+        dev.link({eng: to})
+        Driver(dev, eng)._start()
+
+
+class IpEcho(Driver):
+    """A 10BASE-T station on its own: after `__init__` one engine answers ARP requests, ping and
+    UDP echo (port 7) for its address and sends the link pulses, with no host access. Frames up
+    to MAX bytes (FCS included). `tx` is TD+, the next pin TD-; `rx` is RD (high = positive).
+    Logic level: a real link needs a line driver, a receiver and magnetics."""
+
+    program = "eth/ip_echo.tas"
+    MAX = 296
+    DATA, BUF = 152, 181
+
+    def __init__(self, dev, eng, tx, rx, mac, ip, nlp_interval=960_000):
+        super().__init__(dev, eng)
+        dev.load(eng, self.program, DATA=self.DATA, BUF=self.BUF, MAX=self.MAX)
+        dev.load_data(eng, self.DATA, self.image(tx, rx, mac, ip, nlp_interval))
+        dev.configure(eng, **self.regs(tx, rx))
+        self._start()
+
+    @staticmethod
+    def _pins(tx, rx, jmp):
+        return pincfg(set_base=tx, set_count=2, in_base=rx, jmp_pin=jmp)
+
+    @classmethod
+    def image(cls, tx, rx, mac, ip, nlp_interval=960_000):
+        """The words after the program: constants, variables and the two lists of pieces."""
+        mac, ip = bytes(mac), bytes(ip)
+        assert len(mac) == 6 and len(ip) == 4
+        f, me = cls.BUF * 4 + 2, cls.DATA * 4 + 2
+
+        def piece(at, n):
+            return at | (n - 1) << 16
+        # ARP reply: to the asker, from us; the fixed fields; "reply" (the bytes 0, 2 in the last
+        # word); our addresses; the asker's; the padding as it came
+        oper = (cls.DATA + 28) * 4
+        arp = [piece(f + 6, 6), piece(me, 6), piece(f + 12, 8), piece(oper, 2), piece(me, 6),
+               piece(f + 38, 4), piece(f + 22, 10), piece(f + 42, 18), 0]
+        ipl = [piece(f + 6, 6), piece(me, 6), piece(f + 12, 14), piece(f + 30, 4), piece(f + 26, 4),
+               0, 0]                         # LAST, written for every frame; end of the list
+        words = [int.from_bytes(b"\0\0" + mac[:2], "little"), int.from_bytes(mac[2:], "little"),
+                 int.from_bytes(ip, "little"), 0x55555555, 0xD5555555, EthRx.RESIDUE,
+                 int.from_bytes(bytes([6, 4, 0, 1]), "little"), nlp_interval,
+                 cls._pins(tx, rx, 27), cls._pins(tx, rx, 24), 0, 0] + arp + ipl + [0x0200]
+        assert len(words) == cls.BUF - cls.DATA
+        words.append(0)                      # the two bytes before a frame: compared as 0, 0, and
+                                             # memory powers up random
+        return b"".join(w.to_bytes(4, "little") for w in words)
+
+    @classmethod
+    def regs(cls, tx, rx):
+        c = crc_regs("CRC-32/ISO-HDLC")
+        return dict(pin=cls._pins(tx, rx, 27), shift=shiftcfg(in_right=0, out_right=1),
+                    lc=lccfg("manchester", tx, idle=0, diff=1),
+                    lcdiv=3 | rxcfg(rx, align=1, eof_n=4), mask=3 << tx,
+                    cpoly=c["cpoly"], cinit=c["cinit"], ccfg=c["ccfg"], cxor=c["cxor"])
 
 
 class AutoRateRx(Driver):

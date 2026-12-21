@@ -536,6 +536,259 @@ class UsbHostDevice(Device):
             self._idle()
 
 
+class UsbHostController(Device):
+    """The other end of the cable for a USB device: a low-speed (or full-speed) host written from
+    the USB 2.0 specification, chapters 5, 7, 8 and 9. It drives the bus reset and the 1 ms
+    keep-alives, runs whole transactions (token, data, handshake) with the data toggles, retries a
+    transaction three times, and calls a device silent when no packet starts within 18 bit times.
+    `run(script)` takes a generator that yields the calls below; `log` keeps every transaction and
+    `turnaround` the device's answer times, in bit times from the end of the host's packet.
+
+        def script(h):
+            yield from h.reset()
+            data = yield from h.control_in(0x80, 6, 0x0100, 0, 18)
+    """
+
+    class Stall(Exception):
+        pass
+
+    class Silent(Exception):
+        pass
+
+    def __init__(self, dp, dm, bit, low_speed=True, gap=3, keepalive=None, stretch=1.0):
+        super().__init__()
+        self.dp, self.dm, self.bit, self.low, self.gap = dp, dm, bit, low_speed, gap
+        self.ka_first = False            # True: every token two bit times after a keep-alive
+        self.stretch = stretch           # the host's clock error: 1.01 = 1 % slow
+        self.keepalive = keepalive if keepalive is not None else 1500 * bit      # 1 ms
+        self.addr, self.toggle, self.log, self.turnaround = 0, {}, [], []
+        self.corrupt = None              # function(kind) -> True to damage the next packet sent
+        self._gen, self._send, self._tx, self._t = None, None, [], 0
+        self._listen, self._rec, self._idle_since, self._last_ka = False, None, 0, 0
+        self.result, self.error = None, None
+
+    # ---- line level ----
+    def _line(self, sym):
+        if sym == "0":
+            return 0, 0
+        j = (0, 1) if self.low else (1, 0)
+        return j if sym == "J" else (1 - j[0], 1 - j[1])
+
+    def _release(self):
+        self.drive[self.dp] = self.drive[self.dm] = None
+
+    def run(self, script):
+        self._gen, self.result, self.error = script(self), None, None
+        self._send = "start"
+
+    def busy(self):
+        return self._gen is not None
+
+    def _advance(self, value=None):
+        try:
+            cmd = next(self._gen) if self._send == "start" else self._gen.send(value)
+        except StopIteration as e:
+            self.result, self._gen = e.value, None
+            return
+        except Exception as e:                       # reported by the test, not lost in a clock hook
+            self.error, self._gen = e, None
+            return
+        self._send = None
+        if cmd[0] == "tx":                           # symbols, one per bit time
+            self._tx, self._t = cmd[1], 0
+            self._listen = cmd[2]
+        else:                                        # ("wait", clocks)
+            self._tx, self._t = None, cmd[1]
+            self._listen = False
+
+    def clock(self, lv, now):
+        if self._gen is None:
+            return
+        if self._rec is not None:                    # listening for the device's packet
+            rec = self._rec
+            rec.append((lv[self.dp], lv[self.dm]))
+            j = self._line("J")
+            if self._start is None:
+                if rec[-1] != j and rec[-1] == self._line("K"):
+                    self._start = len(rec)
+                    self.turnaround.append(len(rec) / self.bit)
+                elif len(rec) > 18 * self.bit:
+                    self._rec = None
+                    self._advance(None)
+            elif rec[-1] == j and rec[-2] == (0, 0):
+                from .decode import usb_decode
+                pad = [j] * (2 * self.bit)
+                tr = pad + rec + pad
+                self._rec = None
+                pk = usb_decode([a for a, _ in tr], [b for _, b in tr], self.bit, self.low)
+                self._advance(pk[0] if len(pk) == 1 else {"name": "garbage", "packets": pk})
+            elif len(rec) > 200 * self.bit:
+                self._rec = None
+                self._advance({"name": "babble"})
+            return
+        if self._send == "start":
+            self._advance()
+            return
+        if self._tx is None:
+            self._t -= 1
+            if self._t <= 0:
+                self._advance()
+            return
+        k = int(self._t / (self.bit * self.stretch))
+        if k < len(self._tx):
+            self.drive[self.dp], self.drive[self.dm] = self._line(self._tx[k])
+            self._t += 1
+            return
+        self._release()
+        if self._listen:
+            self._rec, self._start = [], None
+            # the last symbol was the J that ends the packet: its bit time counts as waiting time
+            self._rec += [self._line("J")] * self.bit
+        else:
+            self._advance()
+
+    # ---- packets ----
+    def _packet(self, kind, listen, addr=None, endp=None, data=None):
+        from .decode import stuff, usb_packet_bits
+        pid = {"OUT": 1, "IN": 9, "SETUP": 13, "DATA0": 3, "DATA1": 11, "ACK": 2}[kind]
+        raw = usb_packet_bits(pid, addr, endp, data)
+        if self.corrupt and self.corrupt(kind):
+            raw[-3] ^= 1
+        bits = stuff([0, 0, 0, 0, 0, 0, 0, 1] + raw, 6, 0)
+        syms, cur = [], "J"
+        for b in bits:
+            if b == 0:
+                cur = "K" if cur == "J" else "J"
+            syms.append(cur)
+        return (yield ("tx", syms + ["0", "0", "J"], listen))
+
+    def idle(self, bits):
+        """Let `bits` bit times pass, with a keep-alive (a bare end-of-packet) every 1 ms."""
+        clocks = bits * self.bit
+        while clocks > 0:
+            step = min(clocks, self.keepalive)
+            yield ("wait", step)
+            clocks -= step
+            if clocks > 0:
+                yield ("tx", ["0", "0", "J"], False)
+
+    def foreign(self, address=9):
+        """A transaction with another device on the same bus: this chip must stay silent."""
+        real, self.addr = self.addr, address
+        yield from self._packet("SETUP", False, addr=address, endp=0)
+        yield ("wait", self.gap * self.bit)
+        yield from self._packet("DATA0", False, data=bytes([0, 5, 77, 0, 0, 0, 0, 0]))
+        yield ("wait", self.gap * self.bit)
+        yield from self._packet("ACK", False)
+        yield ("wait", self.gap * self.bit)
+        pk = yield from self._packet("IN", True, addr=address, endp=0)
+        assert pk is None, pk
+        yield from self._packet("ACK", False)
+        self.addr = real
+
+    def reset(self, ms=0.02):
+        """Both lines low (at least 10 ms on a real bus; shorter here), then recovery time."""
+        self.addr, self.toggle = 0, {}
+        yield ("wait", 4 * self.bit)                 # let the device finish its last packet
+        yield ("tx", ["0"] * int(ms * 1500) + ["J"], False)
+        yield from self.idle(40)
+
+    def transaction(self, kind, endp, data=None, toggle=0):
+        """One SETUP, OUT or IN transaction. Returns True / bytes, "NAK", or raises."""
+        for attempt in range(3):
+            if self.ka_first:                        # a frame starts: keep-alive, then the token
+                yield ("wait", 3 * self.bit)
+                yield ("tx", ["0", "0", "J"], False)
+            yield ("wait", (1 if self.ka_first else self.gap) * self.bit)
+            pk = yield from self._packet(kind, kind == "IN", addr=self.addr, endp=endp)
+            if kind != "IN":
+                yield ("wait", self.gap * self.bit)
+                pk = yield from self._packet(f"DATA{toggle}", True, data=data)
+            self.log.append((kind, self.addr, endp, data, pk and pk["name"], pk and pk.get("data")))
+            if pk is None or not pk.get("pid_ok") or not pk.get("stuff_ok"):
+                continue
+            if pk["name"] == "NAK":
+                return "NAK"
+            if pk["name"] == "STALL":
+                raise self.Stall(kind)
+            if kind != "IN":
+                assert pk["name"] == "ACK", pk
+                return True
+            assert pk["name"] in ("DATA0", "DATA1"), pk
+            if not pk["crc_ok"]:
+                continue
+            yield ("wait", self.gap * self.bit)
+            yield from self._packet("ACK", False)
+            if pk["name"] != f"DATA{toggle}":            # a repeat of the last packet: drop it
+                continue
+            return pk["data"]
+        raise self.Silent(f"{kind} to address {self.addr} endpoint {endp}: no valid answer")
+
+    def control_in(self, rtype, req, value, index, length):
+        setup = bytes([rtype, req]) + b"".join(v.to_bytes(2, "little") for v in (value, index, length))
+        yield from self.transaction("SETUP", 0, setup, 0)
+        out, tog = b"", 1
+        while len(out) < length:
+            d = yield from self._retry_nak("IN", 0, None, tog)
+            out += d
+            tog ^= 1
+            if len(d) < 8:
+                break
+        yield from self._retry_nak("OUT", 0, b"", 1)
+        return out
+
+    def control_out(self, rtype, req, value, index):
+        setup = bytes([rtype, req]) + b"".join(v.to_bytes(2, "little") for v in (value, index, 0))
+        yield from self.transaction("SETUP", 0, setup, 0)
+        d = yield from self._retry_nak("IN", 0, None, 1)
+        assert d == b"", d
+
+    def _retry_nak(self, kind, endp, data, toggle):
+        for _ in range(50):
+            r = yield from self.transaction(kind, endp, data, toggle)
+            if r != "NAK":
+                return r
+            yield from self.idle(20)
+        raise self.Silent(f"{kind} endpoint {endp}: NAK 50 times")
+
+    def interrupt_in(self, endp):
+        """One poll. Returns the report or None (NAK)."""
+        tog = self.toggle.get(endp, 0)
+        d = yield from self.transaction("IN", endp, None, tog)
+        if d == "NAK":
+            return None
+        self.toggle[endp] = tog ^ 1
+        return d
+
+    def enumerate(self, address=5):
+        """The requests a Linux host makes for a new low-speed HID device, in its order. Returns
+        everything it learned."""
+        got = {}
+        yield from self.reset()
+        got["device8"] = yield from self.control_in(0x80, 6, 0x0100, 0, 64)
+        yield from self.reset()
+        yield from self.control_out(0x00, 5, address, 0)
+        yield from self.idle(100)                    # 2 ms on a real bus
+        self.addr = address
+        got["device"] = yield from self.control_in(0x80, 6, 0x0100, 0, 18)
+        try:
+            yield from self.control_in(0x80, 6, 0x0600, 0, 10)      # not a device this chip knows
+            got["qualifier"] = "answered"
+        except self.Stall:
+            got["qualifier"] = "STALL"
+        got["config9"] = yield from self.control_in(0x80, 6, 0x0200, 0, 9)
+        total = int.from_bytes(got["config9"][2:4], "little")
+        got["config"] = yield from self.control_in(0x80, 6, 0x0200, 0, total)
+        got["languages"] = yield from self.control_in(0x80, 6, 0x0300, 0, 255)
+        lang = int.from_bytes(got["languages"][2:4], "little")
+        got["product"] = (yield from self.control_in(0x80, 6, 0x0300 | got["device"][15], lang, 255))[2:].decode("utf-16-le")
+        yield from self.control_out(0x00, 9, got["config"][5], 0)
+        yield from self.control_out(0x21, 10, 0, 0)
+        n = int.from_bytes(got["config"][25:27], "little")
+        got["report"] = yield from self.control_in(0x81, 6, 0x2200, 0, n)
+        return got
+
+
 class EthPhy(Device):
     """Sends 10BASE-T frames (IEEE 802.3 clause 14, logic level) on one net, high = positive:
     Manchester (a 1 is low-to-high at mid-bit), `bit` clocks per bit (6 at 60 MHz), 7 bytes of

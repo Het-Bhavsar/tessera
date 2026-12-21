@@ -1,0 +1,27 @@
+name: linux
+
+# A real Linux kernel talks to the chip's Verilog: its network stack pings it, and its USB and HID
+# drivers enumerate it as a mouse. The chip works alone in both (linux/README.md).
+on:
+  push:
+    paths: ["src/**", "sdk/**", "linux/**", "test/sram_model/**", ".github/workflows/linux.yaml"]
+  workflow_dispatch:
+
+jobs:
+  linux:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y verilator iproute2 iputils-ping arping usbutils "linux-modules-extra-$(uname -r)"
+          pip install -e sdk
+      - name: Ping, ARP and UDP echo
+        run: sudo env "PATH=$PATH" linux/ping.sh
+      - name: USB bridge self-test (no kernel module)
+        run: |
+          sudo linux/build.sh usbbridge && sudo chown -R "$USER" linux/build
+          PYTHONPATH=sdk python3 linux/usb_selftest.py
+      - name: Linux enumerates the chip as a USB mouse
+        run: sudo env "PATH=$PATH" linux/usb.sh

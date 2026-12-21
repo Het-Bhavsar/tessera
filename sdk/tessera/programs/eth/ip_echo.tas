@@ -1,0 +1,198 @@
+; A 10BASE-T station with an IP address in one engine, with no host computer behind it: it
+; answers ARP requests, ping (ICMP echo) and UDP echo (port 7), and sends the link pulses that
+; keep the link up. Logic level: the wire side needs a line driver, a receiver and magnetics.
+;
+; A frame is received into this engine's memory with its CRC-32 checked, then the answer is sent
+; from the same memory. An answer is a list of pieces of that frame, {byte address | (bytes - 1)
+; << 16}, ended by a 0 (ARPSEG, IPSEG): swapping the addresses is only a different order. Swapping
+; leaves the IP and UDP checksums right; the ICMP checksum changes by the type field (8 to 0).
+; An IP header checksum is not checked, but it is sent back as it came, so an answer to a damaged
+; header is dropped by whoever sent it.
+;
+; Not answered: frames for other addresses, with a wrong FCS, longer than the buffer (MAX bytes,
+; FCS included), IP options, fragments. Half duplex; collisions are not detected.
+;
+; Config: SET base = TD+, TD- = TD+ + 1 (SET count 2), IN base = RD (high for positive);
+; LC_CFG = manchester, idle 0, differential on TD+; LC_DIV = 3 | RX pin RD, align 1, eof 4;
+; IN shift left, OUT shift right; CRC-32/ISO-HDLC. 60 MHz: 6 clocks per bit.
+; The SDK (`IpEcho`) writes the words from ME on. Needs: DATA (their first word), BUF (the
+; buffer's first word), MAX (BUF * 4 + MAX + 3 must stay below 1024).
+
+.define ME     DATA             ; our Ethernet address, 2 words: 0, 0, m0, m1 | m2 .. m5
+.define MYIP   DATA + 2         ; our IP address
+.define PRE    DATA + 3         ; preamble and SFD, 2 words
+.define RESID  DATA + 5         ; the CRC-32 of a frame with a right FCS
+.define ARPREQ DATA + 6         ; ARP: 6-byte and 4-byte addresses, request
+.define ITV    DATA + 7         ; clocks between link pulses
+.define CBITS  DATA + 8         ; PINCFG with JMP_PIN = RXBITS (a decoded bit is waiting)
+.define CEOF   DATA + 9         ; PINCFG with JMP_PIN = RXEOF
+.define NLP    DATA + 10        ; time of the next link pulse
+.define END    DATA + 11        ; byte address after the last received byte
+.define ARPSEG DATA + 12        ; 9 words
+.define IPSEG  DATA + 21        ; 7 words
+.define LAST   DATA + 26        ; the last piece of an IP answer
+.define FRAME  BUF * 4 + 2      ; the frame starts two bytes into a word: IP fields are aligned
+
+        set pins, 0
+        set pindirs, 3
+        mov y, now
+later:  ld x, [ITV]             ; next link pulse: y + ITV
+        add y, x
+        st [NLP], y
+
+rearm:  ld x, [CBITS]
+        st cfg.pin, x
+        lc rxon
+idle:   jmp pin, heard
+        mov x, now
+        ld y, [NLP]
+        sub x, y
+        shr x, 31
+        jmp x--, idle           ; not yet time
+        set pins, 1 [5]         ; a link pulse, 100 ns
+        set pins, 0
+        jmp later
+
+; ---- something on the wire: a frame, or a link pulse from the other side ----
+heard:  set x, 0
+        mov isr, x
+        set y, 20               ; patience: 80 clocks without a bit in all
+poll:   jmp pin, bit
+        jmp y--, poll
+        jmp rearm
+bit:    in line, 1
+        mov x, isr
+        and x, 3
+        sub x, 3
+        jmp x--, poll           ; until 1, 1: the end of the SFD
+        ld x, [CEOF]
+        st cfg.pin, x
+        crcinit
+        set y, FRAME
+byte:   in line, 8
+        jmp pin, end            ; end of frame: these were the bits of TP_IDL
+        mov osr, isr
+        out crc, 8
+        stb [y++], isr
+        mov x, y
+        sub x, FRAME + MAX + 1
+        jmp x--, byte
+long:   in line, 8              ; too long: let it pass
+        jmp pin, rearm
+        jmp long
+
+end:    set t, 576              ; the gap between frames, 9.6 us
+        st [END], y
+        mov x, crc
+        ld y, [RESID]
+        jmp x!=y, rearm
+; ---- for us? our address, or everybody's ----
+        ld x, [BUF + 1]
+        ld y, [ME + 1]
+        jmp x!=y, all
+        ld x, [BUF]
+        ld y, [ME]
+        jmp x!=y, rearm
+        jmp type
+all:    add x, 1
+        jmp x--, rearm
+        ld x, [BUF]
+        shr x, 16
+        xor x, 0xFFFF
+        jmp x--, rearm
+type:   ld x, [BUF + 3]
+        shr x, 16
+        xor x, 0x0608
+        jmp !x, arp
+        xor x, 0x0608 ^ 0x0008
+        jmp x--, rearm
+
+; ---- IP ----
+        ld x, [BUF + 4]
+        and x, 0xFF
+        sub x, 0x45             ; version 4, no options
+        jmp x--, rearm
+        ld x, [BUF + 5]
+        shr x, 16
+        and x, 0xFF3F           ; a fragment
+        jmp x--, rearm
+        ld x, [BUF + 8]
+        ld y, [MYIP]
+        jmp x!=y, rearm
+        ldb x, [BUF * 4 + 25]   ; protocol
+        ld y, [BUF + 9]
+        sub x, 1
+        jmp !x, icmp
+        sub x, 16
+        jmp x--, rearm
+        mov x, y                ; UDP: port 7 only; swap the ports
+        shr x, 16
+        xor x, 0x0700
+        jmp x--, rearm
+        mov x, y
+        shr x, 16
+        shl y, 16
+        or x, y
+        jmp put
+icmp:   mov x, y
+        and x, 0xFFFF
+        sub x, 8                ; echo request
+        jmp x--, rearm
+        mov x, y                ; echo reply: type 0, so 0x0800 more in the checksum, with the
+        shr x, 16               ; carry added back in (the bytes are swapped here: 8)
+        add x, 8
+        mov y, x
+        shr y, 16
+        add x, y
+        shl x, 16
+put:    st [BUF + 9], x
+        ld x, [END]             ; the rest of the frame, without the FCS, as long as it came
+        sub x, FRAME + 34 + 5
+        shl x, 16
+        or x, FRAME + 34
+        st [LAST], x
+        set x, IPSEG
+        jmp answer
+
+; ---- ARP: who has our address? ----
+arp:    ld x, [BUF + 5]
+        ld y, [ARPREQ]
+        jmp x!=y, rearm
+        ld x, [BUF + 10]
+        ld y, [MYIP]
+        jmp x!=y, rearm
+        set x, ARPSEG
+
+; ---- send the pieces listed from word x on ----
+answer: mov isr, x
+        lc flush
+        crcinit
+        ld osr, [PRE]
+        waitt 0
+        out line, 32
+        set t, 96 * 6 + 1       ; preamble, SFD and FCS; every byte adds its own time
+        lc on
+        ld osr, [PRE + 1]
+        out line, 32
+piece:  mov y, isr
+        ld osr, [y++]
+        mov isr, y
+        out y, 16
+        out x, 16
+        jmp !y, sent
+send:   ldb osr, [y]
+        out crc, 8
+        ldb osr, [y++]
+        out line, 8
+        set tadd, 48
+        jmp x--, send
+        jmp piece
+sent:   mov osr, crc
+        out line, 32
+        set pins, 1             ; TP_IDL: positive for 2.5 bit times after the last bit
+        waitt 15
+        lc off
+        waitt 0
+        set pins, 0
+        mov y, now
+        jmp later
