@@ -23,8 +23,8 @@ written from the protocol definitions, not from our RTL or tables.
 | ID, VERSION, CAPS, SCRATCH, TIMEBASE, GPIO, MISO idle | host interface | RTL | pass |
 | `host_status_byte` | host SPI v2: status byte on every frame (`10101001` at idle), a push into a full TX FIFO is refused and reported in the same frame, a pop of an empty RX FIFO likewise, words then flow through an echo engine | RTL | pass |
 | `quad_host_link` | quad host link (VERSION 5): HOSTCFG on and off, register reads and writes on 4 lanes, the status byte, gated push and pop of 18 words, lanes idle low | RTL, GL | pass |
-| `reprogram_one_engine_while_others_run` | engine 1 loaded three times over the host link with no chip reset (SPI mode 0, UART, SPI mode 3 on the same pins: stop, load, flush, restart) while engine 0 keeps sending UART with every edge on its bit grid and engine 2 keeps receiving without loss | RTL | pass |
-| `rx_overflow_flag`, `rx_fifo_depths` | STATUS[28] set by a lost non-blocking push only, sticky, cleared by restart; CTRL flush empties the FIFOs; RX depth 16 on engine 0, 4 on engines 1-2 | RTL | pass |
+| `reprogram_one_engine_while_others_run` | engine 1 loaded three times over the host link with no chip reset (SPI mode 0, UART, SPI mode 3 on the same pins: stop, load, flush, restart) while engine 0 keeps sending UART with every edge on its bit grid and engine 2 keeps receiving without loss | RTL, GL | pass |
+| `rx_overflow_flag`, `rx_fifo_depths` | STATUS[28] set by a lost non-blocking push only, sticky, cleared by restart; CTRL flush empties the FIFOs; RX depth 16 on engine 0, 4 on engines 1-2 | RTL, GL | pass |
 | `host_spi_fastest_sck` | 1,000 random scratch write/read pairs at SCK = clk/8, the v2 limit; every other test also runs at clk/8 | RTL | pass |
 | `uart_tx_exact_timing` | UART 8N1 TX; every edge on an exact BIT-clock grid (absolute-time I/O) | RTL | pass |
 | `uart_rx` | UART RX with mid-bit sampling via WAITT | RTL | pass |
@@ -76,7 +76,7 @@ written from the protocol definitions, not from our RTL or tables.
 | `formal/*.sby` (5 proofs) | FIFO occupancy/flags at 2 and 16 words; the RX FIFO's landing register changes no output in any cycle (`fifo_eq`, unbounded at 4/8/16 entries); CRC bound; coder and decoder buffers never overfill and keep unused bits zero; USB stuffing run counter < N — for all inputs | formal (SymbiYosys) | PASS |
 | Verilator `-Wall` | lint | RTL | clean |
 | Tiny Tapeout CI on GitHub (commit eb762d6: RX FIFO 16/4/4, quad host link, registered reset): harden from scratch, precheck, gate-level tests (21 Dec) | flow + GL | GL (post-layout) | **gds, precheck, gl_test pass**: 41 pass, 0 fail, 1 skip (lockstep), including whole 64-byte USB packets, 64-byte Ethernet heads, the quad link and whole 1,518-byte frames; 63.7 MHz at 1.08 V / 125 °C |
-| Tiny Tapeout CI on GitHub (commit d15e68f, the current layout: + flush bit, overflow flag): harden from scratch, precheck (21 Dec) | flow | layout | **gds and precheck pass**: 62.1 MHz at 1.08 V / 125 °C (+0.56 ns), 68.8 % utilization, 0 DRC, LVS clean; gate-level tests on this netlist in progress |
+| Tiny Tapeout CI on GitHub (commit d15e68f, the current layout: + flush bit, overflow flag): harden from scratch, precheck gate-level tests (21 Dec) | flow + GL | GL (post-layout) | **gds, precheck, gl_test pass**: 43 pass, 0 fail, 1 skip (lockstep), including the reprogramming test, the flush bit and the overflow flag; 62.1 MHz at 1.08 V / 125 °C (+0.56 ns), 68.8 % utilization, 0 DRC, LVS clean |
 | Earlier layout (commit 6cad7e8, 19 Dec): 38 GL tests pass, 62.8 MHz | flow + GL | GL (post-layout) | superseded |
 | Static IR drop on the d15e68f layout, OpenROAD PDNSim, 3 corners (`flow/irdrop.sh`) | power grid | layout | 0.25 mV worst VPWR drop, 0.27 mV worst VGND bounce; every VPWR and VGND shape connected ([report](reports/irdrop.md)) |
 | Logic-analyzer kit on the chip model: 13 demos captured by an emulated 24 MS/s analyzer, decoded by the independent checkers (`fpga/vaaman/capture`, CI `fpga`) | capture path | model | 13/13 pass |
@@ -119,7 +119,6 @@ Simulators: Icarus Verilog 12.0, cocotb 2.1.0, Verilator 5.020.
 
 ## Not yet verified
 
-- The reprogramming test, the flush bit and the overflow flag at gate level: RTL only until the d15e68f gate-level run finishes
 - Whole 10BASE-T frames and the quad host link on any hardware (model, RTL and GL only)
 - SDK hardware path on hardware: the Pico 2 bridge is tested natively and through the SDK against the chip
   model (CI), not on a board

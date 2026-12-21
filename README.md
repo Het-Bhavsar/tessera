@@ -11,7 +11,7 @@
 [![pico2-bridge](../../workflows/pico2-bridge/badge.svg)](../../actions/workflows/pico2-bridge.yaml)
 [![docs](../../workflows/docs/badge.svg)](../../actions/workflows/docs.yaml)
 
-[Interactive explainer](https://htmlpreview.github.io/?https://github.com/Het-Bhavsar/tessera/blob/main/docs/site/index.html) · [Write-up](docs/writeup.md) · [Architecture](docs/architecture.md) · [Instruction set](docs/isa.md) ·
+[Interactive explainer](https://het-bhavsar.github.io/tessera/) ([mirror](https://htmlpreview.github.io/?https://github.com/Het-Bhavsar/tessera/blob/main/docs/site/index.html)) · [Write-up](docs/writeup.md) · [Architecture](docs/architecture.md) · [Instruction set](docs/isa.md) ·
 [Verification](docs/verification.md) · [Decisions](docs/decisions.md) · [FPGA](fpga/vaaman/README.md) · [SDK](sdk/README.md)
 
 </div>
@@ -121,7 +121,7 @@ The same 16 bits sent with six different table settings:
 |---|---|---|
 | Reference model | A Python model of the chip is compared with the Verilog design on every clock tick. | 200 programs (199 random), with 237 program words rewritten while running: no differences |
 | Verilog tests | Every feature and protocol run on the Verilog design. | 44 of 44 pass |
-| Gate-level tests | The same tests on the final chip netlist from the layout, with the real cell models. | 41 of 41 pass on the layout just before the last small additions (flush control, overflow flag); the run on the current layout is in progress. The reference-model comparison needs internal signals, so it runs only on the Verilog |
+| Gate-level tests | The same tests on the final chip netlist from the layout, with the real cell models. | 43 of 43 pass on the current layout (21 Dec), including the test that reloads one processor while the other two keep running. The reference-model comparison needs internal signals, so it runs only on the Verilog |
 | Formal proofs | A tool checks every possible input, not just test cases: FIFOs, checksum unit, line coder and decoder. | 5 of 5 proved |
 | SDK tests | The Python software (assembler, drivers, models). | 76 pass |
 | Layout checks | Design rules, layout vs. circuit, antenna rules, Tiny Tapeout's final check. | all pass, 0 errors |
@@ -156,7 +156,7 @@ The real chip will be made later. Until then we run the same design on an FPGA b
 
 | Part | Ready | Tested on real hardware |
 |---|---|---|
-| [FPGA build](fpga/vaaman/README.md) for the Vicharak Vaaman board | built and simulated | not yet |
+| [FPGA build](fpga/vaaman/README.md) for the Vicharak Vaaman board | built with the board's own tool (it fits, and a bitstream was made); 52 MHz so far, 60 wanted, timing fixes waiting for a rebuild | not yet |
 | [Pico 2 bridge](host/pico2-bridge/README.md) (USB to the chip's SPI port, one or four lanes) | built and tested in software | not yet |
 | [Bring-up script](fpga/vaaman/README.md#bring-up-in-order) (checks the link, clock and engines) | runs on the model | not yet |
 | [Logic-analyzer checks](fpga/vaaman/capture/README.md): 13 protocol demos recorded and decoded | 13 of 13 pass on the model | not yet |

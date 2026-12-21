@@ -51,7 +51,7 @@ module tt_um_tessera_het (
   // ---------------- reset ----------------
   // rst_n is registered twice before anything uses it (a reset synchronizer, 2 clocks of latency).
   // The 20 Dec 16-word RX FIFOs pushed the reset tree past the slow corner when rst_n went straight
-  // from the pad (3.3 ns external input delay) through ~20 buffers to ~11k flops; from a flop the
+  // from the pad (3.3 ns external input delay) through ~20 buffers to every flop (about 4,000); from a flop the
   // tree has the whole clock period. These two flops are the reset itself, so they have none.
   reg  [1:0] rst_sync;
   always @(posedge clk) rst_sync <= {rst_sync[0], rst_n};

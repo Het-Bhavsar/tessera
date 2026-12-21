@@ -14,10 +14,26 @@ PC ──USB── Pico 2 (host/pico2-bridge) ──SPI 7.5 MHz + reset── Va
 | Check | Where | Status |
 |---|---|---|
 | The FPGA build (block RAM, Vaaman top level, reset synchronizer) runs the host protocol, every engine fetches across its whole RAM, UART loopback through the pins | `sim/` (cocotb + Icarus), CI `fpga` | pass |
-| Synthesis for Trion: maps to LUT4/FF/adders and **6 × EFX_RAM_5K**; about 17.4k LUT4 (15.5 % of the T120's 112,128 LEs), 4.7k FF (16-word RX FIFOs since 20 Dec; was ~14k LUT4, 3.3k FF) | `synth/` (Yosys `synth_efinix`), CI `fpga` | pass |
+| Synthesis for Trion: maps to LUT4/FF/adders and **6 × EFX_RAM_5K**; 15.3k LUT4 (13.7 % of the T120's 112,128 LEs), 4.1k FF, 2.2k adders (21 Dec, main d15e68f: RX FIFO 16 words on engine 0 and 4 on engines 1-2, quad host link, FPGA form of the jump conditions) | `synth/` (Yosys `synth_efinix`), CI `fpga` | pass |
 | Bring-up script, run on the Python chip model (link, SPI, engines, internal loopback, jumper loopbacks) | `bringup/smoke.py --model --jumper`, CI `fpga` | pass |
 | Efinity place and route, timing at 60 MHz, Interface Designer script, bitstream | `efinity/` | run 20 Dec 2026 on Windows on main 2f36246 (Efinity 2026.2.305.1.7, not in CI): interface script, synthesis, place and route and bitstream pass; 20,094 LEs (17.92 %), 6 block RAMs, PLL 60.000 MHz; **timing fails at 60 MHz**: setup slack −2.617 ns, Fmax 51.856 MHz (worst path engine 0 `ir_oh[3]` → engine 0 `x_ne_y`, 13 logic levels); hold +0.307 ns; best of the six P&R optimization levels is TIMING_3, Fmax 53.079 MHz (setup −2.173 ns). Report: [`efinity/timing-closure-2026-12-20.md`](efinity/timing-closure-2026-12-20.md). Since then (20 Dec): FPGA form of the jump conditions, thresholds decoded at write, waitt flag, P&R TIMING_3 + placer effort 5 in the project — **to be re-run in Efinity**; fallback `gen_interface.py --mhz 48` (period 20.8 ns, above today's 19.3 ns worst path; Ethernet needs 60) |
 | On the board | `bringup/smoke.py --port …` | **not run yet** |
+
+## Next on the board (21 Dec 2026)
+
+The Efinity numbers above are from main 2f36246. Since then the RTL changed for FPGA timing (jump
+conditions from the X/Y flops under `TESSERA_FPGA`, two more pre-computed flags) and for area (RX
+FIFO 16/4/4 words instead of 16/16/16), and the project file now asks for `TIMING_3` and placer
+effort 5. None of that has been through Efinity yet.
+
+1. Pull main, run `python3 gen_interface.py` and compile in Efinity; note setup slack and Fmax in
+   `efinity/` as before.
+2. If 60 MHz closes: flash, wire the Pico 2 (bridge 3 wiring, `host/pico2-bridge/README.md`), run
+   `bringup/smoke.py --port ... --jumper`, then `capture/run.py` with the logic analyzer.
+3. If it does not: `python3 gen_interface.py --mhz 48`, compile, and run the same scripts with
+   `--mhz 48`. Everything but 10BASE-T runs at 48 MHz (USB stays exact: 4 clocks per bit).
+4. Quad host link on the board: `uo_out[5:7]` are on the user LEDs today; move them to three free
+   header GPIOs in `pins.csv` first (TODO: choose them from Vicharak's pinout guide).
 
 ## Files
 

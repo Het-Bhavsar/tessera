@@ -138,7 +138,7 @@ Hardened by Tiny Tapeout's GitHub action (LibreLane 3.1.0rc1). What it took, eac
 | Hold | positive at every corner |
 | DRC, LVS, antenna | 0, clean, 0 |
 | Tiny Tapeout precheck | pass |
-| Gate-level tests on the routed netlist | 41 pass, 0 fail on the layout of commit `eb762d6` (the lockstep test is RTL-only); the current layout adds the flush bit and overflow flag, and its gate-level run was in progress on 21 Dec |
+| Gate-level tests on the routed netlist | 43 pass, 0 fail on the layout of commit `d15e68f` (21 Dec; the lockstep test is RTL-only), including the reprogramming test, the flush bit and the overflow flag |
 | Static IR drop (OpenROAD PDNSim, 3 corners) | 0.25 mV worst; every VPWR and VGND shape connected ([report](reports/irdrop.md)) |
 | Max transition / capacitance / fanout (slow corner) | 836 / 6 / 30 over the limits (the first 60 MHz layout had 1,705 / 7 / 38; see point 5) |
 
