@@ -1,0 +1,86 @@
+; Hands for debug/brain.tas: one step = one SPI transaction (mode 0, CS low from start to end).
+; The step is what goes on the wire, first bit in bit 31, so its top byte is the command byte. The table
+; LEN, indexed by the low 4 bits of that byte, says how much to send and to read:
+;   [4:0] bits out - 1, [13:8] bits in (0-32), [16] bits in = 8 * (step[1:0] + 1) instead,
+;   [17] afterwards read the status register (command 5) until its bit 0 is 0 (memory busy writing)
+; ROLE 0 (unit under test): pushes the step, then the answer (the bits read, 0 if none).
+; ROLE 1 (known-good unit): pulls a second word, the other unit's answer; pushes it, then its own.
+; Needs: H (clocks per half SCK period), ROLE.
+; Config: OUT base = SI (count 1), SET base = CS (count 1), side-set = SCK (1 bit), IN base = SO, both
+; shifts left.
+
+.define CMD 200
+.define L 201
+.define LEN 208
+.side_set 1
+
+        set pins, 1             side 0
+        set pindirs, 1          side 0
+next:   pull block              side 0
+        st [CMD], osr           side 0
+        ld x, [CMD]             side 0
+        shr x, 24               side 0
+        and x, 15               side 0
+        ld x, [x + LEN]         side 0
+        st [L], x               side 0
+        mov y, x                side 0
+        shr y, 8                side 0
+        and y, 63               side 0
+        shr x, 16               side 0
+        and x, 1                side 0
+        jmp !x, fixed           side 0
+        ld y, [CMD]             side 0
+        and y, 3                side 0
+        add y, 1                side 0
+        shl y, 3                side 0
+fixed:  ld x, [L]               side 0
+        and x, 31               side 0
+        set pins, 0             side 0
+        set t, H                side 0
+tx:     out pins, 1             side 0
+        waitt H                 side 0
+        waitt H                 side 1
+        jmp x--, tx             side 0
+        jmp !y, done            side 0
+        sub y, 1                side 0
+rx:     waitt H                 side 0
+        in pins, 1              side 1
+        waitt H                 side 1
+        jmp y--, rx             side 0
+done:   waitt H                 side 0
+        set pins, 1             side 0
+        mov y, isr              side 0
+        ld x, [L]               side 0
+        shr x, 17               side 0
+        jmp !x, tell            side 0
+busy:   set t, 2 * H            side 0          ; status register: 8 bits out, 8 in, bit 0 = busy
+        waitt H                 side 0
+        set x, 0                side 0
+        set xhi, 0x0500         side 0
+        mov osr, x              side 0
+        mov isr, y              side 0
+        set pins, 0             side 0
+        set x, 15               side 0
+b:      out pins, 1             side 0
+        waitt H                 side 0
+        in pins, 1              side 1
+        waitt H                 side 1
+        jmp x--, b              side 0
+        waitt H                 side 0
+        set pins, 1             side 0
+        mov x, isr              side 0
+        and x, 1                side 0
+        jmp !x, tell            side 0
+        jmp busy                side 0
+tell:   set t, 2 * H            side 0
+        set x, ROLE             side 0
+        jmp !x, first           side 0
+        pull block              side 0
+        mov isr, osr            side 0
+        jmp give                side 0
+first:  ld isr, [CMD]           side 0
+give:   push block              side 0
+        mov isr, y              side 0
+        push block              side 0
+        waitt 0                 side 0          ; CS stays high for a while
+        jmp next                side 0
