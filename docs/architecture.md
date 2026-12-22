@@ -47,16 +47,16 @@ line decoder → `in line, n` → ISR → RX FIFO → host.
 The host port uses `ui[0]` SCK, `ui[1]` CS_N, `ui[2]` MOSI and `uo[0]` MISO; every other pin is free for
 protocols. Pin groups are a base and a count and do not wrap past pin 23.
 
-## Physical design (CI layout, commit `d15e68f`)
+## Physical design (CI layout, commit `bd39b2a`)
 
 | | |
 |---|---|
 | Die | 8 × 4 Tiny Tapeout tiles, 1724.16 × 710.64 µm, IHP SG13CMOS5L |
-| Standard cells | 0.683 mm², 68.8 % utilization (synthesis for area: `SYNTH_STRATEGY AREA 0`) |
+| Standard cells | 0.690 mm², 69.4 % utilization (synthesis for area: `SYNTH_STRATEGY AREA 0`) |
 | SRAM | 3 × 256 × 32 IHP macros, 0.148 mm², along the bottom edge |
-| Timing | 60 MHz signed off at every corner: 62.1 MHz worst (1.08 V, 125 °C), 99.2 MHz typical, 152.5 MHz fast |
-| Sign-off | 0 DRC, LVS clean, 0 antenna violations, Tiny Tapeout precheck passes; gate-level tests pass on the routed netlist |
-| IR drop | 0.25 mV worst (static, vectorless): [reports/irdrop.md](reports/irdrop.md) |
+| Timing | 60 MHz signed off at every corner: 62.5 MHz worst (1.08 V, 125 °C), 100.1 MHz typical, 151.1 MHz fast |
+| Sign-off | 0 DRC, LVS clean, 0 antenna violations, Tiny Tapeout precheck passes; gate-level tests on this netlist are running (ISA v0's passed) |
+| IR drop | 0.31 mV worst (static, vectorless): [reports/irdrop.md](reports/irdrop.md) |
 
 ![Placement by block](images/floorplan.png)
 

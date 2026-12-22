@@ -10,7 +10,7 @@ repo's tests and CI runs; nothing is claimed beyond its level.*
 | What | 3 protocol engines, a table-driven line coder **and** decoder, a parameterised CRC unit and absolute-time I/O, on 8 × 4 tiles of IHP SG13CMOS5L |
 | Protocols | 22 protocols, from UART to USB, CAN, 10BASE-T, WS2812, DALI, NEC IR, LIN, Modbus RTU and I2S, all firmware; 19 of them (plus SPI as a device and full I2C transactions) added after the engines' Verilog was finished, with no RTL change |
 | Evidence | every protocol at `GL`; golden model checked against the RTL clock by clock; formal proofs on the FIFO, CRC, coder and decoder; hardware kit ready (FPGA run pending) |
-| Physical | 60 MHz at every corner (62.1 MHz at 1.08 V, 125 °C), 0 DRC, LVS clean, precheck passes, 0.25 mV static IR drop |
+| Physical | 60 MHz at every corner (62.5 MHz at 1.08 V, 125 °C), 0 DRC, LVS clean, precheck passes, 0.31 mV static IR drop |
 
 ## 1. The idea
 
@@ -110,8 +110,10 @@ remember: an engine's SRAM held only instructions. `ld`/`st` make the same 1 KB 
 no extra SRAM and no new path into execute logic (a loaded word goes through the instruction register, so
 the SRAM's 5.5 ns still ends in a flop). `st cfg.NAME` lets a program rewrite its own bit rate, line code,
 CRC and pins; engine links carry words between engines with no host. It costs 4.0 % more synthesized cell
-area after removing duplicated registers. **The sign-off numbers in section 5 are for the design before
-this change; the new layout must pass the same checks before it replaces it.**
+area after removing duplicated registers. The first
+layouts missed 60 MHz at the slow corner (52.2 MHz): one instruction bit was decoded through two weak
+gates on long wires. Decoding the source and destination fields one clock earlier fixed it without
+changing any behaviour; section 5 has the sign-off of that layout.
 
 Settings and details per row: [README](../README.md#protocols-and-how-we-know-they-work). USB and
 10BASE-T are logic level: the board needs a transceiver or magnetics.
@@ -147,20 +149,20 @@ Hardened by Tiny Tapeout's GitHub action (LibreLane 3.1.0rc1). What it took, eac
 
 ![Timing closure](images/timing_closure.png)
 
-| Sign-off (CI, commit `d15e68f`) | Result |
+| Sign-off (CI, commit `bd39b2a`, run 50942193142) | Result |
 |---|---|
-| Setup, every corner | 62.1 MHz at 1.08 V / 125 °C (+0.56 ns), 99.2 MHz typical, 152.5 MHz fast |
+| Setup, every corner | 62.5 MHz at 1.08 V / 125 °C (+0.66 ns), 100.1 MHz typical, 151.1 MHz fast |
 | Hold | positive at every corner |
 | DRC, LVS, antenna | 0, clean, 0 |
 | Tiny Tapeout precheck | pass |
-| Gate-level tests on the routed netlist | 56 pass, 0 fail on the layout of commit `bdf6960` (22 Dec, same logic as `d15e68f`; the lockstep test is RTL-only), including the reprogramming test, the flush bit and the overflow flag |
-| Static IR drop (OpenROAD PDNSim, 3 corners) | 0.25 mV worst; every VPWR and VGND shape connected ([report](reports/irdrop.md)) |
-| Max transition / capacitance / fanout (slow corner) | 836 / 6 / 30 over the limits (the first 60 MHz layout had 1,705 / 7 / 38; see point 5) |
+| Gate-level tests on the routed netlist | ISA v1 (`bd39b2a`): running. ISA v0: 56 pass, 0 fail on the layout of commit `bdf6960` (22 Dec; the lockstep test is RTL-only), including the reprogramming test, the flush bit and the overflow flag |
+| Static IR drop (OpenROAD PDNSim, 3 corners) | 0.31 mV worst; every VPWR and VGND shape connected ([report](reports/irdrop.md)) |
+| Max transition / capacitance / fanout (slow corner) | 1,654 / 19 / 17 over the limits (ISA v0's layout had 836 / 6 / 30, the first 60 MHz layout had 1,705 / 7 / 38; see point 5) |
 
 ![Placement by block](images/floorplan.png)
 
-**Use of the area.** Standard cells cover 0.683 mm² (68.8 % utilization) plus 0.148 mm² of SRAM. The
-placer kept each engine in its own region. The blocks that make line coding and integrity programmable,
+**Use of the area.** Standard cells cover 0.690 mm² (69.4 % utilization) plus 0.148 mm² of SRAM. The
+placer kept each engine in its own region. In the ISA v0 layout the blocks that make line coding and integrity programmable,
 the line coders and decoders and the CRC units, are 11 % of the placed logic; the engine cores 52 %;
 the FIFOs 16 %, most of it engine 0's 16-word receive buffer.
 Three engines instead of four is the routing limit above, not spare area: the four-engine build did

@@ -53,7 +53,7 @@ Every wire protocol has to answer four questions. Tessera has a programmable ans
 | Chip area | 8 × 4 Tiny Tapeout tiles: 1.72 mm × 0.71 mm |
 | Process | IHP SG13CMOS5L, 130 nm, 1.2 V core |
 | Engines | 3, each with 1 KB of its own memory (256 words) for program and data |
-| Clock | 60 MHz, checked at the worst case (1.08 V, 125 °C): it would run up to 62.1 MHz. This is the layout **before** the 22 Dec memory instructions; the new layout is not checked yet |
+| Clock | 60 MHz, checked at the worst case (1.08 V, 125 °C): it would run up to 62.5 MHz |
 | Pins | 24: 4 for the link to the computer, 20 for protocols, shared by all three engines (the fast 4-lane link borrows 6 of them while it is on) |
 | Connection to a computer | SPI at up to 7.5 MHz through a Raspberry Pi Pico 2: one lane (~5.5 Mbit/s) or four lanes (~18.5 Mbit/s) |
 | Layout checks | 0 design-rule errors, layout matches the circuit, Tiny Tapeout's final check passes |
