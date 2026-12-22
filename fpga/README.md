@@ -28,7 +28,7 @@ is not changed**: with `TESSERA_FPGA` off, the three touched files preprocess to
 had before. The full test suite passes on both forms, and the every-clock comparison with the
 reference model passes on the FPGA form.
 
-Not run at 60 MHz on the board: I2C, 10BASE-T, the four-lane host link, the jumper checks.
+Not run at 60 MHz on the board: 10BASE-T receive, the four-lane host link, the jumper checks.
 
 ## Tests, protocol by protocol
 
@@ -47,20 +47,21 @@ with an emulated 24 MS/s analyzer (this runs in CI on every push).
 | Three protocols at once | `capture`: `three_at_once` | pass | pass |
 | Reprogramming while running | `capture`: `live_reprogram`; `bringup/stress.py` | pass | pass |
 | CAN | `parts/can.py` with two transceivers | pass | pass |
-| I2C | `capture`: `i2c_400k` | pass | not run: needs two 4.7 kOhm pull-ups |
+| I2C | `capture`: `i2c_400k`; [`parts/i2c.py`](vaaman/parts/i2c.py): both ways with the Pico 2's own I2C block | pass | pass: Tessera as controller and as memory, 200 of 200 rounds each at 100 and 400 kHz ([report](vaaman/parts/reports/2026-12-22-60mhz-i2c/i2c_report.md)); 400 kHz on the analyzer, nobody answering ([report](vaaman/parts/reports/2026-12-22-60mhz-i2c/capture_report.md)) |
 | Line codes from the atlas: FM0, Miller/MFM, biphase-mark, differential Manchester, pulse width, one with no name | `capture`: `line_fm0`, `line_miller`, `line_biphase_mark`, `line_diff_manchester`, `line_pwm_quarter`, `line_no_name_1537` | pass | not run yet |
 | MIDI | `capture`: `midi` | pass | not run yet |
 | LIN | `capture`: `lin_frame` (break length measured) | pass | not run yet |
 | Modbus RTU | `capture`: `modbus_request` (CRC from the chip checked) | pass | not run yet |
 | I2S | `capture`: `i2s` | pass | not run yet |
-| MDIO | `capture`: `mdio_write` | pass | not run yet: needs the I2C pull-up on `uio[0]` |
+| MDIO | `capture`: `mdio_write` | pass | write passes, no PHY connected ([report](vaaman/parts/reports/2026-12-22-60mhz-i2c/capture_report.md)) |
 | Wiegand | `capture`: `wiegand` | pass | not run yet |
 | Naming an unknown line code, then receiving it | `capture`: `identify_fm0` | pass | not run yet: needs a jumper `uo[1]` to `ui[3]` |
 | SPI target, JTAG, SWD, PS/2, 1-Wire, DALI, SMBus, DHT22 | none yet: each needs a device on the far end | - | - |
 | **USB mouse, plugged into a real computer** | [`parts/usb_mouse.py`](vaaman/parts/usb_mouse.py): the wiring and what to send back are at the top of the file | pass | **not run yet**: needs a bitstream of the ISA v1 design, a cut USB cable and 4 resistors |
-| **Bug hunt** | [`parts/hunt.py`](vaaman/parts/hunt.py): two pull-up resistors, no other part; or a real 24C02 | pass | **not run yet**: needs a bitstream of the ISA v1 design |
+| **Bug hunt** | [`parts/hunt.py`](vaaman/parts/hunt.py): two pull-up resistors, no other part; or the Pico 2 as the memory; or a real 24C02 | pass | pass without a part ([report](vaaman/parts/reports/2026-12-22-60mhz-i2c/hunt_report.md)); pass on the Pico 2, a separate device: 4 of 4 planted faults found and cut down, no false alarm ([report](vaaman/parts/reports/2026-12-22-60mhz-i2c/hunt_pico_report.md)); 24C02 not tried |
 | **Two firmware versions compared** | [`parts/twin.py`](vaaman/parts/twin.py): two ESP32 boards with [`meter.ino`](vaaman/parts/meter.ino), 7 wires | pass (Verilog) | **not run yet**: needs a bitstream of the ISA v1 design |
-| USB full speed, 10BASE-T | none yet: a 24 MS/s analyzer cannot resolve them | - | - |
+| **10BASE-T, sending into a real network port** | [`parts/eth_send.py`](vaaman/parts/eth_send.py): an RJ45 jack with a transformer, 2 resistors, 1 capacitor | pass | pass: the link comes up, 200 of 200 frames right, 20 of 20 with a wrong checksum refused ([report](vaaman/parts/reports/2026-12-23-60mhz-ethernet/eth_send_report.md)) |
+| USB full speed, 10BASE-T receive | none yet: a 24 MS/s analyzer cannot resolve them; receive also needs a line receiver | - | - |
 
 ## Run it
 

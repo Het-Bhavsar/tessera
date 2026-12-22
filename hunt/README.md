@@ -42,8 +42,10 @@ turn and checks that the failure goes away.
 - Addresses 0-15 only, one address byte, and those bytes are overwritten. Up to 28 random steps a case.
 - "Shortest" means no single step can be dropped, not that no shorter case exists.
 - A fault that comes and goes at random is not chased: every step of the shrinking must fail twice in a row.
-- Not run on the FPGA yet: [`fpga/vaaman/parts/hunt.py`](../fpga/vaaman/parts/hunt.py) needs two pull-up
-  resistors and no other part.
+- On the FPGA (60 MHz, 22 Dec) with two pull-up resistors and no other part: no false alarm, three of three planted
+  faults found ([report](../fpga/vaaman/parts/reports/2026-12-22-60mhz-i2c/hunt_report.md)). With a Pico 2 as the memory, a
+  separate device: no false alarm, four of four, each case checked by the Python memories
+  ([report](../fpga/vaaman/parts/reports/2026-12-22-60mhz-i2c/hunt_pico_report.md)). Not tried on a real 24C02.
 
 ## A good unit and a bad one
 
@@ -99,23 +101,29 @@ the commands.
 
 | Step | What happens | Who does it |
 |---|---|---|
-| 1. Listen | [`capture/burst.tas`](../sdk/tessera/programs/capture/burst.tas) stamps 192 edges into the engine's own memory | chip |
+| 1. Listen | [`capture/burst.tas`](../sdk/tessera/programs/capture/burst.tas) stamps 192 edges into the engine's own memory, twelve times | chip |
 | 2. Find the coding | `tessera.identify` works out the chip time and the 16-bit table | SDK on the host |
 | 3. Hear the commands | the table goes into the line decoder, [`line/listen.tas`](../sdk/tessera/programs/line/listen.tas) gives 40 frames; `learn_steps` sees which bits change | chip, then host |
 | 4. Speak | [`debug/hands_line.tas`](../sdk/tessera/programs/debug/hands_line.tas) sends a few commands to a good device and gets its answers | chip |
 | 5. Attack and shrink | the same brain as above, on a good and a faulty device | chip alone |
 
-With a code of four chips per bit that depends on the bit before, steps 1 to 3 take 4.9 ms of chip time and
+With a code of four chips per bit that depends on the bit before, steps 1 to 3 take 21.7 ms of chip time and
 find four commands: `W` with 3 bits and a byte, `R` with 3 bits, `S` and `V`. Then each of the four UART faults above is
-planted, for example "never sends the byte 13": the chip reports *write 13 to register 5, read register 5* after
-655 ms. Three codes times four faults: 12 of 12 found and cut down, good pairs silent. Level: RTL.
+planted, for example "register 5 reads as 4 just after 4 was written": the chip reports *write B9 to register 4, read
+register 5* after 0.9 s. Three codes times four faults: 12 of 12 found and cut down, good pairs silent. Level: RTL.
 
-Are those codes too easy? We let a random generator invent 200 of them, 2 to 4 chips per bit at random speeds. The chip
-worked out, heard and spoke all 200. Two mistakes in how the SDK ranked possible tables were found on the first 60 and
-fixed; the other 140 were new. The test keeps 40 more.
+Are those codes too easy? We let a random generator invent codes, 2 to 4 chips per bit at random speeds; the chip has to
+find each one, hear 12 commands and get the right answers to four of its own. The first version managed 47 of 60. What was
+wrong, all in the SDK and one program, none in the Verilog: tables that explain anything were ranked too high; a table
+shifted by one chip can only be told apart in frames that end in a 1, so the chip now listens longer; a frame after one that
+ends in a 1 was sent wrongly; one short frame can look half as fast as it is. The final version: **400 of 400**, the last 100
+of them new. The test keeps 40 more.
+
+[`blind/`](blind/README.md) is the same as a blind test: somebody else writes the device and the bug, and publishes a
+fingerprint first.
 
 What it cannot do: codes whose first edge comes later than the second chip (the decoder can skip one chip, not two),
-or that stay quiet for 7 chips or more in a message; those were left out of the 200. The invented codes are all
+or that stay quiet for 7 chips or more in a message; those were left out of the 400. The invented codes are all
 level codes. Frames of up to 3 bytes after the first one. Without the first byte it is a guess which pattern means 1.
 And two silent devices agree with each other, so step 4 is there to check that a device answers at all.
 

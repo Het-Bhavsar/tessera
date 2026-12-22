@@ -9,7 +9,7 @@ import pytest
 
 from tessera import Tessera
 from tessera.bench import Bench, attach_model
-from tessera.devices import BUGGY_PARTS, I2cPart, MemoryPart
+from tessera.devices import BUGGY_PARTS, I2cPart, MemoryPart, wrong
 from tessera.protocols import BugHunter
 from tessera.regs import uio, uo
 
@@ -32,19 +32,6 @@ def until_found(dev, h, limit):
         if h.found():
             return (k + 1) * 5000
     raise AssertionError("nothing found")
-
-
-def wrong(cls, steps, page=256):
-    """(right, wrong) for each wrong byte when the steps are played over and over, as the chip does:
-    second round, only addresses 0-15 count, a round ends with the first step that reads wrong."""
-    good, bad = MemoryPart(page), cls(page)
-    for _ in range(2):
-        for s in steps:
-            pairs = zip(good.replay([s]), bad.replay([s]))
-            found = [(g, f) for (a, g), (_, f) in pairs if a < 16 and g != f]
-            if found:
-                break
-    return found
 
 
 @pytest.mark.parametrize("cls", BUGGY_PARTS, ids=lambda c: c.__name__)

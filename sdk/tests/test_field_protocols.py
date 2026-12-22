@@ -83,6 +83,15 @@ def test_smbus_with_pec():
     assert w[-1] == crc8_smbus_ref(w[:-1])
 
 
+def test_i2s_goes_to_the_usb_bridge_in_one_command():
+    """One USB round trip per word would starve the 2-word FIFO and pause the audio."""
+    dev = Tessera()
+    i2s, sent = I2sTx(dev, 0, uo(1), uo(2), half=10), []
+    dev.t.push_words = lambda eng, words: sent.append((eng, list(words)))
+    i2s.write([(1, 2), (3, 4)])
+    assert sent == [(0, [1, 2, 3, 4])]
+
+
 def test_i2s_stereo_frames():
     dev, b = board()
     b.net("sd", uo(1), push_pull=True)

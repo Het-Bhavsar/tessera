@@ -69,8 +69,8 @@ bug hunters and the unknown wire) the final chip netlist:
 |---|---|
 | **USB mouse** (low speed) | **a real Linux kernel** finds it, loads its normal mouse driver and reads 80 movements, none lost or changed |
 | **Network station** (10BASE-T) | **a real Linux kernel** finds it with ARP, pings it, and gets its UDP packets back unchanged |
-| **Bug hunter** | finds a fault in an I2C memory and cuts it down to the fewest steps, with no computer: 98 of 111 broken memories caught, no false alarm ([hunt/](hunt/README.md)) |
-| **An unknown wire** | told only the first byte of a frame, it finds the coding and the speed, hears the commands, speaks them to a good and a bad device and cuts the bug down. 200 of 200 randomly invented codings worked out ([hunt/](hunt/README.md#a-wire-nobody-described)). The search for the coding runs in the SDK, the rest on the chip |
+| **Bug hunter** | finds a fault in an I2C memory and cuts it down to the fewest steps, with no computer: 98 of 111 broken memories caught, no false alarm. On the FPGA: 4 of 4 faults planted in a separate device ([hunt/](hunt/README.md)) |
+| **An unknown wire** | told only the first byte of a frame, it finds the coding and the speed, hears the commands, speaks them to a good and a bad device and cuts the bug down. 400 of 400 randomly invented codings worked out ([hunt/](hunt/README.md#a-wire-nobody-described)). The search for the coding runs in the SDK, the rest on the chip |
 | **Good unit against bad unit** | connect one that works and one that does not (SPI or UART): it finds the shortest sequence they answer differently. 11 of 11 planted faults found and cut down ([hunt/](hunt/README.md#a-good-unit-and-a-bad-one)) |
 | I2C EEPROM, 256 bytes | an outside host writes and reads it at 400 kHz, and the data stays |
 | SPI flash | answers "read ID" and "read data" from its own memory, clock up to 1.25 MHz |
@@ -113,7 +113,7 @@ to the chip. The eight marked "random" were **picked by a public random number**
 | PS/2 ⭐ | keyboards and mice | acting as a keyboard, and as a computer that sends commands to a keyboard | simulation, gate level |
 | CAN ⭐ | cars and industrial machines | 500 kbit/s frames with checksum and acknowledge; two senders at once, the higher-priority one wins | simulation, gate level |
 | USB ⭐ | USB devices (signal level, no USB transceiver on chip) | low and full speed packets, sending and receiving whole packets (up to 64 data bytes) | simulation, gate level |
-| 10BASE-T Ethernet ⭐ | wired networking (needs an external transformer) | sending frames with checksum and link pulses; receiving frames and checking the checksum; whole frames up to 1,518 bytes over the 4-lane link (first 64 bytes on one lane) | simulation, gate level |
+| 10BASE-T Ethernet ⭐ | wired networking (needs an external transformer) | sending frames with checksum and link pulses; receiving frames and checking the checksum; whole frames up to 1,518 bytes over the 4-lane link (first 64 bytes on one lane) | simulation, gate level; sending also on the FPGA, into a real network port |
 | WS2812 ⭐ | addressable RGB LED strips | 4 LEDs, every pulse width inside the datasheet limits | simulation, gate level |
 | DMX512 ⭐ | stage lighting | full packets, received by a second engine | simulation, gate level |
 | 1-Wire ⭐ | temperature sensors like the DS18B20 | reset, read the sensor's ID, read its memory, checksum on chip | simulation, gate level |
@@ -180,7 +180,7 @@ The same 16 bits sent with six different table settings:
 | Gate-level tests | The same tests on the final chip netlist from the layout, with the real cell models. | 65 of 65 pass on the current layout (22 Dec, commit `bd39b2a`), including the test that reloads one processor while the other two keep running. The reference-model comparison needs internal signals, so it runs only on the Verilog |
 | Formal proofs | A tool checks every possible input, not just test cases: FIFOs, checksum unit, line coder and decoder. | 5 of 5 proved. A sixth check covers every table at once: what the coder sends, the decoder gives back (first 8 bits of any message) |
 | Final netlist = Verilog | A proof, for every state and input, that the netlist of the finished layout does the same as the Verilog. | proved: 4,564 points; 100 of 100 netlists with one changed gate or swapped wires are refused ([how](formal/netlist/README.md)) |
-| SDK tests | The Python software (assembler, drivers, models, command line, the README's own examples). | 283 pass (the built package was last checked at 156, on Python 3.11, 3.12 and 3.13) |
+| SDK tests | The Python software (assembler, drivers, models, command line, the README's own examples). | 292 pass (the built package was last checked at 156, on Python 3.11, 3.12 and 3.13) |
 | Layout checks | Design rules, layout vs. circuit, antenna rules, Tiny Tapeout's final check. | all pass, 0 errors |
 | Power supply drop | How much the supply voltage sags across the chip. | 0.31 mV at most (about 0.03 %) |
 
@@ -216,7 +216,10 @@ The real chip will be made later. Until then we run the same design on an FPGA b
 | [FPGA build](fpga/vaaman/README.md) for the Vicharak Vaaman board | built and simulated | yes, at 48 and 60 MHz |
 | [Pico 2 bridge](host/pico2-bridge/README.md) (USB to the chip's SPI port, one or four lanes) | built and tested in software | one lane: yes; four lanes: not yet |
 | [Bring-up script](fpga/vaaman/README.md#bring-up-in-order) (checks the link, clock and engines) | runs on the model | [all 14 checks pass](fpga/vaaman/bringup/reports/2026-12-21-48mhz.md), 21 Dec 2026 |
-| [Logic-analyzer checks](fpga/vaaman/capture/README.md): 14 demos recorded and decoded, one of them reprogramming an engine four times while the other two keep transmitting | 14 of 14 pass on the model | [13 of 13 run pass](fpga/vaaman/capture/reports/2026-12-21-48mhz-bridge31/capture_report.md), 21 Dec 2026; I2C not run yet |
+| [Logic-analyzer checks](fpga/vaaman/capture/README.md): 14 demos recorded and decoded, one of them reprogramming an engine four times while the other two keep transmitting | 14 of 14 pass on the model | [13 of 13 run pass](fpga/vaaman/capture/reports/2026-12-21-48mhz-bridge31/capture_report.md), 21 Dec 2026 |
+| [Ethernet into a real network port](fpga/vaaman/parts/eth_send.py) (sending) | passes on the model | [200 of 200 frames right, 20 of 20 bad ones refused](fpga/vaaman/parts/reports/2026-12-23-60mhz-ethernet/eth_send_report.md), 23 Dec 2026 |
+| [I2C both ways with a Pico 2](fpga/vaaman/parts/i2c.py) | passes on the model | [200 of 200 rounds each way](fpga/vaaman/parts/reports/2026-12-22-60mhz-i2c/i2c_report.md), 22 Dec 2026 |
+| [Bug hunt in a separate device](fpga/vaaman/parts/hunt.py) | passes on the model | [4 of 4 planted faults, no false alarm](fpga/vaaman/parts/reports/2026-12-22-60mhz-i2c/hunt_pico_report.md), 22 Dec 2026 |
 
 Dated hardware reports are in [`fpga/vaaman/bringup/reports/`](fpga/vaaman/bringup/reports) and
 [`fpga/vaaman/capture/reports/`](fpga/vaaman/capture/reports).

@@ -46,6 +46,10 @@ jobs:
           cat uart_model.md >> $GITHUB_STEP_SUMMARY
           python3 fpga/vaaman/parts/can.py --model --mhz 48 --rates 500000 --frames 2 --report can_model.md
           cat can_model.md >> $GITHUB_STEP_SUMMARY
+          python3 fpga/vaaman/parts/i2c.py --model --mhz 48 --rates 400000 --report i2c_model.md
+          cat i2c_model.md >> $GITHUB_STEP_SUMMARY
+          python3 fpga/vaaman/parts/eth_send.py --model --report eth_send_model.md
+          cat eth_send_model.md >> $GITHUB_STEP_SUMMARY
           python3 fpga/vaaman/parts/usb_mouse.py --model --report usb_mouse_model.md
           cat usb_mouse_model.md >> $GITHUB_STEP_SUMMARY
 

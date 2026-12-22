@@ -489,10 +489,10 @@ class CanTx(Driver):
         p = FrameProgram(msb_first=True)
         p.emit("set pins, 1")
         p.emit("set pindirs, 1")
-        p.label("frame")                            # wait for 11 recessive bits (bus idle)
-        p.emit("set y, 10")
+        p.label("frame")                            # wait for 11 recessive bits (bus idle), looking
+        p.emit("set y, 21")                         # twice a bit: once a bit can step over an ACK
         p.label("idl")
-        p.emit(f"set t, {bit}")
+        p.emit(f"set t, {bit // 2}")
         p.emit("waitt 0")
         p.emit("jmp pin, rec")
         p.emit("jmp frame")
@@ -788,6 +788,7 @@ class EthTx(Driver):
         data = [b for byte in body for b in lsb_bits(byte, 8)]
         p = FrameProgram(msb_first=False)
         p.emit("set pins, 0")                                    # idle: TD+ = TD- = 0
+        p.emit("set pindirs, 3")                                 # on uio pins: drive the idle too
         p.emit("lc flush")                                       # coder line = 0, the level of
         p.emit("crcinit")                                        # the first chip: no glitch
         p.line(pre[:32])
@@ -1536,9 +1537,7 @@ class I2sTx(Driver):
 
     def write(self, frames):
         """frames: (left, right) pairs of 32-bit words."""
-        for left, right in frames:
-            self.dev.push(self.eng, left & 0xFFFFFFFF)
-            self.dev.push(self.eng, right & 0xFFFFFFFF)
+        self.dev.push_all(self.eng, [w & 0xFFFFFFFF for frame in frames for w in frame])
 
 
 class Mdio(Driver):
@@ -1704,7 +1703,8 @@ class EdgeBurst(Driver):
 
 
 class LineListener(Driver):
-    """Hear whole frames in the line code `code` (a result of tessera.identify). `read` gives lists of bits."""
+    """Hear whole frames in the line code `code` (a result of tessera.identify). `read` gives lists of bits. The
+    first frame is thrown away: it may have begun before the chip listened."""
 
     program = "line/listen.tas"
 
@@ -1715,9 +1715,13 @@ class LineListener(Driver):
         dev.configure(eng, pin=pincfg(jmp_pin=27), shift=shiftcfg(in_right=1), lcdiv=LineHands.receiver(code, pin),
                       lc=lccfg((code["table"], code["k"], code["toggle"]), 31, idle=code["idle"]))
         self._start()
+        self.fresh = True
 
     def read(self, tries=100_000):
         """The bits of the next frame, oldest first (the first 32 if there are more)."""
+        if self.fresh:
+            self.dev.drain(self.eng, 2, tries=tries)
+            self.fresh = False
         n, v = self.dev.drain(self.eng, 2, tries=tries)
         return [v >> i & 1 for i in range(32 - min(n, 32), 32)]
 

@@ -72,7 +72,7 @@ class ModelTransport(Transport):
 
 class SerialTransport(Transport):
     """Line protocol to the bridge firmware (one command per line, hex):
-        V               ->  tessera-bridge 3.1
+        V               ->  tessera-bridge 3.3
         Q 0|1           ->  K          (quad host link: writes HOSTCFG, then frames on 4 lanes)
         S hz            ->  hz         (SPI clock; the chip allows up to clk/8)
         W aa vvvvvvvv   ->  K

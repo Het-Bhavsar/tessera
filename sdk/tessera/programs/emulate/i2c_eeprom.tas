@@ -8,6 +8,8 @@
 ; Needs: ADDR (7-bit I2C address).
 ; Config: IN, OUT and SET base = SDA (count 1), SCL = SDA + 1 = JMP_PIN, shifts left,
 ; ODMASK = PINMASK = SDA. No clock stretching: SCL up to 400 kHz at 48-60 MHz.
+; [7] after every SCL rise: with pull-up resistors the edge is slow and can read low again for a
+; clock (2-3 clocks after the rise on the FPGA), which would count as one more SCL pulse.
 
 .define DATA 512                ; byte address of the contents
 .define FIRST 127               ; word 127: 1 while the next byte written is the pointer
@@ -24,7 +26,7 @@ idle:   set pins, 1
         jmp idle
 start:  wait 0 pin 1
         set x, 7
-abit:   wait 1 pin 1            ; address byte
+abit:   wait 1 pin 1 [7]        ; address byte
         in pins, 1
         wait 0 pin 1
         jmp x--, abit
@@ -40,10 +42,10 @@ abit:   wait 1 pin 1            ; address byte
 wr:     set x, 1
         st [FIRST], x           ; the first byte is the pointer
 ack:    set pins, 0             ; ACK
-        wait 1 pin 1
+        wait 1 pin 1 [7]
         wait 0 pin 1
         set pins, 1
-        wait 1 pin 1            ; first bit of a byte, or STOP / repeated START
+        wait 1 pin 1 [7]        ; first bit of a byte, or STOP / repeated START
         mov x, pins             ; SDA and SCL in one look
         in x, 1
         and x, 1
@@ -62,7 +64,7 @@ low:    mov x, pins             ; sampled 0: SDA rising now would be a STOP
         xor x, 1
         jmp !x, idle
 rest:   set x, 6                ; the other seven bits
-rbit:   wait 1 pin 1
+rbit:   wait 1 pin 1 [7]
         in pins, 1
         wait 0 pin 1
         jmp x--, rbit
@@ -80,7 +82,7 @@ data:   stb [y + DATA], isr
 
 ; ---- read: bytes from the pointer on, MSB first ----
 rd:     set pins, 0             ; ACK our address
-        wait 1 pin 1
+        wait 1 pin 1 [7]
         wait 0 pin 1
 rbyte:  ldb x, [y + DATA]
         add y, 1
@@ -89,11 +91,11 @@ rbyte:  ldb x, [y + DATA]
         mov osr, x
         set x, 7
 tbit:   out pins, 1             ; SDA changes while SCL is low
-        wait 1 pin 1
+        wait 1 pin 1 [7]
         wait 0 pin 1
         jmp x--, tbit
         set pins, 1             ; release SDA for the host's ACK
-        wait 1 pin 1
+        wait 1 pin 1 [7]
         mov x, pins
         and x, 1
         wait 0 pin 1

@@ -5,8 +5,10 @@
 checked by the independent decoders in tessera.decode (the same models and decoders the RTL
 tests in test/test_new_protocols.py use)."""
 
+import pytest
+
 from tessera import Tessera
-from tessera.bench import Bench, attach_model
+from tessera.bench import Bench, Device, attach_model
 from tessera.decode import can_decode, eth_decode, i2c_decode, ps2_decode, usb_decode
 from tessera.devices import (CanNode, I2cDevice, JtagTap, Ps2Keyboard, SpiHostDevice,
                              SwdTarget)
@@ -135,9 +137,9 @@ def test_usb_packets_full_and_low_speed():
         assert (pk[0]["addr"], pk[0]["endp"]) == (0x70, 0x4)
 
 
-def test_10base_t_frame_and_link_pulses():
+@pytest.mark.parametrize("p", [uo(2), uio(4)])            # uio pins need their outputs switched on
+def test_10base_t_frame_and_link_pulses(p):
     dev = Tessera()
-    p = uo(2)
     rec = Recorder(dev.model, {"p": p, "n": p + 1})
     e = EthTx(dev, 0, p, nlp_interval=16_000)
     body = e.send(b"\xff" * 6, b"\x02\x00\x00\x00\x00\x01", 0x0806, b"tessera")
@@ -183,6 +185,33 @@ def test_can_arbitration_inside_frames():
                                                                  (0x400, b"\xaa", True)]
     dev.wait(15 * bit)
     assert [f["id"] for f in can_decode(b.trace["can"], bit)] == [0x0FF, 0x400]
+
+
+def test_can_idle_wait_sees_every_one_bit_pulse():
+    """The bus is idle after 11 recessive bits. An ACK slot is one dominant bit, and a little less on
+    a real bus: wherever it falls between two looks at the bus, the count must start again."""
+    bit = 60
+
+    class Pulse(Device):
+        def __init__(self, start):
+            super().__init__()
+            self.start = start
+
+        def clock(self, lv, now):
+            self.drive["can"] = 0 if self.start <= now < self.start + bit - 2 else 1
+
+    for phase in range(0, bit + 8, 3):
+        dev, b = board()
+        b.net("can", uio(0))
+        dev.load(0, CanTx.program_text(0x123, b"", bit))
+        dev.configure(0, **CanTx.regs(uio(0), uio(0), bit))
+        start = b.now + 5 * bit + phase
+        b.add(Pulse(start))
+        dev.start(1)
+        dev.wait(19 * bit)
+        end = start + bit                              # a few clocks after the pulse
+        gap = b.trace["can"][end:].index(0)            # recessive clocks before the frame starts
+        assert gap >= 10 * bit, f"pulse at {phase}: started after {gap / bit:.1f} bits"
 
 
 def test_usb_receive_full_and_low_speed():

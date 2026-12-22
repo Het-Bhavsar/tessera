@@ -18,7 +18,7 @@
 | 8 | `wait 0 pin 1` taken out | yes | 1 | 59 | 3 | the four writes that start every replay (1760 repeats) |
 | 9 | `set x, 7` taken out | yes | 1 | 59 | 3 | the four writes that start every replay (1604 repeats) |
 | 9 | `set x, 7` became `set x, 6` | yes | 1 | 59 | 3 | the four writes that start every replay (1760 repeats) |
-| 10 | `wait 1 pin 1` taken out | yes | 1 | 59 | 3 | the four writes that start every replay (1760 repeats) |
+| 10 | `wait 1 pin 1 [7]` taken out | yes | 1 | 59 | 3 | the four writes that start every replay (1760 repeats) |
 | 11 | `in pins, 1` taken out | yes | 1 | 59 | 3 | the four writes that start every replay (1760 repeats) |
 | 12 | `wait 0 pin 1` taken out | yes | 1 | 59 | 3 | the four writes that start every replay (1760 repeats) |
 | 13 | `jmp x--, 10` taken out | yes | 1 | 59 | 3 | the four writes that start every replay (1760 repeats) |
@@ -37,11 +37,11 @@
 | 22 | `st [127], x` taken out | yes | 1 | 73 | 60 | read 1 at 0 (73 repeats) |
 | 23 | `set pins, 0` taken out | yes | 1 | 59 | 3 | the four writes that start every replay (1760 repeats) |
 | 23 | `set pins, 0` became `set pins, 1` | yes | 1 | 59 | 3 | the four writes that start every replay (1760 repeats) |
-| 24 | `wait 1 pin 1` taken out | yes | 1 | 59 | 3 | the four writes that start every replay (1760 repeats) |
-| 25 | `wait 0 pin 1` taken out | yes | 1 | 59 | 3 | the four writes that start every replay (970 repeats) |
+| 24 | `wait 1 pin 1 [7]` taken out | yes | 1 | 59 | 3 | the four writes that start every replay (1760 repeats) |
+| 25 | `wait 0 pin 1` taken out | yes | 1 | 59 | 3 | the four writes that start every replay (1462 repeats) |
 | 26 | `set pins, 1` taken out | yes | 1 | 73 | 60 | read 1 at 0 (73 repeats) |
 | 26 | `set pins, 1` became `set pins, 0` | yes | 1 | 73 | 60 | read 1 at 0 (73 repeats) |
-| 27 | `wait 1 pin 1` taken out | yes | 1 | 59 | 3 | the four writes that start every replay (1760 repeats) |
+| 27 | `wait 1 pin 1 [7]` taken out | yes | 1 | 59 | 3 | the four writes that start every replay (1760 repeats) |
 | 28 | `mov x, pins` taken out | yes | 1 | 59 | 3 | the four writes that start every replay (970 repeats) |
 | 29 | `in x, 1` taken out | yes | 1 | 81 | 66 | read 1 at 0 (73 repeats) |
 | 30 | `and x, 1` taken out | yes | 1 | 59 | 3 | the four writes that start every replay (970 repeats) |
@@ -68,9 +68,9 @@
 | 44 | `jmp !x, 3` taken out | yes | 1 | 59 | 3 | the four writes that start every replay (1018 repeats) |
 | 45 | `set x, 6` taken out | yes | 1 | 59 | 3 | the four writes that start every replay (1760 repeats) |
 | 45 | `set x, 6` became `set x, 7` | yes | 1 | 59 | 3 | the four writes that start every replay (1760 repeats) |
-| 46 | `wait 1 pin 1` taken out | yes | 1 | 59 | 3 | the four writes that start every replay (1760 repeats) |
+| 46 | `wait 1 pin 1 [7]` taken out | yes | 1 | 59 | 3 | the four writes that start every replay (1760 repeats) |
 | 47 | `in pins, 1` taken out | yes | 1 | 73 | 60 | read 1 at 0 (73 repeats) |
-| 48 | `wait 0 pin 1` taken out | yes | 1 | 59 | 3 | the four writes that start every replay (1760 repeats) |
+| 48 | `wait 0 pin 1` taken out | yes | 1 | 73 | 60 | read 1 at 0 (73 repeats) |
 | 49 | `jmp x--, 46` taken out | yes | 1 | 73 | 60 | read 1 at 0 (73 repeats) |
 | 50 | `ld x, [127]` taken out | yes | 1 | 73 | 60 | read 1 at 0 (73 repeats) |
 | 51 | `jmp !x, 57` taken out | yes | 1 | 73 | 60 | read 1 at 0 (73 repeats) |
@@ -89,7 +89,7 @@
 | 60 | `jmp 23` taken out | yes | 1 | 59 | 7 | the four writes that start every replay (507 repeats) |
 | 61 | `set pins, 0` taken out | yes | 4 | 272 | 82 | read 1 at 0 (197 repeats) |
 | 61 | `set pins, 0` became `set pins, 1` | yes | 4 | 272 | 82 | read 1 at 0 (197 repeats) |
-| 62 | `wait 1 pin 1` taken out | yes | 1 | 69 | 51 | read 1 at 0 (136 repeats) |
+| 62 | `wait 1 pin 1 [7]` taken out | yes | 1 | 69 | 51 | read 1 at 0 (136 repeats) |
 | 63 | `wait 0 pin 1` taken out | yes | 1 | 73 | 60 | read 1 at 0 (73 repeats) |
 | 64 | `ldb x, [y + 512]` taken out | yes | 1 | 73 | 60 | read 1 at 0 (73 repeats) |
 | 65 | `add y, 1` taken out | yes | 1 | 81 | 66 | read 2 at 0 (70 repeats) |
@@ -102,15 +102,15 @@
 | 69 | `set x, 7` taken out | yes | 1 | 73 | 60 | read 1 at 0 (73 repeats) |
 | 69 | `set x, 7` became `set x, 6` | yes | 1 | 81 | 66 | read 2 at 0 (70 repeats) |
 | 70 | `out pins, 1` taken out | yes | 1 | 73 | 60 | read 1 at 0 (73 repeats) |
-| 71 | `wait 1 pin 1` taken out | yes | 1 | 73 | 60 | read 1 at 0 (73 repeats) |
+| 71 | `wait 1 pin 1 [7]` taken out | yes | 1 | 73 | 60 | read 1 at 0 (73 repeats) |
 | 72 | `wait 0 pin 1` taken out | yes | 1 | 73 | 60 | read 1 at 0 (73 repeats) |
 | 73 | `jmp x--, 70` taken out | yes | 1 | 73 | 60 | read 1 at 0 (73 repeats) |
 | 74 | `set pins, 1` taken out | no | | | 400 | |
 | 74 | `set pins, 1` became `set pins, 0` | yes | 1 | 59 | 8 | the four writes that start every replay (518 repeats) |
-| 75 | `wait 1 pin 1` taken out | yes | 2 | 154 | 100 | read 2 at 0 (255 repeats) |
+| 75 | `wait 1 pin 1 [7]` taken out | yes | 2 | 154 | 100 | read 2 at 0 (255 repeats) |
 | 76 | `mov x, pins` taken out | yes | 1 | 81 | 66 | read 2 at 0 (70 repeats) |
 | 77 | `and x, 1` taken out | yes | 1 | 81 | 66 | read 2 at 0 (70 repeats) |
 | 77 | `and x, 1` became `and x, 0` | yes | 1 | 59 | 7 | the four writes that start every replay (713 repeats) |
 | 78 | `wait 0 pin 1` taken out | yes | 1 | 81 | 66 | read 2 at 0 (70 repeats) |
 | 79 | `jmp !x, 64` taken out | yes | 1 | 81 | 66 | read 2 at 0 (70 repeats) |
-| 80 | `jmp 3` taken out | yes | 1 | 59 | 3 | the four writes that start every replay (1760 repeats) |
+| 80 | `jmp 3` taken out | yes | 1 | 59 | 4 | the four writes that start every replay (59 repeats) |

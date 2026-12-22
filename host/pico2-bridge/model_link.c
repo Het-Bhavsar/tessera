@@ -15,6 +15,11 @@
 
 uint32_t bridge_set_spi_hz(uint32_t hz) { return hz; }
 int bridge_set_quad(int on) { (void)on; return 1; }   // frames are logical bytes here
+void bridge_i2c_target(uint8_t addr, uint8_t fault) { (void)addr; (void)fault; }
+int bridge_i2c_transfer(uint32_t hz, uint8_t addr, const uint8_t *tx, size_t n, uint8_t *rx, size_t r) {
+    (void)hz; (void)addr; (void)tx; (void)n; (void)rx; (void)r;
+    return BRIDGE_I2C_NACK;                                    // nobody on this bus
+}
 
 void bridge_spi_frame(const uint8_t *tx, uint8_t *rx, size_t n) {
     printf("F ");

@@ -56,7 +56,7 @@ def _line_code(short, name, table=None, k=None, toggle=None):
     class Line:
         __doc__ = f"{name}: table 0x{table:04x}, {k} chips per bit, sent by the line coder."
         words = [0xC0FFEE11, 0x5AA5F00F]
-        chip = 6
+        chip = 8        # clocks. With 6, a 24 MS/s analyzer sometimes reads a 3-chip run as 4
 
         def prepare(self, dev, ctx):
             self.tx = LineTx(dev, 0, uo(3), code=(table, k, toggle), chip_clocks=self.chip)
@@ -134,8 +134,7 @@ class ModbusRequest:
         self.mb = Modbus(dev, 0, 1, uo(1), ui(3), baud=115200)
 
     def go(self, dev, ctx):
-        for w in Modbus.words(self.req):
-            dev.push(0, w)
+        dev.push_all(0, Modbus.words(self.req))         # 3.5 characters of silence would end the frame
         return self.req
 
     def check(self, sig, ctx, want):

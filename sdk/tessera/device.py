@@ -166,6 +166,15 @@ class Tessera:
                 return
         raise TesseraError(f"engine {eng}: TX FIFO stayed full")
 
+    def push_all(self, eng, words):
+        """Write several words without a pause between them. Through the USB bridge they go in one
+        command (up to 64 words): one push each would leave gaps of up to 2 ms on the line."""
+        if hasattr(self.t, "push_words"):
+            self.t.push_words(eng, words)
+            return
+        for w in words:
+            self.push(eng, w)
+
     def pop(self, eng):
         return self.t.read(ereg(eng, E_RX))
 

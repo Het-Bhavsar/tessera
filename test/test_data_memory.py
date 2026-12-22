@@ -17,7 +17,7 @@ from cocotb.triggers import ClockCycles
 from tessera_host import pincfg, prog, ref_line, reset, shiftcfg, start_bench, uart_decode
 
 from tessera.bench import Bench
-from tessera.devices import (I2cDevice, I2cHostDevice, Script, SerialDevice, SpiHostDevice)
+from tessera.devices import (Bounce, I2cDevice, I2cHostDevice, Script, SerialDevice, SpiHostDevice)
 from tessera.protocols import AutoRateRx, DmxTx, I2cBus, I2cEeprom, SpiFlash
 from tessera.regs import R_CAPS, R_IMEM_ADDR, R_IMEM_DATA, R_LINK
 
@@ -94,17 +94,20 @@ async def test_i2c_eeprom_no_host(dut):
     await host.start(1)
     await ClockCycles(dut.clk, 100)
     W, R, s, p = ("w", 0xA0), ("w", 0xA1), ("start",), ("stop",)
-    far.run([s, W, ("w", 0x10), s, R, ("r", 0), ("r", 0), ("r", 1), p])
-    far.run([s, W, ("w", 0xFE), ("w", 1), ("w", 2), ("w", 3), p])
-    far.run([s, W, ("w", 0xFE), s, R, ("r", 0), ("r", 0), ("r", 0), ("r", 1), p])
-    far.run([s, ("w", 0xA2), p])
-    far.run([s, R, ("r", 1), p])
-    while far.busy():
-        await ClockCycles(dut.clk, 500)
+    for bounce in (0, 3):                       # clean edges, then an SCL that bounces as on the FPGA
+        if bounce:
+            bench.add(Bounce("scl", bounce))
+        far.results.clear()
+        far.run([s, W, ("w", 0x10), s, R, ("r", 0), ("r", 0), ("r", 1), p])
+        far.run([s, W, ("w", 0xFE), ("w", 1), ("w", 2), ("w", 3), p])
+        far.run([s, W, ("w", 0xFE), s, R, ("r", 0), ("r", 0), ("r", 0), ("r", 1), p])
+        far.run([s, ("w", 0xA2), p])
+        far.run([s, R, ("r", 1), p])
+        while far.busy():
+            await ClockCycles(dut.clk, 500)
+        assert far.results == [[True, True, True] + list(mem[0x10:0x13]), [True] * 5,
+                               [True, True, True, 1, 2, 3, mem[1]], [False], [True, mem[2]]], bounce
     task.kill()
-    mem[0xFE], mem[0xFF], mem[0x00] = 1, 2, 3
-    assert far.results == [[True, True, True] + list(mem[0x10:0x13]), [True] * 5,
-                           [True, True, True, 1, 2, 3, mem[1]], [False], [True, mem[2]]]
 
 
 @cocotb.test(skip=SRAM_ONLY)
