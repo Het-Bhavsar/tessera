@@ -1988,3 +1988,6 @@ class StandaloneLogger:
         for d in (log, bus, play):
             d._start()
 
+
+from .drawn import (Ac97Controller, AudTrace, CecInitiator, IecController, Microwire, MorseKeyer,  # noqa: E402,F401
+                    SpdifTone, UsbPd)

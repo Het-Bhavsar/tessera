@@ -54,5 +54,13 @@ Limits: whole 10BASE-T frames need the quad host link (`dev.set_quad()`); on one
 | `emulate/spi_flash.tas` | The chip as a small SPI flash (0x9F, 0x03), contents in the engine's memory, no host | RTL, model |
 | `line/autorate_rx.tas` | Receives a line code at a bit rate it measures and sets itself | RTL, model |
 | `debug/hunt_i2c.tas` | Finds a bug in an I2C memory and shrinks it to the fewest steps, with `i2c/host.tas` in a second engine ([hunt/](../../../hunt/README.md)) | RTL, model |
+| `spdif/tone.tas` | S/PDIF source playing up to 64 stereo samples from memory; parity from the CRC unit | RTL, sigrok |
+| `aud/trace.tas` | Renesas AUD trace output, only the address nibbles that changed | RTL, sigrok |
+| `morse/keyer.tas` | Morse code from text, ITU-R timing | RTL, sigrok |
+| `ac97/link.tas`, `ac97/ring.tas`, `ac97/status.tas` | AC'97 controller on three engines, in step with the codec's own clock | RTL, sigrok |
+| `microwire/host.tas` | Microwire host (93C46 and similar), any number of bits each way, busy check | RTL, sigrok |
+| `usbpd/tx.tas` | USB Power Delivery messages: 4b5b, CRC-32, biphase-mark | RTL, sigrok |
+| `iec/controller.tas` | Commodore serial bus controller and talker, end-of-message handshake | RTL, sigrok |
+| `cec/initiator.tas` | HDMI-CEC sender: free-bus wait, acknowledge check, reads the bus back | RTL, sigrok |
 | `standalone/player.tas` | Plays command words from memory into another engine (over an engine link) | RTL, model |
 | `standalone/hexlog.tas` | Prints another engine's results as hex text on a UART | RTL, model |

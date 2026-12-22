@@ -1,0 +1,36 @@
+; AC'97 controller, input side: slots 0, 1 and 2 of every SDATA_IN frame (tag, status address, status
+; data) as two words: 32 bits, then 24 bits, first bit highest. A word the host does not fetch is dropped.
+; The codec changes SDATA_IN at a rising edge and holds it for 4.88 clocks, so it is read one or two clocks
+; after the edge is seen. A half period is 2 or 3 clocks: a jump (2 clocks) fits only after a wait for low.
+; Needs: SYNC, CLK (pin numbers).
+; Config: IN base = SDATA_IN, IN shift left.
+
+frame:  set x, 14
+        wait 0 gpio SYNC
+        wait 1 gpio SYNC        ; one bit before slot 0
+        wait 1 gpio CLK
+        wait 0 gpio CLK
+a:      wait 1 gpio CLK
+        in pins, 1
+        wait 0 gpio CLK
+        wait 1 gpio CLK
+        in pins, 1
+        wait 0 gpio CLK
+        jmp x--, a              ; 30 bits
+        wait 1 gpio CLK
+        in pins, 1
+        set x, 11
+        wait 0 gpio CLK
+        wait 1 gpio CLK
+        in pins, 1
+        push noblock
+        wait 0 gpio CLK
+b:      wait 1 gpio CLK
+        in pins, 1
+        wait 0 gpio CLK
+        wait 1 gpio CLK
+        in pins, 1
+        wait 0 gpio CLK
+        jmp x--, b              ; 24 bits
+        push noblock
+        jmp frame

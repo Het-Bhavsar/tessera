@@ -31,3 +31,42 @@ randomness 1914257574177a61762c0227cb7605545d83f00c1d82644a930181587152d506
 ```
 
 It picks `spdif`, `aud`, `morse`, `ac97`, `microwire`, `usb_power_delivery`, `iec` and `cec`.
+
+## Result: 8 of 8
+
+Level: RTL (the chip's Verilog in Verilator, at the real speed of each protocol). Not run at gate level or on the
+FPGA. The programs were written on 22 December, the day of the draw.
+
+| Protocol | Used for | What ran, and what sigrok read back | Instructions |
+|---|---|---|---|
+| **S/PDIF** | digital audio | a chip that plays a tone from its own memory: two blocks of stereo samples, every preamble, channel status and parity bit | 73 |
+| **AUD** | Renesas debug trace | eight branch addresses in 1, 2, 4 and 8 nibbles; the trace clock never pauses | 40 |
+| **Morse** | radio | "CQ DE TESSERA 73 = TEST?"; every pulse within 0.1 % of 1, 3 or 7 units | 35 |
+| **AC'97** | PC sound chips | register writes and reads and two audio channels with a codec that brings its own 12.288 MHz clock | 42 on three engines |
+| **Microwire** | small EEPROMs | write, wait while busy and read back a 93C46 | 32 |
+| **USB Power Delivery** | USB-C chargers | offer 5 V 3 A and 9 V 2 A, request, accept, ready; sigrok also checks each CRC-32 | 58 |
+| **Commodore IEC** | C64 disk drives | a command sent to drive 8 while drive 9 listens, with the end-of-message handshake | 39 |
+| **HDMI-CEC** | TVs and players | a message that is acknowledged, a broadcast, and one that nobody answers | 51 |
+
+Each also ran with one line of its program changed, and the same check refused all eight.
+
+AC'97 is the tightest: 4.88 clocks per bit. The codec model measured 17 ns of set-up and 33 ns of hold (it needs 10
+and 10), also with its clock 0.1 % fast or slow.
+
+The runs found four mistakes in the first drafts, all in programs: Morse's first element was 1 ms short, the
+Commodore clock pin was never switched to output and ATN was let go too early, and the AC'97 reader lost bits.
+
+Limits: S/PDIF is exactly 48 kHz only with a 61.44 MHz chip clock (46.875 kHz at 60 MHz). USB Power Delivery sends; it
+does not receive yet. USB Power Delivery, CEC and the Commodore bus need the right voltages outside the chip.
+
+## Run it
+
+```
+blind/build.sh                                   # needs Verilator
+cd blind && PYTHONPATH=../sdk pytest test_drawn.py       # needs sigrok-cli; about 3 minutes
+```
+
+[`rtl.py`](rtl.py) puts the Verilog behind the SDK, so any driver runs on it at about a million clocks a second.
+[`parts.py`](parts.py) holds the outside ends: codec, EEPROM, disk drive, TV. The programs are in
+[`sdk/tessera/programs/`](../sdk/tessera/programs/), the drivers in
+[`drawn.py`](../sdk/tessera/protocols/drawn.py).

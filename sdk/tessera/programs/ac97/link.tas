@@ -1,0 +1,16 @@
+; AC'97 controller, bit side: SYNC and SDATA_OUT in step with the codec's own 12.288 MHz BIT_CLK,
+; which is 4.88 clocks per bit at 60 MHz. Three instructions per bit, two bits per loop.
+; The pins change about one BIT_CLK period after the edge that is seen (synchronizer and output register),
+; so each pair lands just after the next rising edge, ready for the codec's falling edge.
+; Words (16 pairs, first pair in bits 1:0) arrive from the engine that runs ac97/ring.tas over a link.
+; Config: OUT base = SYNC, SDATA_OUT (count 2), IN base = BIT_CLK, OUT shift right, autopull at 32.
+
+        wait 1 pin 0
+        wait 0 pin 0
+bit:    wait 1 pin 0
+        out pins, 2
+        wait 0 pin 0
+        wait 1 pin 0
+        out pins, 2
+        wait 0 pin 0
+        jmp bit

@@ -1,0 +1,24 @@
+name: blind
+
+# Eight protocols picked by a public random number, on the chip's Verilog, read by sigrok (blind/README.md).
+on:
+  push:
+    paths: ["src/**", "sdk/tessera/**", "blind/**", ".github/workflows/blind.yaml"]
+  workflow_dispatch:
+
+jobs:
+  blind:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y verilator sigrok-cli
+          pip install -e "sdk[test]"
+      - name: The draw
+        run: python3 blind/draw.py 1914257574177a61762c0227cb7605545d83f00c1d82644a930181587152d506
+      - name: Eight protocols, each also with one broken line
+        run: |
+          blind/build.sh
+          cd blind && python3 -m pytest test_drawn.py -v

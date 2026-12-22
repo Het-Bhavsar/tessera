@@ -10,7 +10,7 @@
 5. **Protocol checks** with independent decoders (Python libraries, sigrok on FPGA captures).
 6. **Gate-level simulation**: the same cocotb tests on the post-layout netlist (`make GATES=yes`).
 7. **FPGA**: same RTL on Vaaman (Efinix Trion T120), Pico 2 host, logic analyzer captures.
-8. **Blind test**: after the 10 Jan RTL tag, someone outside the team specifies a protocol; we implement it in firmware only and record the result.
+8. **Random-protocol test**: a public random number picks protocols from a published list; they are written as programs only and judged by sigrok ([blind/](../blind/README.md)).
 
 ## Results so far
 
@@ -90,6 +90,7 @@ written from the protocol definitions, not from our RTL or tables.
 | **USB low-speed device** (`test/test_usb_device.py`, `sdk/tests/test_usb_device.py`): enumeration in Linux's order, reports from another engine, a damaged ACK and token; on the model also random damage (4 seeds), host clock ±1.5 %, packet gaps 2 to 7 bits, tokens right after a keep-alive, other devices on the bus, polls between control packets, 48 MHz, a different device as data only | memory, links, coder, decoder, CRC | RTL, model | 1/1 and 15/15 pass |
 | **10BASE-T IP station** (`test/test_ip_echo.py`, `sdk/tests/test_ip_echo.py`): link pulses, ARP, ping, UDP echo, checksum carries, longest frame and one byte more, 12 kinds of frame that must stay unanswered, junk and pulses on the wire | memory, coder, decoder, CRC | RTL, model | 1/1 and 7/7 pass |
 | **A Linux kernel as the other end** (`linux/ping.sh`, `linux/usb.sh`, 22 Dec, CI run 50907098591, kernel 7.0): 15 of 15 pings, 3 of 3 ARP probes, 11 UDP echoes of 0-250 bytes, an unused address stays silent; the USB core enumerates `1209:0001 Tessera`, hid-generic binds, 80 mouse steps read from `/dev/input` equal the path in engine 2's memory. SET_ADDRESS is sent by the bridge (the kernel's virtual port keeps it to itself) | whole chip | RTL | pass |
+| **Random-protocol test** (`blind/test_drawn.py`, 22 Dec): S/PDIF, AUD, Morse, AC'97, Microwire, USB Power Delivery, Commodore IEC, HDMI-CEC at real speed on the Verilog, with outside devices where the protocol needs an answer; each also with one program line broken | 10 programs, `src/` as in bd39b2a | RTL, judged by sigrok 0.7.2 / libsigrokdecode 0.5.3 | 8/8 pass, 8/8 broken versions refused ([blind/README.md](../blind/README.md)) |
 | **Bug hunt** (`hunt/campaign.py`, 22 Dec): engine 2 plays an I2C memory with one instruction broken, engines 0 and 1 look for the fault and shrink it. Each instruction taken out once, each constant changed once | data memory, engine links, CRC, `debug/hunt_i2c.tas` | RTL | 98 of 111 caught, 0 false alarms; 7 of the 13 not caught change nothing on the bus ([hunt/README.md](../hunt/README.md)) |
 | The same program against five faulty and three good memories written in Python, with every remaining step left out in turn by the test (`sdk/tests/test_bug_hunter.py`) | `debug/hunt_i2c.tas` | model | 9/9 pass |
 | The same on the chip model, plus assembler round trips and refusals (`sdk/tests/test_data_memory.py`) | SDK | model | 29/29 pass |
@@ -164,6 +165,6 @@ Simulators: Icarus Verilog 12.0, cocotb 2.1.0, Verilator 5.020.
 - FPGA: the bring-up passes on the Vaaman at 48 MHz ([report](../fpga/vaaman/bringup/reports/2026-12-21-48mhz.md));
   13 demos pass on its pins ([report](../fpga/vaaman/capture/reports/2026-12-21-48mhz-bridge31/capture_report.md)).
   The 60 MHz build passes the same demos ([report](../fpga/vaaman/capture/reports/2026-12-21-60mhz/capture_report.md)).
-  Not run on it: I2C, 10BASE-T, the quad link, real devices other than a CP2102 and two CAN transceivers. Blind test not done
+  Not run on it: I2C, 10BASE-T, the quad link, real devices other than a CP2102 and two CAN transceivers. The eight randomly drawn protocols have not run on it either
 - Host SPI v2 pad timing at 7.5 MHz: from the RTL latency (MISO 3-6 clocks after a rising edge) and an
   estimated pad delay, not measured; the bring-up script sweeps SCK up to 7.5 MHz and keeps the fastest clean rate

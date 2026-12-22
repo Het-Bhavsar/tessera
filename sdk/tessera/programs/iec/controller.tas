@@ -1,0 +1,50 @@
+; Commodore serial bus (IEC) controller and talker: ATN, CLK and DATA, all open drain. The listener's
+; answers set the pace: ready, end-of-message acknowledge, byte accepted.
+; Word: [0] 1 = command (ATN low), [1] 1 = last byte of the message (EOI), [9:2] the byte,
+; [10] 1 = let the bus go after it. Each byte accepted pushes one word (0).
+; Times: TNE = wait for a listener after ATN, TR = ready to first bit, TS = data set-up, TV = data valid,
+; TB = between bytes (clocks).
+; Config: SET base = ATN (count 2: CLK is the next pin), OUT base = IN base = DATA (count 1),
+; side-set = CLK (1 bit),
+; OUT shift right, ODMASK = PINMASK = the three pins.
+
+.side_set 1
+        set x, 1                side 1
+        mov pins, x             side 1
+        mov pindirs, x          side 1
+        set pins, 3             side 1
+        set pindirs, 3          side 1
+free:   set pins, 3             side 1
+        pull block              side 1
+        jmp go                  side 1
+hold:   set t, TB               side 0
+        waitt 0                 side 0
+        pull block              side 0
+go:     out x, 1                side 0
+        jmp !x, data            side 0
+        set pins, 0             side 0          ; ATN low: everybody listens
+        jmp wait                side 0
+data:   set pins, 1             side 0
+wait:   set t, TNE              side 0
+        waitt 0                 side 0
+        wait 0 pin 0            side 0          ; a listener holds DATA low
+        out x, 1                side 0
+        wait 1 pin 0            side 1          ; CLK up: ready to send. DATA up: ready for data
+        jmp !x, send            side 1
+        wait 0 pin 0            side 1          ; last byte: say nothing until the listener has noticed
+        wait 1 pin 0            side 1
+send:   set t, TR               side 1
+        waitt TS                side 1
+        set y, 7                side 1
+bit:    out pins, 1             side 0
+        waitt TV                side 0
+        waitt TS                side 1
+        jmp y--, bit            side 0
+        mov pins, y             side 0          ; y is all ones here: DATA is let go
+        wait 0 pin 0            side 0          ; the listener has the byte
+        out x, 1                side 0
+        push block              side 0
+        jmp !x, hold            side 0
+        set t, TB               side 0          ; ATN stays a while after the last byte
+        waitt 0                 side 0
+        jmp free                side 0

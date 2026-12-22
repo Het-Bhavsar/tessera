@@ -159,12 +159,15 @@ def fig_timing():
             ("+ jump flags as registers", 61.8), ("+ slew/cap repair margins", 62.8),
             ("+ 16-word RX FIFOs on all 3 engines", 57.8),
             ("+ reset + landing registers, RX 16/4/4, quad link", 63.7),
-            ("+ flush, overflow flag (current)", 62.1)]
-    fig, ax = plt.subplots(figsize=(8, 4.4))
+            ("+ flush, overflow flag", 62.1),
+            ("+ data memory, engine links", 52.2), ("+ source field decoded early", 58.0),
+            ("+ all operand fields decoded early (current)", 62.5)]
+    fig, ax = plt.subplots(figsize=(8, 5.4))
     ys = range(len(runs))[::-1]
     for y, (name, mhz) in zip(ys, runs):
         ax.barh(y, mhz, height=0.55, color=TRACE)
-        ax.text(mhz + 0.6, y, f"{mhz:.1f} MHz", va="center", color=INK, fontsize=9)
+        ax.text(mhz + 0.6, y, f"{mhz:.1f} MHz", va="center", color=INK, fontsize=9, zorder=5,
+                bbox=dict(facecolor="white", edgecolor="none", pad=1))
     ax.axvline(60, color=ACCENT, lw=1.5)
     ax.text(60, len(runs) - 0.35, "60 MHz target", color=INK, fontsize=9, ha="center")
     ax.set_yticks(list(ys))

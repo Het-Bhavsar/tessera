@@ -8,8 +8,8 @@ repo's tests and CI runs; nothing is claimed beyond its level.*
 | | |
 |---|---|
 | What | 3 protocol engines, a table-driven line coder **and** decoder, a parameterised CRC unit and absolute-time I/O, on 8 × 4 tiles of IHP SG13CMOS5L |
-| Protocols | 22 protocols, from UART to USB, CAN, 10BASE-T, WS2812, DALI, NEC IR, LIN, Modbus RTU and I2S, all firmware; 19 of them (plus SPI as a device and full I2C transactions) added after the engines' Verilog was finished, with no RTL change |
-| Evidence | every protocol at `GL`; golden model checked against the RTL clock by clock; formal proofs on the FIFO, CRC, coder and decoder; the previous version of the design (ISA v0) runs at 60 MHz on an FPGA and passes 13 protocol demos on its pins |
+| Protocols | 30 protocols, from UART to USB, CAN, 10BASE-T, AC'97, USB Power Delivery and HDMI-CEC, all firmware; 27 of them (plus SPI as a device and full I2C transactions) added after the engines' Verilog was finished, with no RTL change |
+| Evidence | 22 protocols at `GL`; 8 picked by a public random draw at `RTL`, judged by sigrok; golden model checked against the RTL clock by clock; formal proofs on the FIFO, CRC, coder and decoder; the previous version of the design (ISA v0) runs at 60 MHz on an FPGA and passes 13 protocol demos on its pins |
 | Physical | 60 MHz at every corner (62.5 MHz at 1.08 V, 125 °C), 0 DRC, LVS clean, precheck passes, 0.31 mV static IR drop |
 
 ## 1. The idea
@@ -103,6 +103,7 @@ engine and receives with it on another (`GL`).
 | Devices from on-chip memory (ISA v1) | a 256-byte I2C EEPROM at 400 kHz and an SPI flash (0x9F, 0x03) at up to 1.25 MHz answering outside hosts, host link silent | model, RTL |
 | USB low-speed device (ISA v1) | one engine answers enumeration, control requests and interrupt polls from its memory: data toggles, retries after damaged packets, STALL, bus reset, host clock ±1.5 %, answers 2.2 bit times after the host | model, RTL; **a Linux kernel enumerates the Verilog as a mouse** |
 | Bug hunter (ISA v1) | two engines find a fault in an I2C memory with random traffic and shrink it to the fewest steps, no host; then the case repeats with a scope trigger. 98 of 111 broken memories caught, no false alarm, misses listed ([hunt/](../hunt/README.md)) | model, RTL |
+| S/PDIF, AUD, Morse, AC'97, Microwire, USB Power Delivery, Commodore IEC, HDMI-CEC | the random draw; AC'97 follows an outside 12.288 MHz clock at 4.88 clocks per bit with 17 ns set-up and 33 ns hold | RTL, read by sigrok |
 | 10BASE-T IP station (ISA v1) | one engine answers ARP, ping and UDP echo from its memory, FCS checked and made on chip, link pulses; frames up to 296 bytes | model, RTL; **Linux pings the Verilog** |
 | Standalone systems (ISA v1) | an I2C sensor logger printing on a UART; a UART-to-UART bridge over an engine link; a receiver that measures the bit rate and sets its own coder | model, RTL |
 
@@ -163,9 +164,9 @@ Hardened by Tiny Tapeout's GitHub action (LibreLane 3.1.0rc1). What it took, eac
 ![Placement by block](images/floorplan.png)
 
 **Use of the area.** Standard cells cover 0.690 mm² (69.4 % utilization) plus 0.148 mm² of SRAM. The
-placer kept each engine in its own region. In the ISA v0 layout the blocks that make line coding and integrity programmable,
-the line coders and decoders and the CRC units, are 11 % of the placed logic; the engine cores 52 %;
-the FIFOs 16 %, most of it engine 0's 16-word receive buffer.
+placer kept each engine in its own region. The blocks that make line coding and integrity programmable,
+the line coders and decoders and the CRC units, are 10 % of the placed logic; the engine cores 56 %;
+the FIFOs 15 %, most of it engine 0's 16-word receive buffer.
 Three engines instead of four is the routing limit above, not spare area: the four-engine build did
 not route on Metal1-4.
 
@@ -208,7 +209,7 @@ configuration bug found by the formal proof, a host-link race found by RTL tests
   host lane; with no known bits several tables remain.
 - **New CRC = new configuration.** One program computes every catalogue CRC.
 - **Receive reuses transmit.** The decoder reads the coder's table.
-- **19 protocols, and full I2C transactions, after the RTL was finished.** The engines were feature-complete at commit `a9c56e8`
+- **27 protocols, and full I2C transactions, after the RTL was finished.** The engines were feature-complete at commit `a9c56e8`
   (17 Dec). The commits that added protocols since (`84d0d69`, `ce72130`, `0c990ba`, `4d7016e`) touch no
   file in `src/` (`git diff --stat <commit>^ <commit> -- src` is empty). The RTL has changed since,
   for the host link, for timing and for buffers, never for a protocol: SPI v2 (`80d7abf`) and the
@@ -224,6 +225,7 @@ configuration bug found by the formal proof, a host-link race found by RTL tests
   | 18 Dec | WS2812 LEDs | one table entry and a 9-instruction program |
   | 18 Dec | DMX512, 1-Wire, DALI, NEC infrared | programs and configuration |
   | 21 Dec | MIDI, LIN, Modbus RTU, SMBus with PEC, I2S, MDIO, Wiegand, DHT22 | 7 short programs (5 to 35 words) and configuration; MIDI and SMBus reuse the UART and I2C programs |
+  | 22 Dec | S/PDIF, AUD, Morse, AC'97, Microwire, USB Power Delivery, Commodore IEC, HDMI-CEC (picked at random) | 10 programs of 4 to 73 instructions |
 
 - **Reprogramming while running.** `test_reprogram_one_engine_while_others_run` loads engine 1
   three times over the host link (SPI mode 0, UART, SPI mode 3 on the same pins: stop, load, flush,
@@ -231,8 +233,10 @@ configuration bug found by the formal proof, a host-link race found by RTL tests
   engine 2 keeps receiving. The every-clock lockstep also rewrites program words under a running
   engine (237 in the 200-program run) and matches the model. A full 256-word program is 256 host frames:
   about 1.5 ms on one lane and 0.45 ms on the quad link at 60 MHz.
-- **Blind test.** Someone outside the team picks a protocol we have not implemented; we add it as
-  firmware only and record the time and commits: [blind-test.md](blind-test.md).
+- **Eight protocols we did not choose.** The pool was every wire protocol sigrok can decode that Tessera did not
+  have (29). The list and the rule were public before a drand random number picked eight. All eight run on
+  the unchanged Verilog, sigrok's own decoders read back what was sent, and each check refuses a version
+  with one broken line: [blind/](../blind/README.md).
 
 ## 8. Toolchain
 

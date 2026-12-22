@@ -62,13 +62,14 @@ Every wire protocol has to answer four questions. Tessera has a programmable ans
 
 Since 22 December a program can read and write its engine's memory, change its own settings, do
 arithmetic between registers and hand words to another engine. So the chip can remember things and
-answer by itself. Tested in simulation (Python model and Verilog), with the host link silent:
+answer by itself. Tested with the host link silent, in the Python model, the Verilog and (all but the bug
+hunter) the final chip netlist:
 
 | The chip acts as | What we tested |
 |---|---|
 | **USB mouse** (low speed) | **a real Linux kernel** finds it, loads its normal mouse driver and reads 80 movements, none lost or changed |
-| **Bug hunter** | finds a fault in an I2C memory and cuts it down to the fewest steps, with no computer: 98 of 111 broken memories caught, no false alarm ([hunt/](hunt/README.md)) |
 | **Network station** (10BASE-T) | **a real Linux kernel** finds it with ARP, pings it, and gets its UDP packets back unchanged |
+| **Bug hunter** | finds a fault in an I2C memory and cuts it down to the fewest steps, with no computer: 98 of 111 broken memories caught, no false alarm ([hunt/](hunt/README.md)) |
 | I2C EEPROM, 256 bytes | an outside host writes and reads it at 400 kHz, and the data stays |
 | SPI flash | answers "read ID" and "read data" from its own memory, clock up to 1.25 MHz |
 | Receiver for an unknown speed | measures the bit rate of the signal, sets it, then receives; 3 speeds tried |
@@ -96,7 +97,7 @@ specification, not from Tessera's code. "Simulation" means the Python model and 
 were both tested. "Gate level" means the same tests passed on the final chip netlist, after layout.
 
 Protocols marked ⭐ were added **after the chip design was finished**, as programs only, with no change
-to the chip.
+to the chip. The eight marked "random" were **picked by a public random number**, not by us ([how](blind/README.md)).
 
 | Protocol | What it is used for | What we tested | Tested in |
 |---|---|---|---|
@@ -124,9 +125,17 @@ to the chip.
 | MDIO ⭐ | Ethernet PHY registers | read and write a PHY model's registers on one open-drain pin | simulation, gate level |
 | Wiegand ⭐ | door card readers | a 26-bit card code with both parity bits, 50 µs pulses | simulation, gate level |
 | DHT22 ⭐ | temperature and humidity sensors | a full reading from a sensor model, checksum checked | simulation, gate level |
-| Naming an unknown line code ⭐ | reverse engineering a signal nobody documented | one engine stamps every edge; the SDK works out the chip time, the 16-bit table and the bits; the table is loaded and the next frame is received (FM0 and Miller) | simulation |
+| S/PDIF ⭐ random | digital audio | plays stereo samples from its own memory | Verilog, read by sigrok |
+| Renesas AUD ⭐ random | debug trace of car and industrial controllers | branch addresses, clock never pausing | Verilog, read by sigrok |
+| Morse ⭐ random | radio | text at any speed, every pulse within 0.1 % | Verilog, read by sigrok |
+| AC'97 ⭐ random | PC sound chips | registers and two audio channels, following the codec's own 12.288 MHz clock | Verilog, read by sigrok |
+| Microwire ⭐ random | small EEPROMs | write, busy check, read back | Verilog, read by sigrok |
+| USB Power Delivery ⭐ random | USB-C chargers | offers, request, accept, with 4b5b and CRC-32 (sending only) | Verilog, read by sigrok |
+| Commodore IEC ⭐ random | C64 disk drives | a command to one of two drives, with all handshakes | Verilog, read by sigrok |
+| HDMI-CEC ⭐ random | TVs and players | acknowledged, broadcast and unanswered messages | Verilog, read by sigrok |
+| Naming an unknown line code ⭐ | reverse engineering a signal nobody documented | one engine stamps every edge; the SDK works out the chip time, the 16-bit table and the bits; the table is loaded the next frame is received (FM0 and Miller) | simulation, gate level |
 | A brand-new line coding ⭐ | showing that the chip can learn new formats | a coding defined inside the test itself, sent by one engine and received by another | simulation, gate level |
-| Line codes from the atlas ⭐ | FM0 (RFID tag replies), Miller / MFM (floppy disks), biphase-mark (S/PDIF), differential Manchester, pulse width, and two codings with no name | 10 codes sent by one engine and received by another; only the table changes | simulation |
+| Line codes from the atlas ⭐ | FM0 (RFID tag replies), Miller / MFM (floppy disks), biphase-mark (S/PDIF), differential Manchester, pulse width, and two codings with no name | 10 codes sent by one engine and received by another; only the table changes | simulation, gate level |
 | Three protocols at once | real systems | UART, SPI and a UART receiver on three engines together | simulation, gate level |
 
 DALI and NEC run 20 times faster in the Verilog tests only to keep the test time short; the programs
@@ -134,7 +143,8 @@ are the same. More detail on every row: [write-up](docs/writeup.md#4-protocols-d
 
 **How to check the ⭐ claim yourself.** The chip design was finished at commit `a9c56e8` (17 Dec).
 The commits that added the ⭐ protocols (`84d0d69`, `ce72130`, `0c990ba`, `4d7016e`) change no file in
-`src/`: run `git diff --stat <commit>^ <commit> -- src` and it prints nothing. The chip design has changed
+`src/`: run `git diff --stat <commit>^ <commit> -- src` and it prints nothing. For the eight random ones the chip is the one
+whose layout was already finished: `git diff --stat bd39b2a HEAD -- src` prints nothing. The chip design has changed
 since then for speed, for the computer connection and for buffers, never to add a protocol
 ([list](docs/decisions.md)).
 
@@ -162,6 +172,7 @@ The same 16 bits sent with six different table settings:
 |---|---|---|
 | Reference model | A Python model of the chip is compared with the Verilog design on every clock tick. | 200 programs (199 random), with 237 program words rewritten while running: no differences |
 | Verilog tests | Every feature and protocol run on the Verilog design. | 66 of 66 pass |
+| Random-protocol test | A public random number picked 8 protocols from a list of 29. We wrote them as programs, and sigrok, an outside logic-analyzer tool, had to read them back. | 8 of 8 pass; 8 of 8 broken versions refused ([blind/](blind/README.md)) |
 | Linux tests | A real Linux kernel as the other end: its network stack pings the Verilog, its USB and mouse drivers enumerate it. | both pass ([linux/](linux/README.md)) |
 | Line Code Atlas | Every wire format the line coder's table can describe, run through the Verilog coder and decoder and compared with a separate rule-based predictor. | 139,808 formats, 15,099,264 runs, 0 differences; 96,230 formats carry any data ([atlas](docs/line-code-atlas.md)) |
 | Gate-level tests | The same tests on the final chip netlist from the layout, with the real cell models. | 65 of 65 pass on the current layout (22 Dec, commit `bd39b2a`), including the test that reloads one processor while the other two keep running. The reference-model comparison needs internal signals, so it runs only on the Verilog |
@@ -182,7 +193,7 @@ memories, one per engine. Everything above them is the logic, wired on five meta
 ![Placement by block](docs/images/floorplan.png)
 
 Every logic cell, coloured by what it belongs to. Each engine sits in its own area. The line coders and
-checksum units, which make the chip programmable at every layer, take about 11 % of the logic.
+checksum units, which make the chip programmable at every layer, take about 10 % of the logic.
 
 Reaching 60 MHz at the worst case took several rounds of changes; each step and its measured result is in
 [decisions.md](docs/decisions.md).
@@ -245,7 +256,7 @@ cd test && make
 | Passing layout and precheck | the `gds` build on GitHub Actions ([info.yaml](info.yaml), [src/config.json](src/config.json)) |
 | Architecture and instruction set | [architecture.md](docs/architecture.md), [isa.md](docs/isa.md) |
 | Assembler and example programs | [`sdk/`](sdk/), [programs](sdk/tessera/programs/), [examples](sdk/examples/) |
-| Write-up | **[writeup.md](docs/writeup.md)**, [verification.md](docs/verification.md), [blind test plan](docs/blind-test.md) |
+| Write-up | **[writeup.md](docs/writeup.md)**, [verification.md](docs/verification.md), [random-protocol test](blind/README.md) |
 | How AI tools were used | [ai-use.md](docs/ai-use.md), [CLAUDE.md](CLAUDE.md) |
 | Datasheet | [info.md](docs/info.md) |
 
@@ -255,6 +266,7 @@ cd test && make
 |---|---|
 | `src/` | the chip design |
 | `linux/` | a real Linux kernel pings the Verilog and enumerates it as a USB mouse |
+| `blind/` | eight protocols picked at random: rules, draw, results, and the SDK running on the Verilog |
 | `hunt/` | the chip finds bugs in an I2C memory by itself and shrinks them |
 | `test/` | Verilog tests; `test/sram_model/` holds IHP's memory models, unchanged |
 | `sdk/` | Python tools: assembler, chip model, drivers, checkers, protocol programs |

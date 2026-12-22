@@ -1,0 +1,101 @@
+; S/PDIF (IEC 60958) source: plays N stereo samples from memory for ever, with no host.
+; The wire is a list of "change / no change" chips: 8 for the preamble (its two long pulses break the
+; biphase rule on purpose), then two per bit: always a change, and a second one for a 1. The line coder
+; runs in toggle mode with one chip per bit and gets that list from a 16-entry table. The CRC unit, set to
+; one bit wide, makes the parity bit.
+; Samples: words AUDIO..: left in bits 15:0, right in 31:16. CS: 192 channel status bits (6 words).
+; Needs: N (samples, 1-64).
+; Config: line coder NRZ table, 1 chip, toggle mode, LC_DIV = clocks per chip = clk / (128 * rate);
+; OUT shift right; CRC width 1, polynomial 1, initial 0.
+
+.define PB 0x39                 ; preambles as changes, first chip in bit 0: 1,0,0,1,1,1,0,0
+.define PM 0xC9                 ; 1,0,0,1,0,0,1,1
+.define PW 0x69                 ; 1,0,0,1,0,1,1,0
+.define FRAME 88
+.define CW 89
+.define C 90
+.define POS 91
+.define S 92
+.define RET 93
+.define NIB 96
+.define CS 104
+.define AUDIO 128
+
+        set x, 0
+        st [POS], x
+        st [FRAME], x
+        lc on
+frame:  ld y, [FRAME]
+        mov x, y
+        and x, 31
+        jmp !x, load            ; a new word of channel status every 32 frames
+        jmp status
+load:   shr y, 5
+        ld x, [y + CS]
+        st [CW], x
+status: ld x, [CW]
+        mov y, x
+        shr x, 1
+        st [CW], x
+        and y, 1
+        shl y, 26
+        st [C], y
+        ld y, [FRAME]
+        set x, PB               ; the first of 192 frames is marked
+        jmp !y, left
+        set x, PM
+left:   mov osr, x
+        out line, 8
+        ld y, [POS]
+        ld x, [y + AUDIO]
+        st [S], x
+        add y, 1
+        set x, N
+        jmp x!=y, pos
+        set y, 0
+pos:    st [POS], y
+        ld x, [S]
+        set y, right
+        jmp sub
+right:  set x, PW
+        mov osr, x
+        out line, 8
+        ld x, [S]
+        shr x, 16
+        set y, next
+        jmp sub
+next:   ld x, [FRAME]
+        add x, 1
+        set y, 192
+        jmp x!=y, count
+        set x, 0
+count:  st [FRAME], x
+        jmp frame
+
+; one subframe after its preamble: 24 sample bits, valid = 0, user = 0, channel status, parity
+sub:    st [RET], y
+        shl x, 16
+        shr x, 8                ; 16-bit audio in the upper bits of the 24
+        ld y, [C]
+        or x, y
+        mov osr, x
+        crcinit
+        out crc, 27
+        mov y, crc
+        shl y, 27
+        or x, y
+        set y, 0
+        set yhi, 0x1000         ; end marker: x = 1 after seven nibbles
+        or x, y
+nib:    mov y, x
+        and y, 15
+        ldb osr, [y + NIB * 4]
+        out line, 8
+        shr x, 4
+        set y, 1
+        jmp x!=y, nib
+        ld y, [RET]
+        mov pc, y
+
+.org NIB
+        .bytes 0x55,0x57,0x5D,0x5F, 0x75,0x77,0x7D,0x7F, 0xD5,0xD7,0xDD,0xDF, 0xF5,0xF7,0xFD,0xFF

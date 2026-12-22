@@ -19,7 +19,9 @@ from tessera.sim import I2cTarget, Recorder, UartSource, wire
 PROGRAMS = os.path.join(os.path.dirname(__file__), "..", "tessera", "programs")
 DEFINES = dict(BIT=20, TAB=231, DATA=152, BUF=181, MAX=296, ADDR=0x50, PER=2, LOG=4, RXCFG=0, SKIP=3, SCRIPT=64, PERIOD=1, FIRST=1, START=600, TH=30, DEL=20, GAP=700, BITS=26, PULSE=50, HALF=8, CPOL=0, Q=7, H=16, H2=8, COUNT=3, L=9, CS=5, SCK=4, INH=6600,
                TE=1250, TMO=568, BRK=10560, MAB=720, US=60, Q8=3000, Q25=2500, S=2550,
-               C=39, NL=346, NB=22, LS1=2704, LSQ=2702, S0=1659, S1A=2517, S1B=2517)
+               C=39, NL=346, NB=22, LS1=2704, LSQ=2702, S0=1659, S1A=2517, S1B=2517,
+               N=32, DEV=0x50, PAGE=256, POLL=0, MS=60, TICK=3000, SYNC=9, CLK=3, TNE=60000, TR=2400, TS=4200,
+               TV=3600, TB=6000)
 
 
 def test_info():
