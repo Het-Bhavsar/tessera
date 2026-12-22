@@ -146,19 +146,27 @@ def frames_from_edges(edges, first_level, gap=12):
     return out
 
 
-def identify_frames(edges, first_level, known):
-    """`identify` over a capture of several frames: the tables that explain every whole frame, best first. The first
-    and the last frame are left out, since a capture may start or stop in the middle of one. A wire that is back at
+def identify_frames(captures, known):
+    """`identify` over captures of several frames, each (edges, first level): the tables that explain every whole
+    frame, best first. The first and the last frame of a capture are left out: it may start or stop inside one. A wire that is back at
     the same level after every frame points to a level code: toggle codes stop wherever the last bit leaves them.
-    And more chips per bit come first: one chip per bit explains any signal, so it proves little."""
-    whole = frames_from_edges(edges, first_level)[1:-1]
+    More chips per bit come first: one chip per bit explains any signal, so it proves little. And frames are whole
+    bytes: a table shifted by one chip can read all of a frame but its last chip, which then looks like a 9th symbol.
+    That shows only in some frames, so give it a few captures. The chip time comes from the frames with the finest
+    steps: in a short one every gap can be an even number of chips, and alone it would look half as fast."""
+    whole = [f for edges, first_level in captures for f in frames_from_edges(edges, first_level)[1:-1]]
     if not whole:
-        raise ValueError("no whole frame in the capture")
+        raise ValueError("no whole frame in the captures")
     key = lambda r: (r["table"], r["k"], r["toggle"], r["align"])
-    results = [[r for r in identify(e, lv, known=known) if r["complete"]] for e, lv in whole]
+    periods = [chip_period(e) for e, _ in whole]
+    fine = [p for p in periods if p < 1.15 * min(periods)]
+    period = sum(fine) / len(fine)
+    results = [[r for r in identify(e, lv, known=known, period=period) if r["complete"]] for e, lv in whole]
     rests = len({lv for _, lv in whole}) == 1
+    symbols = lambda r, e: -(-(round((e[-1] - e[0]) / r["period"]) + r["align"]) // r["k"])
+    extra = lambda r: any(symbols(r, e) % 8 == 1 for e, _ in whole)
     return sorted((r for r in results[0] if all(key(r) in map(key, other) for other in results)),
-                  key=lambda r: (rests and r["toggle"], -r["k"]))
+                  key=lambda r: (rests and r["toggle"], extra(r), -r["k"]))
 
 
 def learn_steps(frames):

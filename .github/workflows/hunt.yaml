@@ -38,3 +38,7 @@ jobs:
         run: |
           python3 fpga/vaaman/parts/twin.py --verilog --report twin.md
           cat twin.md >> $GITHUB_STEP_SUMMARY
+      - name: The blind-test script, on its example
+        run: |
+          python3 hunt/blind/blind.py run hunt/blind/example.py
+          python3 hunt/blind/blind.py run hunt/blind/example.py --same --seconds 0.5

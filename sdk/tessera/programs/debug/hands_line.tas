@@ -25,6 +25,7 @@ next:   pull block
 byte:   out line, 8
         jmp y--, byte
 sent:   wait 1 gpio 28          ; the coder has sent everything
+        lc flush                ; forget the last bit: a code may depend on it, and every frame starts afresh
         crcinit
         lc rxon
         set y, 0

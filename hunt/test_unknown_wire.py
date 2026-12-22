@@ -33,8 +33,11 @@ def traffic(n=60, seed=5):
 
 def find_code(dev, pin):
     """The codings that explain the wire at `pin`, from the edges of a few frames. Only the sync byte is known."""
-    cap = EdgeBurst(dev, 0, pin)
-    return identify_frames(cap.read(), cap.first_level, SYNC_BITS)
+    captures = []
+    for _ in range(12):
+        cap = EdgeBurst(dev, 0, pin)
+        captures.append((cap.read(), cap.first_level))
+    return identify_frames(captures, SYNC_BITS)
 
 
 def hear(dev, pin, code, frames=40):
@@ -82,8 +85,8 @@ def test_from_an_unknown_wire_to_the_bug(name, bad):
           [(LineHands.show(f), hex(m)) for f, m in steps], f"after {t.now / 60e3:.1f} ms")
     assert len(steps) == 4
     good = LineHands(uo(2), ui(4), c, SYNC, quiet_us=80)                              # now speak: does it answer?
-    said = [LineHands.word(b) for b in (b"W\x03\x5a", b"R\x03", b"S", b"V")]
-    assert [LineHands.answer(w) for w in ask(dev, 0, good, said)] == [b"K", b"\x5a", b"\x01\x00", b"E"]
+    said = [LineHands.word(b) for b in (b"W\x03\xda", b"R\x03", b"S", b"V")]
+    assert [LineHands.answer(w) for w in ask(dev, 0, good, said)] == [b"K", b"\xda", b"\x01\x00", b"E"]
     hands, h = attack(dev, c, steps, chip)
     check(t, h, bad, Meter, hands, limit=200_000_000, reset=True)
 
@@ -122,5 +125,5 @@ def test_invented_codes(seed):
         heard, sent = hear(dev, ui(5), c, 12), traffic()
         assert any(heard == [sent[(i + k) % len(sent)] for k in range(12)] for i in range(len(sent))), code
         hands = LineHands(uo(2), ui(4), c, SYNC, quiet_us=80 + chip / 2)
-        said = [LineHands.word(b) for b in (b"W\x03\x5a", b"R\x03", b"S", b"V")]
-        assert [LineHands.answer(w) for w in ask(dev, 0, hands, said)] == [b"K", b"\x5a", b"\x01\x00", b"E"], code
+        said = [LineHands.word(b) for b in (b"W\x03\xda", b"R\x03", b"S", b"V")]
+        assert [LineHands.answer(w) for w in ask(dev, 0, hands, said)] == [b"K", b"\xda", b"\x01\x00", b"E"], code

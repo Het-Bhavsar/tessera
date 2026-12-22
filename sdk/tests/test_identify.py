@@ -119,3 +119,33 @@ def test_answer_of_the_line_hands():
     assert LineHands.answer(bits(b"MK")) == b"K" and LineHands.answer(bits(b"MK", 2)) == b"K"
     assert LineHands.answer(bits(b"M\x07\x30", 1)) == b"\x07\x30" and LineHands.answer(bits(b"M")) == b""
     assert LineHands.answer(0) == b"" and LineHands.answer(40 << 24) is None
+
+
+def test_frames_of_one_wire_share_one_speed():
+    """Three chips per bit; in one frame every gap is an even number of chips. And the last chip of a frame that ends in
+    a 1 tells the right table from one that is shifted by a chip."""
+    from tessera.identify import identify_frames
+    code = {(0, 0): "110", (0, 1): "011", (1, 0): "000", (1, 1): "110"}
+
+    def capture(frames, chip=64):
+        edges, level, t = [], 0, 1000
+        for f in frames:
+            prev = 0
+            for byte in f:
+                for i in range(8):
+                    for c in code[prev, byte >> i & 1]:
+                        if int(c) != level:
+                            edges.append(t)
+                            level ^= 1
+                        t += chip
+                    prev = byte >> i & 1
+            if level:
+                edges.append(t)
+                level = 0
+            t += 60 * chip
+        return edges, 1
+    known = [0x4D >> i & 1 for i in range(8)]
+    frames = [b"M", b"MV", b"MR\x05", b"MW\x02\xe3", b"MV", b"M"]
+    best = identify_frames([capture(frames)], known)[0]
+    want = sum(int(c) << (8 * p + 4 * b + i) for (p, b), v in code.items() for i, c in enumerate(v))
+    assert (best["table"], best["k"], best["toggle"]) == (want, 3, 0) and abs(best["period"] - 64) < 0.1

@@ -1703,7 +1703,8 @@ class EdgeBurst(Driver):
 
 
 class LineListener(Driver):
-    """Hear whole frames in the line code `code` (a result of tessera.identify). `read` gives lists of bits."""
+    """Hear whole frames in the line code `code` (a result of tessera.identify). `read` gives lists of bits. The
+    first frame is thrown away: it may have begun before the chip listened."""
 
     program = "line/listen.tas"
 
@@ -1714,9 +1715,13 @@ class LineListener(Driver):
         dev.configure(eng, pin=pincfg(jmp_pin=27), shift=shiftcfg(in_right=1), lcdiv=LineHands.receiver(code, pin),
                       lc=lccfg((code["table"], code["k"], code["toggle"]), 31, idle=code["idle"]))
         self._start()
+        self.fresh = True
 
     def read(self, tries=100_000):
         """The bits of the next frame, oldest first (the first 32 if there are more)."""
+        if self.fresh:
+            self.dev.drain(self.eng, 2, tries=tries)
+            self.fresh = False
         n, v = self.dev.drain(self.eng, 2, tries=tries)
         return [v >> i & 1 for i in range(32 - min(n, 32), 32)]
 

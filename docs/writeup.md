@@ -9,7 +9,7 @@ repo's tests and CI runs; nothing is claimed beyond its level.*
 |---|---|
 | What | 3 protocol engines, a table-driven line coder **and** decoder, a parameterised CRC unit and absolute-time I/O, on 8 × 4 tiles of IHP SG13CMOS5L |
 | Protocols | 30 protocols, from UART to USB, CAN, 10BASE-T, AC'97, USB Power Delivery and HDMI-CEC, all firmware; 27 of them (plus SPI as a device and full I2C transactions) added after the engines' Verilog was finished, with no RTL change |
-| Evidence | 22 protocols at `GL`; 8 picked by a public random draw at `RTL`, judged by sigrok; golden model checked against the RTL clock by clock; formal proofs on the FIFO, CRC, coder and decoder; the previous version of the design (ISA v0) runs at 60 MHz on an FPGA and passes 13 protocol demos on its pins |
+| Evidence | 22 protocols at `GL`; 8 picked by a public random draw at `RTL`, judged by sigrok; golden model checked against the RTL clock by clock; formal proofs on the FIFO, CRC, coder and decoder; the design runs at 60 MHz on an FPGA: 10BASE-T into a real network port, I2C both ways and the bug hunter against a separate device; the version before it (ISA v0) passed 13 protocol demos there |
 | Physical | 60 MHz at every corner (62.5 MHz at 1.08 V, 125 °C), 0 DRC, LVS clean, precheck passes, 0.31 mV static IR drop |
 
 ## 1. The idea
@@ -103,7 +103,7 @@ engine and receives with it on another (`GL`).
 | Devices from on-chip memory (ISA v1) | a 256-byte I2C EEPROM at 400 kHz and an SPI flash (0x9F, 0x03) at up to 1.25 MHz answering outside hosts, host link silent | model, RTL |
 | USB low-speed device (ISA v1) | one engine answers enumeration, control requests and interrupt polls from its memory: data toggles, retries after damaged packets, STALL, bus reset, host clock ±1.5 %, answers 2.2 bit times after the host | model, RTL; **a Linux kernel enumerates the Verilog as a mouse** |
 | Bug hunter (ISA v1) | two engines find a fault in an I2C memory with random traffic and shrink it to the fewest steps, no host; then the case repeats with a scope trigger. 98 of 111 broken memories caught, no false alarm, misses listed ([hunt/](../hunt/README.md)) | model, RTL |
-| A wire nobody described (ISA v1) | told only the first byte of a frame: finds the coding and speed (SDK on the host, from edges stamped on chip), hears the commands, speaks them to a good and a faulty device, cuts the bug down alone. 200 of 200 randomly invented codings; 12 of 12 faults | RTL |
+| A wire nobody described (ISA v1) | told only the first byte of a frame: finds the coding and speed (SDK on the host, from edges stamped on chip), hears the commands, speaks them to a good and a faulty device, cuts the bug down alone. 400 of 400 randomly invented codings; 12 of 12 faults | RTL |
 | Good unit against bad unit (ISA v1) | three engines in a ring: a 112-word brain that knows no protocol, hands for SPI or UART on both units; finds the shortest sequence they answer differently. 11 of 11 planted faults, no false alarm; also against a model when there is no good unit | RTL |
 | S/PDIF, AUD, Morse, AC'97, Microwire, USB Power Delivery, Commodore IEC, HDMI-CEC | the random draw; AC'97 follows an outside 12.288 MHz clock at 4.88 clocks per bit with 17 ns set-up and 33 ns hold | RTL, read by sigrok |
 | USB Power Delivery port | one engine receives, checks, acknowledges in 27 us, sends and repeats; agrees on 9 V with an outside charger model whose bit rate is up to 20 % off | RTL, read by sigrok |
@@ -184,7 +184,7 @@ not route on Metal1-4.
 | Formal | SymbiYosys, for all inputs: FIFO occupancy and flags; CRC unit bounds; coder and decoder buffers never overfill and keep unused bits zero; the stuffing run counter stays below N | formal |
 | Final netlist | a proof that the netlist of the layout does the same as the Verilog for every state and input: 4,564 points at the flip-flops, pins and SRAMs, by induction, with the RTL's one-hot promise proven too; 100 of 100 netlists with one changed gate or swapped wires are refused ([formal/netlist](../formal/netlist/README.md)) | formal |
 | Gate level | the same tests on CI's routed netlist with the PDK cell models, every push | GL |
-| FPGA | the RTL on a Vicharak Vaaman (Efinix Trion T120) through the Pico 2 bridge: a bring-up script and a logic-analyzer kit that checks 13 protocol demos from sigrok captures with the same independent checkers ([fpga/vaaman](../fpga/vaaman/README.md)); both run on the chip model in CI | ISA v0 at 60 MHz: bring-up, 13 of 13 demos, a CP2102 and two CAN transceivers pass. ISA v1 not run yet |
+| FPGA | the RTL on a Vicharak Vaaman (Efinix Trion T120) through the Pico 2 bridge: a bring-up script and a logic-analyzer kit that checks 13 protocol demos from sigrok captures with the same independent checkers ([fpga/vaaman](../fpga/vaaman/README.md)); both run on the chip model in CI | ISA v0 at 60 MHz: bring-up, 13 of 13 demos, a CP2102 and two CAN transceivers pass. ISA v1 at 60 MHz: 200 of 200 Ethernet frames right in a real network port, 200 of 200 I2C rounds each way with a Pico 2, bug hunter 4 of 4 faults planted in the Pico, no false alarm. The board also found what simulation had not: a slow SCL edge that reads low again, now in the model |
 
 The flow found real bugs: an RTL bug the golden model caught that no directed test had hit, a decoder
 configuration bug found by the formal proof, a host-link race found by RTL tests, and more
@@ -276,4 +276,4 @@ the real layout flow, and the team reviewed it. Entry by entry: [ai-use.md](ai-u
 - State is lost when the design is deselected: the host reloads programs and configuration after
   reselection (`Device.load`; three full 256-word programs are 768 SPI frames, about 4.4 ms at 7.5 MHz SCK).
 - I/O timing at the pads (~10 ns round trip, ~66 MHz toggle) is Tiny Tapeout's estimate, not measured.
-- Not yet: silicon, and ISA v1 on the FPGA (ISA v0 runs there).
+- Not yet: silicon. On the FPGA not yet: 10BASE-T receive, USB on a real computer, the quad host link, two units compared, the unknown wire.

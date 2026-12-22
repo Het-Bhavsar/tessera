@@ -360,7 +360,7 @@ footer .wrap { border-top: 1px solid var(--line); padding-top: 20px; display: fl
       <thead><tr><th scope="col">Protocol</th><th scope="col">Usual microcontroller</th><th scope="col" class="tcol">Tessera</th></tr></thead>
       <tbody></tbody>
     </table>
-    <p class="fine">"Usual microcontroller" means a general-purpose chip with fixed UART, SPI and I2C blocks, which many also pair with CAN, USB or Ethernet blocks. Some chips add special-purpose timing blocks that can drive LED strips or infrared. Tessera's results are from simulation and the final chip netlist. Thirteen demos also pass on an FPGA board at 60 MHz.</p>
+    <p class="fine">"Usual microcontroller" means a general-purpose chip with fixed UART, SPI and I2C blocks, which many also pair with CAN, USB or Ethernet blocks. Some chips add special-purpose timing blocks that can drive LED strips or infrared. Tessera's results are from simulation and the final chip netlist. It also runs on an FPGA board at 60 MHz.</p>
   </div>
 </section>
 
@@ -478,7 +478,7 @@ footer .wrap { border-top: 1px solid var(--line); padding-top: 20px; display: fl
       <div><h4>A USB mouse</h4><p>One processor holds the whole device. A real Linux kernel finds it, loads its normal mouse driver and reads 80 movements, none lost.</p><p class="state done">Linux on the Verilog, our tests on the final netlist</p></div>
       <div><h4>A network station</h4><p>One processor answers on 10BASE-T Ethernet. Linux pings it and gets its data packets back unchanged.</p><p class="state done">Linux on the Verilog, our tests on the final netlist</p></div>
       <div><h4>A bug hunter</h4><p>Connect a unit that works and one that does not. The chip sends both random traffic and cuts the first difference down to the fewest steps. 11 of 11 planted faults found on SPI and UART.</p><p class="state done">Verilog</p></div>
-      <div><h4>An unknown wire</h4><p>It hears a signal nobody described, finds the coding and the commands, speaks them back and hunts for the bug. 200 of 200 randomly invented codings worked out.</p><p class="state done">Verilog, with our software on the host for the coding</p></div>
+      <div><h4>An unknown wire</h4><p>It hears a signal nobody described, finds the coding and the commands, speaks them back and hunts for the bug. 400 of 400 randomly invented codings worked out.</p><p class="state done">Verilog, with our software on the host for the coding</p></div>
     </div>
     <div class="head pick">
       <h2>Eight we did not choose.</h2>
@@ -501,7 +501,7 @@ footer .wrap { border-top: 1px solid var(--line); padding-top: 20px; display: fl
     </div>
     <div class="status">
       <div><h4>Simulation and final netlist</h4><p>Python model and Verilog compared on every clock tick, formal proofs, and the same tests on the netlist after layout. A solver also proved that this netlist does the same as the Verilog, for every state and input. Each protocol is checked by a separate decoder written from its own specification.</p><p class="state done">Done</p></div>
-      <div><h4>FPGA board</h4><p>The previous version of the chip runs on a Vicharak Vaaman board at 60 MHz, the chip's own clock. 13 protocol demos pass on its pins, recorded with a logic analyzer, and so do a real USB-serial adapter and two real CAN transceivers. One processor is reprogrammed while the other two keep running. The current version is next.</p><p class="state done">Running at 60 MHz</p></div>
+      <div><h4>FPGA board</h4><p>The chip design runs on a Vicharak Vaaman board at 60 MHz, the chip's own clock. It sends Ethernet frames into a real network port, 200 of 200 right. It talks I2C both ways with a separate device, and it finds bugs planted in that device by itself, 4 of 4. The version before it passed 13 protocol demos, a real USB-serial adapter and two real CAN transceivers.</p><p class="state done">Running at 60 MHz</p></div>
       <div><h4>Real silicon</h4><p>About four designs from the competition are made on the March 2027 run.</p><p class="state later">If selected</p></div>
     </div>
     <div class="protos" id="protos"></div>
