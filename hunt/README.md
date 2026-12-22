@@ -41,7 +41,9 @@ turn and checks that the failure goes away.
 - "Shortest" means no single step can be dropped, not that no shorter case exists.
 - A fault that comes and goes at random is not chased: every step of the shrinking must fail twice in a row.
 - On the FPGA (60 MHz, 22 Dec) with two pull-up resistors and no other part: no false alarm, three of three planted
-  faults found ([report](../fpga/vaaman/parts/reports/2026-12-22-60mhz-i2c/hunt_report.md)). Not tried on a real 24C02.
+  faults found ([report](../fpga/vaaman/parts/reports/2026-12-22-60mhz-i2c/hunt_report.md)). With a Pico 2 as the memory, a
+  separate device: no false alarm, four of four, each case checked by the Python memories
+  ([report](../fpga/vaaman/parts/reports/2026-12-22-60mhz-i2c/hunt_pico_report.md)). Not tried on a real 24C02.
 
 ## Run it
 

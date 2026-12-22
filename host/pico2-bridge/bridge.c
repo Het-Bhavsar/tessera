@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //
 // Commands (one per line, hex numbers, replies end with a newline):
-//   V                    -> tessera-bridge 3.2
+//   V                    -> tessera-bridge 3.3
 //   Q 0|1                -> K                      quad host link off/on (VERSION 5): writes
 //                                                  HOSTCFG in the current mode, then switches
 //   S hz                 -> actual hz (hex)              set the SPI clock (chip limit: clk/8)
@@ -16,7 +16,8 @@
 //                                                  per try, kept when its status byte says the
 //                                                  FIFO had data; gives up after t frames
 //                                                  (default 100000) -> E timeout v1 .. vk
-//   T aa                 -> K                      play a 256-byte I2C memory at address aa (0 = off)
+//   T aa [f]             -> K                      play a 256-byte I2C memory at address aa (0 = off),
+//                                                  f = 1-4: with one planted fault (i2c_mem.c)
 //   M off n              -> bytes                  that memory, read here and not over I2C
 //   C hz aa r [b1 .. bn] -> K bytes                I2C controller: write n bytes, then read r
 // Errors: E <reason>. Register frame on SPI: byte 0 = {write, addr[6:0]}, bytes 1-4 = data,
@@ -120,7 +121,9 @@ size_t bridge_command(const char *line, char *out, size_t n) {
     }
     case 'T':
         if (!parse(&p, &a) || a > 0x77) break;
-        bridge_i2c_target((uint8_t)a);
+        if (!parse(&p, &b)) b = 0;
+        if (b > BRIDGE_I2C_FAULTS) break;
+        bridge_i2c_target((uint8_t)a, (uint8_t)b);
         return (size_t)snprintf(out, n, "K");
     case 'M': {
         if (!parse(&p, &a) || !parse(&p, &b) || !b || a > 255 || b > 256 - a) break;

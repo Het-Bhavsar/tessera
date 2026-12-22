@@ -6,7 +6,9 @@ model_link.c), whose SPI frames are decoded here into register accesses on the P
 model, status byte included. Then a UART loopback runs through it: program loading (B), pushes
 (P) and drains (D) that rely on the status byte for flow control."""
 
+import ctypes
 import os
+import random
 import shutil
 import subprocess
 
@@ -14,6 +16,7 @@ import pytest
 
 from tessera import Tessera
 from tessera.bench import Bench, attach_model
+from tessera.devices import FifthWrite, MemoryPart, SmallPage, StuckPointer, WeakBit
 from tessera.protocols import UartRx, UartTx
 from tessera.regs import ui, uo
 from tessera.transport import ModelTransport, SerialTransport
@@ -89,3 +92,33 @@ def test_sdk_through_bridge_firmware(tmp_path):
     dev.push(2, 0xC0DE)
     assert dev.drain(2, 1) == [0xC0DE]
     link.close()
+
+
+@pytest.mark.skipif(shutil.which("cc") is None, reason="needs a C compiler")
+def test_the_picos_faulty_memories_match_the_python_ones(tmp_path):
+    lib = str(tmp_path / "mem.so")
+    subprocess.check_call(["cc", "-O2", "-shared", "-fPIC", "-o", lib]
+                          + [os.path.join(BRIDGE, f) for f in ("i2c_mem.c", "model_link.c", "bridge.c")])
+    c = ctypes.CDLL(lib)
+    rng = random.Random(1)
+    for fault, cls in enumerate((MemoryPart, SmallPage, StuckPointer, FifthWrite, WeakBit)):
+        part, differs = cls(), 0
+        good = MemoryPart()
+        c.mem_reset(fault)
+        for _ in range(3000):
+            read = rng.random() < 0.4
+            part.start(read)
+            good.start(read)
+            for k in range(rng.randint(1, 5)):
+                if read:
+                    v = part.read()
+                    assert c.mem_read() & 0xFF == v, (cls.__name__, k)
+                    differs += v != good.read()
+                else:
+                    b = rng.getrandbits(8) if k else rng.randrange(16)
+                    for m in (part.write, good.write, c.mem_write):
+                        m(b)
+            part.stop()
+            good.stop()
+            c.mem_end()
+        assert bool(differs) == bool(fault)

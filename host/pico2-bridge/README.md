@@ -39,7 +39,7 @@ to stream whole 10BASE-T frames (`EthRx(..., whole=True)`).
 
 | Command | Reply | |
 |---|---|---|
-| `V` | `tessera-bridge 3.2` | version (3.2, 22 Dec 2026: the I2C commands `T`, `M`, `C`; 3.1, 21 Dec 2026: fixes bit 0 sometimes read as 0 when USB traffic interrupted a frame) |
+| `V` | `tessera-bridge 3.3` | version (3.3, 22 Dec 2026: `T` with a planted fault; 3.2, 22 Dec 2026: the I2C commands `T`, `M`, `C`; 3.1, 21 Dec 2026: fixes bit 0 sometimes read as 0 when USB traffic interrupted a frame) |
 | `Q 0\|1` | `K` | quad host link off/on: writes HOSTCFG in the current mode, then switches lanes |
 | `S hz` | `hz` | set the SPI clock (hex), returns the rate set |
 | `W aa vvvvvvvv` | `K` | register write |
@@ -47,7 +47,7 @@ to stream whole 10BASE-T frames (`EthRx(..., whole=True)`).
 | `B aa n v1 .. vn` | `K` | n writes to one address (program loading through IMEM_DATA) |
 | `P e n v1 .. vn` | `K` | push n words into engine e's TX FIFO, one frame per try |
 | `D e n [tries]` | `v1 .. vn` | pop n words from engine e's RX FIFO, one frame per try |
-| `T aa` | `K` | the Pico plays a 256-byte I2C memory at address aa (first byte written = pointer); 0 = off |
+| `T aa [f]` | `K` | the Pico plays a 256-byte I2C memory at address aa (first byte written = pointer); 0 = off. f = 1-4: with one planted fault (`i2c_mem.c`), for the bug hunter |
 | `M off n` | bytes | that memory, read inside the Pico and not over I2C |
 | `C hz aa r [b1 .. bn]` | `K` bytes | the Pico as I2C controller: write n bytes, then read r (10-400 kHz); `E i2c nack`, `E i2c timeout` |
 

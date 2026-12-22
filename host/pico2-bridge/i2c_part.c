@@ -6,6 +6,7 @@
 // interrupts do not disturb the SPI frames on core 0. The bus needs pull-up resistors to 3.3 V.
 
 #include "bridge.h"
+#include "i2c_mem.h"
 #include "i2c_part.h"
 
 #include "hardware/gpio.h"
@@ -17,20 +18,10 @@
 #define PIN_SCL 17
 #define PORT i2c0
 
-static uint8_t ptr;
-static bool first;                          // the next byte written is the pointer
-
 static void on_event(i2c_inst_t *i2c, i2c_slave_event_t ev) {
-    if (ev == I2C_SLAVE_RECEIVE) {
-        uint8_t b = i2c_read_byte_raw(i2c);
-        if (first) ptr = b;
-        else bridge_i2c_mem[ptr++] = b;
-        first = false;
-    } else if (ev == I2C_SLAVE_REQUEST) {   // SCL is held low until this byte is there
-        i2c_write_byte_raw(i2c, bridge_i2c_mem[ptr++]);
-    } else {
-        first = true;                       // STOP or repeated START
-    }
+    if (ev == I2C_SLAVE_RECEIVE) mem_write(i2c_read_byte_raw(i2c));
+    else if (ev == I2C_SLAVE_REQUEST) i2c_write_byte_raw(i2c, mem_read());  // SCL is held low until then
+    else mem_end();
 }
 
 static void pins(gpio_function_t f) {
@@ -41,7 +32,7 @@ static void pins(gpio_function_t f) {
 static void core1(void) {
     bool on = false;
     for (;;) {
-        uint32_t addr = multicore_fifo_pop_blocking();
+        uint32_t cmd = multicore_fifo_pop_blocking(), addr = cmd & 0xFF;
         if (on) {
             pins(GPIO_FUNC_SIO);            // inputs: both lines released
             i2c_slave_deinit(PORT);
@@ -49,9 +40,7 @@ static void core1(void) {
         }
         on = addr != 0;
         if (on) {
-            for (int i = 0; i < 256; i++) bridge_i2c_mem[i] = 0xFF;
-            ptr = 0;
-            first = true;
+            mem_reset((uint8_t)(cmd >> 8));
             i2c_init(PORT, 400000);         // also sets the block's spike filter
             i2c_slave_init(PORT, (uint8_t)addr, on_event);
             pins(GPIO_FUNC_I2C);
@@ -68,13 +57,13 @@ void i2c_part_init(void) {
     multicore_launch_core1(core1);
 }
 
-void bridge_i2c_target(uint8_t addr) {
-    multicore_fifo_push_blocking(addr);
+void bridge_i2c_target(uint8_t addr, uint8_t fault) {
+    multicore_fifo_push_blocking((uint32_t)fault << 8 | addr);
     multicore_fifo_pop_blocking();
 }
 
 int bridge_i2c_transfer(uint32_t hz, uint8_t addr, const uint8_t *tx, size_t n, uint8_t *rx, size_t r) {
-    bridge_i2c_target(0);
+    bridge_i2c_target(0, 0);
     i2c_init(PORT, hz);
     pins(GPIO_FUNC_I2C);
     uint limit = (uint)((n + r + 2) * 9 * 1000000ull / hz) * 4 + 10000;     // us

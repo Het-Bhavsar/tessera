@@ -1837,6 +1837,19 @@ class WeakBit(MemoryPart):
 BUGGY_PARTS = (SmallPage, LostAfterReadOn, StuckPointer, FifthWrite, WeakBit)
 
 
+def wrong(cls, steps, page=256):
+    """(right, wrong) for each wrong byte when the steps are played over and over, as the chip does:
+    second round, only addresses 0-15 count, a round ends with the first step that reads wrong."""
+    good, bad = MemoryPart(page), cls(page)
+    for _ in range(2):
+        for s in steps:
+            pairs = zip(good.replay([s]), bad.replay([s]))
+            found = [(g, f) for (a, g), (_, f) in pairs if a < 16 and g != f]
+            if found:
+                break
+    return found
+
+
 class I2cPart(Device):
     """Puts a MemoryPart on the wires. `busy` = clocks after a write during which it refuses its
     address, as an EEPROM does while it programs."""

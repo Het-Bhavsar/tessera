@@ -33,14 +33,15 @@ size_t bridge_command(const char *line, char *out, size_t out_len);
 
 // Platform hooks for the T and C commands: the Pico's own I2C block, as the far end of a test.
 // Target: play a 256-byte memory (bridge_i2c_mem, first byte written = pointer) at a 7-bit address,
-// 0 = off. Transfer (as controller): write n bytes, then read r (repeated START between them).
+// 0 = off, good (fault 0) or with one planted fault (1-4, i2c_mem.c). Transfer (as controller): write n bytes, then read r (repeated START between them).
 #define BRIDGE_I2C_MAX 256
 extern volatile uint8_t bridge_i2c_mem[256];
-void bridge_i2c_target(uint8_t addr);
+#define BRIDGE_I2C_FAULTS 4
+void bridge_i2c_target(uint8_t addr, uint8_t fault);
 enum { BRIDGE_I2C_OK, BRIDGE_I2C_NACK, BRIDGE_I2C_TIMEOUT };
 int bridge_i2c_transfer(uint32_t hz, uint8_t addr, const uint8_t *tx, size_t n, uint8_t *rx, size_t r);
 
-#define BRIDGE_VERSION "tessera-bridge 3.2"
+#define BRIDGE_VERSION "tessera-bridge 3.3"
 #define BRIDGE_MAX_WORDS 128
 
 #endif

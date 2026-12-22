@@ -28,8 +28,8 @@ uint32_t bridge_set_spi_hz(uint32_t hz) { return hz; }
 static int quad_ok = 1, quad_on;
 int bridge_set_quad(int on) { if (!quad_ok) return 0; quad_on = on; return 1; }
 
-static unsigned i2c_at, i2c_hz;
-void bridge_i2c_target(uint8_t addr) { i2c_at = addr; }
+static unsigned i2c_at, i2c_fault, i2c_hz;
+void bridge_i2c_target(uint8_t addr, uint8_t fault) { i2c_at = addr; i2c_fault = fault; }
 int bridge_i2c_transfer(uint32_t hz, uint8_t addr, const uint8_t *tx, size_t n, uint8_t *rx, size_t r) {
     i2c_hz = hz;                                 // a memory at 0x50 whose pointer starts at 0
     if (addr != 0x50) return addr == 0x51 ? BRIDGE_I2C_TIMEOUT : BRIDGE_I2C_NACK;
@@ -107,7 +107,9 @@ int main(void) {
     assert(!strcmp(cmd("Q 2"), "E bad command"));
     assert(!strcmp(cmd("X"), "E bad command"));
     assert(!strcmp(cmd("W 03"), "E bad command"));
-    assert(!strcmp(cmd("T 50"), "K") && i2c_at == 0x50);
+    assert(!strcmp(cmd("T 50 4"), "K") && i2c_at == 0x50 && i2c_fault == 4);
+    assert(!strcmp(cmd("T 50 5"), "E bad command") && i2c_fault == 4);
+    assert(!strcmp(cmd("T 50"), "K") && i2c_at == 0x50 && i2c_fault == 0);
     assert(!strcmp(cmd("T 78"), "E bad command") && i2c_at == 0x50);
     assert(!strcmp(cmd("C 61a80 50 0 fe 1 2 a3"), "K ") && i2c_hz == 400000);
     assert(bridge_i2c_mem[0xFE] == 1 && bridge_i2c_mem[0xFF] == 2 && bridge_i2c_mem[0] == 0xA3);
