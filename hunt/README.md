@@ -93,10 +93,38 @@ that put it in a known state. The two units may differ in speed, not in what the
 yet: [`fpga/vaaman/parts/twin.py`](../fpga/vaaman/parts/twin.py) compares two ESP32 boards with different firmware
 ([`meter.ino`](../fpga/vaaman/parts/meter.ino)).
 
+## A wire nobody described
+
+[`test_unknown_wire.py`](test_unknown_wire.py) puts everything together. A made-up device talks in a made-up line
+code. We tell the chip the first byte of every frame and that the wires rest low. Not the coding, the speed or
+the commands.
+
+| Step | What happens | Who does it |
+|---|---|---|
+| 1. Listen | [`capture/burst.tas`](../sdk/tessera/programs/capture/burst.tas) stamps 192 edges into the engine's own memory | chip |
+| 2. Find the coding | `tessera.identify` works out the chip time and the 16-bit table | SDK on the host |
+| 3. Hear the commands | the table goes into the line decoder, [`line/listen.tas`](../sdk/tessera/programs/line/listen.tas) gives 40 frames; `learn_steps` sees which bits change | chip, then host |
+| 4. Speak | [`debug/hands_line.tas`](../sdk/tessera/programs/debug/hands_line.tas) sends a few commands to a good device and gets its answers | chip |
+| 5. Attack and shrink | the same brain as above, on a good and a faulty device | chip alone |
+
+With a code of four chips per bit that depends on the bit before, steps 1 to 3 take 4.9 ms of chip time and
+find four commands: `W` with 3 bits and a byte, `R` with 3 bits, `S` and `V`. Then each of the four UART faults above is
+planted, for example "never sends the byte 13": the chip reports *write 13 to register 5, read register 5* after
+655 ms. Three codes times four faults: 12 of 12 found and cut down, good pairs silent. Level: RTL.
+
+Are those codes too easy? We let a random generator invent 200 of them, 2 to 4 chips per bit at random speeds. The chip
+worked out, heard and spoke all 200. Two mistakes in how the SDK ranked possible tables were found on the first 60 and
+fixed; the other 140 were new. The test keeps 40 more.
+
+What it cannot do: codes whose first edge comes later than the second chip (the decoder can skip one chip, not two),
+or that stay quiet for 7 chips or more in a message; those were left out of the 200. The invented codes are all
+level codes. Frames of up to 3 bytes after the first one. Without the first byte it is a guess which pattern means 1.
+And two silent devices agree with each other, so step 4 is there to check that a device answers at all.
+
 ## Run it
 
 ```
 hunt/build.sh                              # needs Verilator
 python3 hunt/campaign.py report.md         # about 7 minutes on two cores
-blind/build.sh && cd hunt && PYTHONPATH=../sdk python3 -m pytest test_twin.py      # two units
+blind/build.sh && cd hunt && PYTHONPATH=../sdk python3 -m pytest test_twin.py test_unknown_wire.py
 ```

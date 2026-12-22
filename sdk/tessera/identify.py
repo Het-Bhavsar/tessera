@@ -133,3 +133,48 @@ def identify(edges, first_level, known=None, period=None):
                                     name=row.get("name", ""), cls=row.get("cls", "")))
     out.sort(key=lambda r: (not r["complete"], not r["name"], r["k"], r["toggle"], r["table"]))
     return out
+
+
+def frames_from_edges(edges, first_level, gap=12):
+    """Cut a capture at the pauses (longer than `gap` times the shortest one): a list of (edges, first level)."""
+    limit = gap * min(b - a for a, b in zip(edges, edges[1:]))
+    out, start = [], 0
+    for i in range(1, len(edges) + 1):
+        if i == len(edges) or edges[i] - edges[i - 1] > limit:
+            out.append((edges[start:i], first_level ^ (start & 1)))
+            start = i
+    return out
+
+
+def identify_frames(edges, first_level, known):
+    """`identify` over a capture of several frames: the tables that explain every whole frame, best first. The first
+    and the last frame are left out, since a capture may start or stop in the middle of one. A wire that is back at
+    the same level after every frame points to a level code: toggle codes stop wherever the last bit leaves them.
+    And more chips per bit come first: one chip per bit explains any signal, so it proves little."""
+    whole = frames_from_edges(edges, first_level)[1:-1]
+    if not whole:
+        raise ValueError("no whole frame in the capture")
+    key = lambda r: (r["table"], r["k"], r["toggle"], r["align"])
+    results = [[r for r in identify(e, lv, known=known) if r["complete"]] for e, lv in whole]
+    rests = len({lv for _, lv in whole}) == 1
+    return sorted((r for r in results[0] if all(key(r) in map(key, other) for other in results)),
+                  key=lambda r: (rests and r["toggle"], -r["k"]))
+
+
+def learn_steps(frames):
+    """Kinds of random step for TwinHunter from frames that were heard. `frames`: the bytes after the sync byte,
+    1 to 3 each. Frames of one length that begin with the same byte are one kind. The bits that changed between
+    them, and the lower bits of the same byte, become random. Returns [(fixed bits, mask)], most frequent first."""
+    groups = {}
+    for f in frames:
+        if 1 <= len(f) <= 3:
+            groups.setdefault((len(f), f[0]), []).append(f)
+    out = []
+    for (n, _), fs in sorted(groups.items(), key=lambda g: (-len(g[1]), g[0])):
+        mask = [0] * n
+        for f in fs:
+            for i in range(1, n):
+                mask[i] |= (1 << (f[i] ^ fs[0][i]).bit_length()) - 1
+        fixed = bytes(b & ~m for b, m in zip(fs[0], mask))
+        out.append((n | int.from_bytes(fixed, "little") << 8, int.from_bytes(bytes(mask), "little") << 8))
+    return out

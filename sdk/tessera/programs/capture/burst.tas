@@ -1,0 +1,23 @@
+; Edge capture into the engine's own memory: stamps N edges of a signal with the chip's clock counter,
+; then gives the times to the host. No edge is lost to a slow host, unlike capture/edges.tas.
+; Edges must be at least 10 clocks apart.
+; Needs: FIRST (the level the first edge goes to), N (edges, even, up to 224).
+; Config: IN base = EDGE_PIN = the signal pin.
+
+.define TIMES 32
+.define IDLE 1 - FIRST
+        set y, TIMES
+        set x, TIMES + N
+        wait IDLE pin 0         ; the line at rest
+loop:   wait FIRST pin 0
+        stamp
+        st [y++], isr
+        wait IDLE pin 0
+        stamp
+        st [y++], isr
+        jmp x!=y, loop
+        set y, TIMES
+out1:   ld isr, [y++]
+        push block
+        jmp x!=y, out1
+        wait 1 gpio 31          ; done (pin 31 never rises)

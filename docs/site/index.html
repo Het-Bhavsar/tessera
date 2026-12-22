@@ -477,8 +477,8 @@ footer .wrap { border-top: 1px solid var(--line); padding-top: 20px; display: fl
     <div class="status on-light">
       <div><h4>A USB mouse</h4><p>One processor holds the whole device. A real Linux kernel finds it, loads its normal mouse driver and reads 80 movements, none lost.</p><p class="state done">Linux on the Verilog, our tests on the final netlist</p></div>
       <div><h4>A network station</h4><p>One processor answers on 10BASE-T Ethernet. Linux pings it and gets its data packets back unchanged.</p><p class="state done">Linux on the Verilog, our tests on the final netlist</p></div>
-      <div><h4>A bug hunter</h4><p>Two processors test a memory chip with random traffic. When it fails, they cut the test down to the fewest steps that still fail. 98 of 111 broken memories caught, no false alarm.</p><p class="state done">Verilog</p></div>
-      <div><h4>Good unit, bad unit</h4><p>Connect one that works and one that does not. The chip finds the shortest sequence they answer differently, on SPI or UART. 11 of 11 planted faults found.</p><p class="state done">Verilog</p></div>
+      <div><h4>A bug hunter</h4><p>Connect a unit that works and one that does not. The chip sends both random traffic and cuts the first difference down to the fewest steps. 11 of 11 planted faults found on SPI and UART.</p><p class="state done">Verilog</p></div>
+      <div><h4>An unknown wire</h4><p>It hears a signal nobody described, finds the coding and the commands, speaks them back and hunts for the bug. 200 of 200 randomly invented codings worked out.</p><p class="state done">Verilog, with our software on the host for the coding</p></div>
     </div>
     <div class="head pick">
       <h2>Eight we did not choose.</h2>
