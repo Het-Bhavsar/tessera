@@ -308,6 +308,7 @@ module engine #(
   reg         ir_wzero;             // WAIT pin past pin 23: reads 0
   reg  [15:0] ir_oh;                // opcode one-hot (bit k = opcode k; reserved 16-31 = none)
   reg  [8:0]  ir_src;               // source one-hot: pins x y isr osr now crc stamp, IN line
+  reg  [7:0]  ir_f3;                // ir[21:19] one-hot: destination, condition, ALU operation
   reg  [AW-1:0] ir_pc, fpc;
   reg         ir_v, fv;
   wire [5:0]  n     = ir_n;
@@ -354,7 +355,6 @@ module engine #(
   wire        is_out = ir_oh[OH_OUT];
   wire        is_alu = ir_oh[OH_ALU];
   wire [4:0]  ds    = ir[26:22];
-  wire [2:0]  f3    = ir[21:19];
   wire [15:0] imm16 = ir[15:0];
   wire [31:0] nmask = ir_nmask;
 
@@ -451,12 +451,12 @@ module engine #(
   wire [31:0] idata_w    = src_w & nmask;               // IN data
   wire [31:0] isr_s_w    = in_right ? isr : rev32(isr);
   wire [31:0] alu_in     = ir[18] ? y : x;
-  wire [31:0] alu_src    = (f3 == 3'd5) ? rev32(alu_in) : alu_in;
+  wire [31:0] alu_src    = ir_f3[5] ? rev32(alu_in) : alu_in;
   wire [31:0] sha_in     = is_out ? osr_s_w : is_in ? isr_s_w : alu_src;
   wire [5:0]  sha_amt    = is_alu ? {1'b0, imm16[4:0]} : n;
   wire [31:0] sha_out    = sha_in >> sha_amt;
   wire [31:0] shb_out    = (is_in ? idata_w : ordered_w) << ir_nc;
-  wire [31:0] alu_sh     = (f3 == 3'd5) ? rev32(sha_out) : sha_out;
+  wire [31:0] alu_sh     = ir_f3[5] ? rev32(sha_out) : sha_out;
 
   always @(*) begin
     stall      = 1'b0;
@@ -509,14 +509,15 @@ module engine #(
     (* parallel_case *)
     case (1'b1)                                        // one-hot: at most one flag is set
       ir_oh[OH_JMP]: begin                                      // always refetches: 2 cycles taken or not
-        case (f3)
-          3'd0: cond = 1'b1;
-          3'd1: cond = j_xz;
-          3'd2: begin cond = ~j_xz; x_n = x - 1'b1; end
-          3'd3: cond = j_yz;
-          3'd4: begin cond = ~j_yz; y_n = y - 1'b1; end
-          3'd5: cond = j_ne;
-          3'd6: cond = vpins[jmp_pin];
+        (* parallel_case *)
+        case (1'b1)                                    // f3, one-hot
+          ir_f3[0]: cond = 1'b1;
+          ir_f3[1]: cond = j_xz;
+          ir_f3[2]: begin cond = ~j_xz; x_n = x - 1'b1; end
+          ir_f3[3]: cond = j_yz;
+          ir_f3[4]: begin cond = ~j_yz; y_n = y - 1'b1; end
+          ir_f3[5]: cond = j_ne;
+          ir_f3[6]: cond = vpins[jmp_pin];
           default: cond = (osr_cnt < pull_th);
         endcase
         jump   = 1'b1;
@@ -542,7 +543,7 @@ module engine #(
       end
 
       ir_oh[OH_IN]: begin
-        if (f3 == 3'd7) begin                          // IN line: wait for n bits, or a partial
+        if (ir_f3[7]) begin                          // IN line: wait for n bits, or a partial
           if (rx_cnt >= n || (rx_eof && rx_cnt != 6'd0)) rx_take_c = 1'b1;   // frame at its end
           else stall = 1'b1;
         end
@@ -572,17 +573,18 @@ module engine #(
         ordered  = ordered_w;                          // wire order: bit 0 first
         odata    = out_right ? ordered_w : rev32(shb_out);
         osrc_n = sat32({1'b0, osrc_eff} + {1'b0, n});
-        case (f3)
-          3'd0: begin pw_en = 1'b1; pw_data = odata[23:0]; end
-          3'd1: x_n = odata;
-          3'd2: y_n = odata;
-          3'd4: begin pw_en = 1'b1; pw_dir = 1'b1; pw_data = odata[23:0]; end
-          3'd5: begin jump = 1'b1; target = odata[AW-1:0]; end
-          3'd6: begin
+        (* parallel_case *)
+        case (1'b1)                                    // f3, one-hot
+          ir_f3[0]: begin pw_en = 1'b1; pw_data = odata[23:0]; end
+          ir_f3[1]: x_n = odata;
+          ir_f3[2]: y_n = odata;
+          ir_f3[4]: begin pw_en = 1'b1; pw_dir = 1'b1; pw_data = odata[23:0]; end
+          ir_f3[5]: begin jump = 1'b1; target = odata[AW-1:0]; end
+          ir_f3[6]: begin
             if (crc_busy) stall = 1'b1;
             else crc_load_c = 1'b1;
           end
-          3'd7: begin
+          ir_f3[7]: begin
             if (!lc_can_push) stall = 1'b1;
             else lc_push_c = 1'b1;
           end
@@ -626,14 +628,15 @@ module engine #(
           2'd2:    src_v = rev32(src_v);
           default: ;
         endcase
-        case (f3)
-          3'd0: begin pw_en = 1'b1; pw_data = src_v[23:0]; end
-          3'd1: x_n = src_v;
-          3'd2: y_n = src_v;
-          3'd3: begin isr_n = src_v; isrc_n = 6'd0; end
-          3'd4: begin osr_n = src_v; osrc_n = 6'd0; end
-          3'd5: t_n = src_v;
-          3'd6: begin pw_en = 1'b1; pw_dir = 1'b1; pw_data = src_v[23:0]; end
+        (* parallel_case *)
+        case (1'b1)                                    // f3, one-hot
+          ir_f3[0]: begin pw_en = 1'b1; pw_data = src_v[23:0]; end
+          ir_f3[1]: x_n = src_v;
+          ir_f3[2]: y_n = src_v;
+          ir_f3[3]: begin isr_n = src_v; isrc_n = 6'd0; end
+          ir_f3[4]: begin osr_n = src_v; osrc_n = 6'd0; end
+          ir_f3[5]: t_n = src_v;
+          ir_f3[6]: begin pw_en = 1'b1; pw_dir = 1'b1; pw_data = src_v[23:0]; end
           default: begin jump = 1'b1; target = src_v[AW-1:0]; end
         endcase
       end
@@ -642,28 +645,30 @@ module engine #(
         pw_base  = set_base;
         pw_count = {3'd0, set_count};
         pw_data  = {8'd0, imm16};
-        case (f3)
-          3'd0: pw_en = 1'b1;
-          3'd1: x_n = {16'd0, imm16};
-          3'd2: y_n = {16'd0, imm16};
-          3'd3: begin pw_en = 1'b1; pw_dir = 1'b1; end
-          3'd4: t_n = now + {16'd0, imm16};
-          3'd5: x_n = {imm16, x[15:0]};
-          3'd6: y_n = {imm16, y[15:0]};
+        (* parallel_case *)
+        case (1'b1)                                    // f3, one-hot
+          ir_f3[0]: pw_en = 1'b1;
+          ir_f3[1]: x_n = {16'd0, imm16};
+          ir_f3[2]: y_n = {16'd0, imm16};
+          ir_f3[3]: begin pw_en = 1'b1; pw_dir = 1'b1; end
+          ir_f3[4]: t_n = now + {16'd0, imm16};
+          ir_f3[5]: x_n = {imm16, x[15:0]};
+          ir_f3[6]: y_n = {imm16, y[15:0]};
           default: t_n = t + {16'd0, imm16};
         endcase
       end
 
       ir_oh[OH_ALU]: begin
         alu_a = ir[18] ? y : x;
-        case (f3)
-          3'd0:    alu_r = alu_a + alu_b;
-          3'd1:    alu_r = alu_a - alu_b;
-          3'd2:    alu_r = alu_a & alu_b;
-          3'd3:    alu_r = alu_a | alu_b;
-          3'd4:    alu_r = alu_a ^ alu_b;
-          3'd5,
-          3'd6:    alu_r = alu_sh;                               // one shared shifter
+        (* parallel_case *)
+        case (1'b1)                                    // f3, one-hot
+          ir_f3[0]:    alu_r = alu_a + alu_b;
+          ir_f3[1]:    alu_r = alu_a - alu_b;
+          ir_f3[2]:    alu_r = alu_a & alu_b;
+          ir_f3[3]:    alu_r = alu_a | alu_b;
+          ir_f3[4]:    alu_r = alu_a ^ alu_b;
+          ir_f3[5],
+          ir_f3[6]:    alu_r = alu_sh;                               // one shared shifter
           default: alu_r = alu_a;
         endcase
         if (ir[18]) y_n = alu_r;
@@ -764,8 +769,8 @@ module engine #(
   wire [23:0] pd       = (pd_out  & {24{is_out}})  | (pd_reg & {24{mv_other}}) |
                          (pd_pins & {24{mv_pins}}) | (pd_crc & {24{mv_crc}}) | (pd_set & {24{is_set}});
 
-  wire        wr_out   = ((is_out | is_mov | is_set) & (f3 == 3'd0));
-  wire        wr_oe    = (is_out & (f3 == 3'd4)) | (is_mov & (f3 == 3'd6)) | (is_set & (f3 == 3'd3));
+  wire        wr_out   = ((is_out | is_mov | is_set) & ir_f3[0]);
+  wire        wr_oe    = (is_out & ir_f3[4]) | (is_mov & ir_f3[6]) | (is_set & ir_f3[3]);
   wire [23:0] pw_mask  = is_set ? set_mask : out_mask;
   wire [23:0] pout_hit = pw_mask & ~side_mask & {24{wr_out}};      // side-set wins over a pin write
   wire [23:0] poe_hit  = pw_mask & {24{wr_oe}};
@@ -823,6 +828,7 @@ module engine #(
       ir_wzero  <= 1'b0;
       ir_oh     <= 16'd1;                                 // ir = 0 decodes as jmp
       ir_src    <= 9'd1;
+      ir_f3     <= 8'd1;
       dcnt      <= 5'd0;
       x         <= 32'd0;
       y         <= 32'd0;
@@ -904,6 +910,7 @@ module engine #(
           ir_v     <= 1'b1;
           ir_widx  <= fill_pin ? fill_sum[4:0] : instr[4:0];
           ir_oh    <= instr[31] ? 16'd0 : (16'd1 << instr[30:27]);
+          ir_f3    <= 8'd1 << instr[21:19];
           ir_src   <= {fill_in & fill_soh[7], ~fill_in & fill_soh[7], ~fill_in & fill_soh[6],
                        fill_soh[5:0]};
           ir_wzero <= fill_pin & ((instr[4:0] > 5'd23) | (fill_sum > 6'd23));
