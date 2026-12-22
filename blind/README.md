@@ -56,17 +56,36 @@ and 10), also with its clock 0.1 % fast or slow.
 The runs found four mistakes in the first drafts, all in programs: Morse's first element was 1 ms short, the
 Commodore clock pin was never switched to output and ATN was let go too early, and the AC'97 reader lost bits.
 
-Limits: S/PDIF is exactly 48 kHz only with a 61.44 MHz chip clock (46.875 kHz at 60 MHz). USB Power Delivery sends; it
-does not receive yet. USB Power Delivery, CEC and the Commodore bus need the right voltages outside the chip.
+Limits: S/PDIF is exactly 48 kHz only with a 61.44 MHz chip clock (46.875 kHz at 60 MHz). USB Power
+Delivery, CEC and the Commodore bus need the right voltages outside the chip.
+
+## Added after the draw: USB Power Delivery both ways
+
+The program from the draw only sends. [`usbpd/port.tas`](../sdk/tessera/programs/usbpd/port.tas) is a whole port in one
+engine (180 instructions, again with no change in `src/`). [`test_usbpd_port.py`](test_usbpd_port.py) puts an outside
+charger on the wire, with its own coding, CRC and timers. Level: RTL.
+
+| Check | Result |
+|---|---|
+| Agree on 9 V: offer, request, accept, power ready | pass; sigrok reads all eight messages with no warning |
+| Time from the end of a message to our acknowledgement | 27 us (allowed: 25 to 195) |
+| Charger's bit rate off | pass from -20 % to +20 % (the standard asks for 10 %), also with 10 of the 64 preamble bits left |
+| No acknowledgement comes back | sends four times in all, then tells the host |
+| Damaged and cut-off messages | ignored; the charger's repeat is taken |
+| Longest message (7 objects) while the host is away | acknowledged and kept |
+| Three broken versions of the program | refused |
+
+Not covered: Hard Reset, messages to the cable (SOP' and SOP''), and the analog side. The CC wire works at about 1 V, so
+a real charger needs a small level circuit between it and the chip.
 
 ## Run it
 
 ```
 blind/build.sh                                   # needs Verilator
-cd blind && PYTHONPATH=../sdk pytest test_drawn.py       # needs sigrok-cli; about 3 minutes
+cd blind && PYTHONPATH=../sdk pytest             # needs sigrok-cli; about 4 minutes
 ```
 
 [`rtl.py`](rtl.py) puts the Verilog behind the SDK, so any driver runs on it at about a million clocks a second.
-[`parts.py`](parts.py) holds the outside ends: codec, EEPROM, disk drive, TV. The programs are in
+[`parts.py`](parts.py) holds the outside ends: codec, EEPROM, disk drive, TV, charger. The programs are in
 [`sdk/tessera/programs/`](../sdk/tessera/programs/), the drivers in
 [`drawn.py`](../sdk/tessera/protocols/drawn.py).

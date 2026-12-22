@@ -1,0 +1,238 @@
+; USB Power Delivery port on one CC wire: receives, checks, answers and sends, all in one engine.
+; - Every good message is acknowledged with GoodCRC 32 us after it ends (allowed: 25 to 195 us), then given
+;   to the host. Anything with a bad symbol, a bad CRC or a cut-off end is ignored, as the standard asks.
+; - A message from the host goes out when the wire has been quiet for 34 us. If no GoodCRC with the same
+;   number comes back within 1.09 ms it is sent again, TRIES0 times in all.
+;
+; Receiving: the time between two edges finds a long pulse (a 0 of the 0101... preamble), which fixes where a
+; bit starts at any point of the preamble; then the line decoder runs, resynchronized by every edge, so the
+; other side may be 10 % fast or slow. Then the start-of-packet mark, then 5-bit symbols to the end mark.
+;
+; Host to chip: number of halves (header 1, each object 2), then one word per half.
+; Chip to host: 0x80000001 = the last message was acknowledged, 0x80000000 = it was not; or a count of
+; nibbles n (4 to 60) and n / 4 words with four nibbles each, one per byte, first one lowest.
+; Needs: HDR (GoodCRC header without the number: 1 | data role << 5 | revision << 6 | power role << 8),
+; TRIES0 (sends in all: 4 for revision 2, 3 for revision 3).
+; Config: line coder biphase-mark on the CC pin; LC_DIV = 100 at 60 MHz, receiver on the same pin, align 1,
+; end of frame 3; EDGE_PIN = SET base = CC (count 1); JMP_PIN = 27 (decoded bits waiting); IN and OUT shift
+; right; CRC-32 as for Ethernet. Times are for a 60 MHz clock.
+
+.define DEC 184                 ; 5-bit symbol to nibble; 16 = end of packet, 31 = anything else
+.define ENC 192                 ; nibble to 5-bit symbol
+.define PRE 196
+.define SOP 197
+.define GOOD 198
+.define EDGE 200                ; time of the last edge that was looked at
+.define TRIES 201               ; > 0: waiting for a GoodCRC
+.define N 202
+.define PTR 203
+.define LEFT 204
+.define COUNT 205
+.define AFTER 206
+.define RET 207
+.define TXB 208                 ; the message being sent, one half per word
+.define ACK 223
+.define RXB 224                 ; the message being received, one nibble per byte
+
+        set pindirs, 0
+        set x, 0
+        st [TRIES], x
+
+; ---- the wire is quiet, or not: look at the time of the last edge ----
+quiet:  stamp
+        st [EDGE], isr
+poll:   stamp
+        mov x, isr
+        ld y, [EDGE]
+        jmp x!=y, edge
+        mov x, now
+        sub x, y
+        ld y, [TRIES]
+        jmp !y, free
+        shr x, 16               ; waiting for a GoodCRC: 1.09 ms
+        jmp !x, poll
+        sub y, 1
+        st [TRIES], y
+        mov x, y
+        jmp !y, told            ; never acknowledged
+        jmp again
+free:   shr x, 11
+        jmp !x, poll
+        set x, 0
+        pull noblock
+        mov x, osr
+        jmp !x, poll
+        st [N], x
+        set y, 0
+fill:   pull block
+        st [y++ + TXB], osr
+        jmp x!=y, fill
+        set x, TRIES0
+        st [TRIES], x
+again:  ld x, [N]
+        set y, quiet
+        st [AFTER], y
+        set y, TXB
+        jmp send
+
+; ---- an edge: did a long pulse (150 to 277 clocks) end here? ----
+edge:   st [EDGE], x
+        sub x, y
+        sub x, 150
+        shr x, 7
+        jmp !x, arm
+        jmp poll
+arm:    lc rxon                 ; a 1 starts at this edge; the next edge is in its middle
+        crcinit
+        set x, 0
+        st [COUNT], x
+sop:    set x, 600              ; no bit for 40 us: it was not a message
+w:      jmp pin, bit
+        jmp x--, w
+        jmp quiet
+bit:    in line, 1
+        mov x, isr
+        shr x, 12
+        ld y, [SOP]
+        jmp x!=y, sop
+
+sym:    in line, 5              ; a cut-off message ends in at least one false bit, so this never hangs
+        mov x, isr
+        shr x, 27
+        ldb x, [x + DEC * 4]
+        mov y, x
+        shr y, 4
+        jmp !y, nib
+        xor x, 16
+        jmp !x, sum
+        jmp quiet
+nib:    mov osr, x
+        out crc, 4
+        ld y, [COUNT]
+        stb [y + RXB * 4], x
+        add y, 1
+        and y, 127
+        st [COUNT], y
+        jmp sym
+
+; ---- whole message: the CRC over itself and its own CRC is a constant ----
+sum:    mov x, crc
+        ld y, [GOOD]
+        jmp x!=y, quiet
+        ldb x, [RXB * 4]        ; type (5 bits) and number of objects
+        ldb y, [RXB * 4 + 1]
+        and y, 1
+        shl y, 4
+        or x, y
+        ldb y, [RXB * 4 + 3]
+        and y, 7
+        shl y, 5
+        or x, y
+        set y, 1
+        jmp x!=y, reply
+        ld y, [TRIES]           ; a GoodCRC: for the message we sent?
+        jmp !y, quiet
+        ldb x, [RXB * 4 + 2]
+        ld y, [TXB]
+        shr y, 8
+        xor x, y
+        and x, 14
+        jmp !x, acked
+        jmp quiet
+acked:  st [TRIES], x
+        set x, 1
+told:   set xhi, 0x8000
+        mov isr, x
+        push block
+        jmp quiet
+
+reply:  ldb x, [RXB * 4 + 2]    ; the same number back
+        and x, 14
+        shl x, 8
+        or x, HDR
+        st [ACK], x
+        set t, 1920
+        waitt 0
+        set y, give
+        st [AFTER], y
+        set x, 1
+        set y, ACK
+        jmp send
+give:   ld x, [COUNT]
+        sub x, 8                ; without the CRC
+        mov isr, x
+        push block
+        shr x, 2
+        set y, 0
+g:      ld isr, [y++ + RXB]
+        push block
+        jmp x!=y, g
+        jmp quiet
+
+; ---- send x halves from address y, then go on at AFTER ----
+send:   st [LEFT], x
+        st [PTR], y
+        crcinit
+        set pindirs, 1
+        lc on
+        ld osr, [PRE]
+        out line, 32
+        ld osr, [PRE]
+        out line, 32
+        ld osr, [SOP]
+        out line, 20
+half:   ld y, [PTR]
+        ld x, [y++]
+        st [PTR], y
+        mov osr, x
+        out crc, 16
+        set y, h1
+        jmp sym4
+h1:     ld x, [LEFT]
+        sub x, 1
+        st [LEFT], x
+        jmp !x, crc0
+        jmp half
+crc0:   mov x, crc
+        and x, 0xFFFF
+        set y, crc1
+        jmp sym4
+crc1:   mov x, crc
+        shr x, 16
+        set y, eop
+        jmp sym4
+eop:    set x, 0x0D             ; end mark, and one more bit cell whose first edge closes the last bit
+        mov osr, x
+        out line, 6
+        wait 1 lcidle
+        lc flush                ; low for more than 1 us, then let go
+        set t, 100
+        waitt 0
+        set pindirs, 0
+        ld y, [AFTER]
+        mov pc, y
+
+; four symbols for the 16 bits in x, low nibble first; go on at y
+sym4:   st [RET], y
+        set y, 0
+        set yhi, 1
+        or x, y                 ; end marker
+s4:     mov y, x
+        and y, 15
+        ldb osr, [y + ENC * 4]
+        out line, 5
+        shr x, 4
+        set y, 1
+        jmp x!=y, s4
+        ld y, [RET]
+        mov pc, y
+
+.org DEC
+        .bytes 31,31,31,31, 31,31,31,31, 31, 1, 4, 5, 31,16, 6, 7
+        .bytes 31,31, 8, 9,  2, 3,10,11, 31,31,12,13, 14,15, 0,31
+.org ENC
+        .bytes 0x1E,0x09,0x14,0x15, 0x0A,0x0B,0x0E,0x0F, 0x12,0x13,0x16,0x17, 0x1A,0x1B,0x1C,0x1D
+.org PRE
+        .word 0xAAAAAAAA        ; 0, 1, 0, 1 ...
+        .word 0x18 | 0x18 << 5 | 0x18 << 10 | 0x11 << 15        ; Sync-1, Sync-1, Sync-1, Sync-2
+        .word 0x2144DF1C

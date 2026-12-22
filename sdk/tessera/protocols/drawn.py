@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """Drivers for the eight protocols that a public random draw picked on 22 Dec 2026 (blind/README.md)."""
 
-from ..regs import LINE_CODES, crc_regs, lccfg, pincfg, shiftcfg, sidecfg
+from ..regs import LINE_CODES, crc_regs, lccfg, pincfg, rxcfg, shiftcfg, sidecfg
 from . import Commands, Driver
 
 TXEMPTY = 30
@@ -178,6 +178,56 @@ class UsbPd(Driver):
         halves = [header] + [h for o in objects for h in (o & 0xFFFF, o >> 16)]
         for w in [len(halves) - 1] + halves:
             self.dev.push(self.eng, w, tries=100_000)
+
+
+class UsbPdPort(Driver):
+    """USB Power Delivery port on one CC pin: sends, receives, acknowledges and repeats by itself
+    (usbpd/port.tas). Use engine 0: its 16-word receive buffer holds the longest message.
+    `source` and `dfp` are the roles this side acknowledges with. Timing constants are for 60 MHz."""
+
+    def __init__(self, dev, eng, cc, source=False, dfp=False, rev=2):
+        super().__init__(dev, eng)
+        self.source, self.dfp, self.rev = source, dfp, rev
+        self.msg_id, self.seen, self.inbox = 0, None, []
+        dev.load(eng, "usbpd/port.tas", HDR=UsbPd.header(1, source=source, dfp=dfp, rev=rev),
+                 TRIES0=4 if rev < 3 else 3)
+        crc = crc_regs("CRC-32/ISO-HDLC")
+        dev.configure(eng, pin=pincfg(set_base=cc, set_count=1, jmp_pin=27), side=sidecfg(edge_pin=cc),
+                      mask=1 << cc, lc=lccfg("bmc", cc),
+                      lcdiv=dev.clocks(600_000) | rxcfg(cc, align=1, eof_n=3),
+                      **{**crc, "cxor": 1, "shift": shiftcfg(in_right=1, out_right=1)})
+        self._start()
+
+    def _word(self, tries):
+        return self.dev.drain(self.eng, 1, tries=tries)[0]
+
+    def _take(self, first):
+        """One received message, given its first word. A repeat of the last one is dropped."""
+        nib = b"".join(self._word(1000).to_bytes(4, "little") for _ in range(first // 4))
+        halves = [sum(n << 4 * i for i, n in enumerate(nib[k:k + 4])) for k in range(0, len(nib), 4)]
+        header, ident = halves[0], halves[0] >> 9 & 7
+        if ident != self.seen:
+            self.seen = ident
+            self.inbox.append((header, [a | b << 16 for a, b in zip(halves[1::2], halves[2::2])]))
+
+    def send(self, kind, objects=()):
+        """Send a message with the next number. True if the other side acknowledged it."""
+        header = UsbPd.header(kind, len(objects), self.msg_id, self.source, self.dfp, self.rev)
+        halves = [header] + [h for o in objects for h in (o & 0xFFFF, o >> 16)]
+        for w in [len(halves)] + halves:
+            self.dev.push(self.eng, w, tries=10_000)
+        while True:
+            w = self._word(10_000)
+            if w >> 31:
+                self.msg_id = self.msg_id + 1 & 7
+                return bool(w & 1)
+            self._take(w)
+
+    def receive(self, tries=10_000):
+        """The next message: (header, objects)."""
+        while not self.inbox:
+            self._take(self._word(tries))
+        return self.inbox.pop(0)
 
 
 class IecController(Driver):

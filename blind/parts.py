@@ -1,7 +1,10 @@
 # SPDX-FileCopyrightText: 2026 Tessera authors
 # SPDX-License-Identifier: Apache-2.0
 """The outside ends of the wires, written from each protocol's description: an AC'97 codec, a 93C46
-EEPROM, a Commodore serial-bus listener and an HDMI-CEC follower. They share nothing with the firmware."""
+EEPROM, a Commodore serial-bus listener, an HDMI-CEC follower and a USB-C charger. They share nothing with
+the firmware."""
+import zlib
+
 from rtl import Part
 
 CLK = 60_000_000
@@ -230,3 +233,159 @@ class CecFollower(Part):
     def mine(self):
         head = self.bytes[0] if self.bytes else int("".join(map(str, self.bits[:8])), 2)
         return head & 15 == self.address
+
+
+class Charger(Part):
+    """A USB-C charger on the CC wire (USB Power Delivery source, revision 2). Offers `pdos`, takes a
+    request, answers Accept and PS_RDY. Its bit rate can be off (`rate`), it can leave the first `mute`
+    messages without a GoodCRC, damage the first `damage` messages it sends, and cut the first `cut` short.
+    `log`: every good message it read; `ack_us`: how long it waited for each GoodCRC."""
+
+    SYMBOL = (0b11110, 0b01001, 0b10100, 0b10101, 0b01010, 0b01011, 0b01110, 0b01111,
+              0b10010, 0b10011, 0b10110, 0b10111, 0b11010, 0b11011, 0b11100, 0b11101)
+    SOP, EOP = (0b11000, 0b11000, 0b11000, 0b10001), 0b01101
+
+    def __init__(self, cc, pdos, rate=1.0, mute=0, damage=0, cut=0, lead=64):
+        super().__init__()
+        self.cc, self.pdos, self.unit, self.lead = cc, pdos, CLK / 600_000 / rate, lead
+        self.mute, self.damage, self.cut = mute, damage, cut
+        self.edges, self.timers, self.plan = [], [], []
+        self.log, self.ack_us, self.sent, self.given_up = [], [], 0, []
+        self.ident, self.waiting, self.left, self.sent_at, self.last = 0, None, 0, 0, None
+
+    # ---- timers ----
+    def at(self, t, what):
+        self.timers.append((round(t), what))
+        self.wake = min(x[0] for x in self.timers)
+
+    def change(self, now, lv, old):
+        if (lv ^ old) >> self.cc & 1 and not self.plan:
+            self.edges.append(now)
+            self.timers = [x for x in self.timers if x[1] != "end"]
+            self.at(now + 3.5 * self.unit, "end")
+        due = [x for x in self.timers if x[0] <= now]
+        self.timers = [x for x in self.timers if x[0] > now]
+        for _, what in due:
+            if what == "end":
+                self.read(now)
+            elif what == "level":
+                self.step(now)
+            elif what == "timeout" and self.waiting is not None:
+                self.again(now)
+            elif isinstance(what, tuple):
+                self.message(now, *what)
+        self.wake = min((x[0] for x in self.timers), default=None)
+
+    # ---- sending ----
+    def offer(self, now):
+        self.message(now, 1, self.pdos)
+
+    def message(self, now, kind, objects=()):
+        header = kind | 1 << 5 | 1 << 6 | 1 << 8 | self.ident << 9 | len(objects) << 12
+        self.waiting, self.left = (header, tuple(objects)), 4
+        self.again(now)
+
+    def again(self, now):
+        if not self.left:
+            self.given_up.append(self.waiting)
+            self.waiting = None
+            return
+        self.left -= 1
+        self.transmit(now, *self.waiting)
+
+    def transmit(self, now, header, objects=()):
+        body = header.to_bytes(2, "little") + b"".join(o.to_bytes(4, "little") for o in objects)
+        body += zlib.crc32(body).to_bytes(4, "little")
+        symbols = list(self.SOP)
+        if self.damage:                                          # a wrong but valid symbol: only the CRC can tell
+            self.damage -= 1
+            body = body[:-5] + bytes([body[-5] ^ 0x10]) + body[-4:]
+        for b in body:
+            symbols += [self.SYMBOL[b & 15], self.SYMBOL[b >> 4]]
+        symbols.append(self.EOP)
+        bits = [k & 1 for k in range(self.lead)] + [s >> i & 1 for s in symbols for i in range(5)]
+        self.sent += 1
+        if self.cut:
+            self.cut -= 1
+            bits = bits[:self.lead + 20 + 25]
+        level, t, plan = 0, float(now + 60), [(now + 1, 0)]
+        for b in bits:
+            level ^= 1
+            plan.append((t, level))
+            if b:
+                level ^= 1
+                plan.append((t + self.unit, level))
+            t += 2 * self.unit
+        level ^= 1
+        plan.append((t, level))
+        plan += [(t + 2 * self.unit, 0)] if level else []
+        plan.append((t + 3 * self.unit, None))
+        self.plan = plan
+        self.timers = [x for x in self.timers if x[1] != "level"]     # a newer message replaces an older one
+        self.at(plan[0][0], "level")
+
+    def step(self, now):
+        t, level = self.plan.pop(0)
+        self.drive[self.cc] = level
+        if self.plan:
+            self.at(max(now + 1, self.plan[0][0]), "level")
+        else:
+            self.edges, self.sent_at = [], now
+            if self.waiting is not None:
+                self.at(now + us(1000), "timeout")
+
+    # ---- receiving ----
+    def read(self, now):
+        e, self.edges = self.edges, []
+        gaps = [(b - a) / (CLK / 600_000) for a, b in zip(e, e[1:])]
+        for start in range(min(6, len(gaps))):
+            got = self.decode(gaps[start:])
+            if got:
+                return self.good(now, got, (e[0] - self.sent_at) / CLK * 1e6)
+
+    def decode(self, gaps):
+        bits, k = "", 0
+        while k < len(gaps):
+            if 1.7 < gaps[k] < 2.3:
+                bits, k = bits + "0", k + 1
+            elif k + 1 < len(gaps) and 0.7 < gaps[k] < 1.3 and 0.7 < gaps[k + 1] < 1.3:
+                bits, k = bits + "1", k + 2
+            else:
+                break
+        flat = "".join(str(s >> i & 1) for s in self.SOP for i in range(5))
+        k = bits.find(flat)
+        if k < 0:
+            return None
+        nibbles, k = [], k + 20
+        while k + 5 <= len(bits):
+            s = sum(int(c) << i for i, c in enumerate(bits[k:k + 5]))
+            k += 5
+            if s == self.EOP:
+                body = bytes(a | b << 4 for a, b in zip(nibbles[::2], nibbles[1::2]))
+                ok = len(body) >= 6 and zlib.crc32(body[:-4]) == int.from_bytes(body[-4:], "little")
+                return body[:-4] if ok else None
+            if s not in self.SYMBOL:
+                return None
+            nibbles.append(self.SYMBOL.index(s))
+        return None
+
+    def good(self, now, body, wait_us):
+        header = int.from_bytes(body[:2], "little")
+        objects = [int.from_bytes(body[k:k + 4], "little") for k in range(2, len(body), 4)]
+        kind, ident, count = header & 31, header >> 9 & 7, header >> 12 & 7
+        self.log.append((header, objects))
+        if kind == 1 and count == 0:                             # GoodCRC
+            if self.waiting is not None and ident == self.ident:
+                self.ack_us.append(wait_us)
+                done, self.waiting = self.waiting[0] & 31, None
+                self.ident = self.ident + 1 & 7
+                if done == 3:                                    # Accept was heard: power is ready soon
+                    self.at(now + us(500), (6, ()))
+            return
+        if self.mute:
+            self.mute -= 1
+            return
+        self.transmit(now + us(30), 1 | 1 << 5 | 1 << 6 | 1 << 8 | ident << 9)
+        if kind == 2 and count == 1 and ident != self.last:
+            self.last = ident
+            self.at(now + us(1500), (3, ()))
