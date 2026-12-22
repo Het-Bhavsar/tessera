@@ -102,6 +102,7 @@ engine and receives with it on another (`GL`).
 | Concurrency | UART TX + SPI host + UART RX on three engines at once | model, RTL, GL |
 | Devices from on-chip memory (ISA v1) | a 256-byte I2C EEPROM at 400 kHz and an SPI flash (0x9F, 0x03) at up to 1.25 MHz answering outside hosts, host link silent | model, RTL |
 | USB low-speed device (ISA v1) | one engine answers enumeration, control requests and interrupt polls from its memory: data toggles, retries after damaged packets, STALL, bus reset, host clock ±1.5 %, answers 2.2 bit times after the host | model, RTL; **a Linux kernel enumerates the Verilog as a mouse** |
+| Bug hunter (ISA v1) | two engines find a fault in an I2C memory with random traffic and shrink it to the fewest steps, no host; then the case repeats with a scope trigger. 98 of 111 broken memories caught, no false alarm, misses listed ([hunt/](../hunt/README.md)) | model, RTL |
 | 10BASE-T IP station (ISA v1) | one engine answers ARP, ping and UDP echo from its memory, FCS checked and made on chip, link pulses; frames up to 296 bytes | model, RTL; **Linux pings the Verilog** |
 | Standalone systems (ISA v1) | an I2C sensor logger printing on a UART; a UART-to-UART bridge over an engine link; a receiver that measures the bit rate and sets its own coder | model, RTL |
 

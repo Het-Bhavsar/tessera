@@ -1901,6 +1901,73 @@ class AutoRateRx(Driver):
         return got[0], got[1:]
 
 
+class BugHunter:
+    """Finds a bug in a real I2C memory and shrinks it to the fewest steps, inside the chip.
+
+    Engine `mind` runs debug/hunt_i2c.tas: random traffic, its own copy of what the memory should
+    hold, and the shrinking. Engine `hands` runs i2c/host.tas unchanged. The LINK register joins
+    them. After `__init__` the host has nothing to do until `found()`.
+
+    The memory under test must be readable and writable at addresses 0-15 (they are overwritten).
+    `page` is its write page (256 = no page limit), `poll` how often to ask again while it is busy
+    writing (0 for RAM and FRAM; an EEPROM needs its write time divided by about 10 SCL clocks).
+    Pins: `sda`, SCL on the next one, `trigger` rises at the wrong byte."""
+
+    program = "debug/hunt_i2c.tas"
+    REPORT_WORD = 216
+    FOUND, REPORT = 1, 2                            # event lines 0 and 1
+
+    def __init__(self, dev, sda, trigger, addr7=0x50, page=256, steps=28, poll=0, seed=1, hz=400_000,
+                 mind=0, hands=1):
+        if not 1 <= steps <= 28:
+            raise ValueError("1 to 28 steps per case")
+        self.dev, self.mind, self.hands, self.n = dev, mind, hands, 4 + steps
+        self.routes = {mind: hands, hands: mind}
+        dev.load(hands, I2cBus.program, H=dev.clocks(2 * hz))
+        dev.configure(hands, **I2cBus.regs(sda, sda + 1))
+        dev.load(mind, self.program, DEV=addr7, PAGE=page, N=self.n, POLL=poll)
+        dev.load_data(mind, self.REPORT_WORD, bytes(4 * 8) + self.reset_steps())
+        dev.configure(mind, **self.regs(trigger, seed))
+        dev.events(0)
+        dev.link(self.routes)
+        both = 1 << mind | 1 << hands
+        dev.start(dev.enabled | both, both, both)
+
+    @staticmethod
+    def regs(trigger, seed):
+        return dict(pin=pincfg(set_base=trigger, set_count=1), shift=shiftcfg(in_right=1, out_right=1),
+                    mask=1 << trigger, cpoly=0x04C11DB7, cinit=seed or 1, ccfg=31, cxor=0)
+
+    @staticmethod
+    def reset_steps():
+        """Four 4-byte writes that put addresses 0-15 in a known state."""
+        return b"".join((3 << 28 | a << 24 | (0xA1B2C3 + 0x111111 * a & 0xFFFFFF)).to_bytes(4, "little")
+                        for a in (0, 4, 8, 12))
+
+    def found(self):
+        return bool(self.dev.events_now() & self.FOUND)
+
+    def report(self):
+        """The shrunk case. The chip then repeats it for ever, so a scope can trigger on it."""
+        self.dev.link({})
+        self.dev.events(self.FOUND | self.REPORT)
+        w = self.dev.drain(self.mind, 256 - self.REPORT_WORD)
+        cases, runs, want, got = w[:4]
+        steps = [self.step(v) for v in w[8:8 + self.n] if v]
+        self.dev.link(self.routes)
+        self.dev.events(self.FOUND)
+        return dict(cases=cases, replays=runs, want=want, got=None if got == 256 else got,
+                    steps=steps[4:], reset=steps[:4])
+
+    @staticmethod
+    def step(w):
+        """A step word as ("write", address, bytes), ("read", address, count) or ("read on", count)."""
+        kind, n, a = w >> 30, (w >> 28 & 3) + 1, w >> 24 & 15
+        if kind < 2:
+            return "write", a, w.to_bytes(4, "little")[:n]
+        return ("read", a, n) if kind == 2 else ("read on", n)
+
+
 class StandaloneLogger:
     """All three engines, no host: engine 2 plays an I2C read from its memory every `period_ms`,
     engine 0 runs it on the bus, engine 1 prints the bytes as hex text on a UART. The LINK

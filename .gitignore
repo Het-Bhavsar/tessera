@@ -37,3 +37,4 @@ formal/*_prove*/
 formal/fifo_eq_*/
 fpga/vaaman/efinity/outflow/
 fpga/vaaman/efinity/work_*/
+hunt/build/

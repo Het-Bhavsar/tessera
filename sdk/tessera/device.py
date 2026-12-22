@@ -211,6 +211,9 @@ class Tessera:
     def events(self, value):
         self.t.write(R_EVT, value)
 
+    def events_now(self):
+        return self.t.read(R_EVT) & 0xFF
+
     def wait(self, clocks):
         self.t.wait_clocks(clocks)
 

@@ -53,5 +53,6 @@ Limits: whole 10BASE-T frames need the quad host link (`dev.set_quad()`); on one
 | `emulate/i2c_eeprom.tas` | The chip as a 256-byte I2C EEPROM, contents in the engine's memory, no host | RTL, model |
 | `emulate/spi_flash.tas` | The chip as a small SPI flash (0x9F, 0x03), contents in the engine's memory, no host | RTL, model |
 | `line/autorate_rx.tas` | Receives a line code at a bit rate it measures and sets itself | RTL, model |
+| `debug/hunt_i2c.tas` | Finds a bug in an I2C memory and shrinks it to the fewest steps, with `i2c/host.tas` in a second engine ([hunt/](../../../hunt/README.md)) | RTL, model |
 | `standalone/player.tas` | Plays command words from memory into another engine (over an engine link) | RTL, model |
 | `standalone/hexlog.tas` | Prints another engine's results as hex text on a UART | RTL, model |

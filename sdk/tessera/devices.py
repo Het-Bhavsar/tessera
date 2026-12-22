@@ -1700,3 +1700,177 @@ class I2cHostDevice(Device):
                 self.drive[getattr(self, kind)] = v
         self._t += 1
 
+
+class MemoryPart:
+    """What an I2C memory does, without the wires: 256 bytes, one address byte, a write page.
+    Subclasses in BUGGY_PARTS each break one rule. Used on the wire by I2cPart, and on its own as
+    the outside judge of a shrunk case (`replay`)."""
+
+    def __init__(self, page=256):
+        self.page, self.mem, self.ptr = page, [0xFF] * 256, 0
+        self.first = False
+
+    def start(self, read):
+        self.first = not read
+
+    def stop(self):
+        pass
+
+    def write(self, byte):
+        if self.first:
+            self.ptr, self.first = byte, False
+        else:
+            self.store(byte)
+            self.ptr = self.ptr & -self.page & 255 | (self.ptr + 1) % self.page
+
+    def store(self, byte):
+        self.mem[self.ptr] = byte
+
+    def read(self):
+        v = self.mem[self.ptr]
+        self.ptr = (self.ptr + 1) & 255
+        return v
+
+    def replay(self, steps):
+        """Run steps as BugHunter.step gives them. Returns (address, byte) for every byte read."""
+        out = []
+        for s in steps:
+            if s[0] != "read on":
+                self.start(False)
+                self.write(s[1])
+            if s[0] == "write":
+                for b in s[2]:
+                    self.write(b)
+            else:
+                self.start(True)
+                out += [(self.ptr, self.read()) for _ in range(s[-1])]
+            self.stop()
+        return out
+
+
+class SmallPage(MemoryPart):
+    """Sold as a part without a page limit, but writes wrap inside 8 bytes."""
+
+    def __init__(self, page=256):
+        super().__init__(8)
+
+
+class LostAfterReadOn(MemoryPart):
+    """A write right after a read without an address is lost."""
+    addressed = read_on = lose = False
+
+    def start(self, read):
+        if read:
+            self.read_on = not self.addressed
+        else:
+            self.lose, self.read_on, self.addressed = self.read_on, False, True
+        super().start(read)
+
+    def stop(self):
+        self.addressed = False
+
+    def store(self, byte):
+        if not self.lose:
+            super().store(byte)
+
+
+class StuckPointer(MemoryPart):
+    """The pointer does not advance after the third byte of one read."""
+    n = 0
+
+    def start(self, read):
+        super().start(read)
+        self.n = 0
+
+    def read(self):
+        v = self.mem[self.ptr]
+        self.n += 1
+        if self.n != 3:
+            self.ptr = (self.ptr + 1) & 255
+        return v
+
+
+class FifthWrite(MemoryPart):
+    """Every fifth write in a row, with no read in between, stores nothing."""
+    row = 0
+
+    def start(self, read):
+        super().start(read)
+        self.row = 0 if read else self.row
+        self.counted = False
+
+    def store(self, byte):
+        if not self.counted:
+            self.row, self.counted = self.row + 1, True
+        if self.row % 5:
+            super().store(byte)
+
+
+class WeakBit(MemoryPart):
+    """Bit 6 of address 9 reads 0 when the byte before it holds bit 6 = 1."""
+
+    def read(self):
+        a, v = self.ptr, super().read()
+        return v & 0xBF if a == 9 and self.mem[8] & 0x40 else v
+
+
+BUGGY_PARTS = (SmallPage, LostAfterReadOn, StuckPointer, FifthWrite, WeakBit)
+
+
+class I2cPart(Device):
+    """Puts a MemoryPart on the wires. `busy` = clocks after a write during which it refuses its
+    address, as an EEPROM does while it programs."""
+
+    def __init__(self, sda, scl, addr, part, busy=0):
+        super().__init__()
+        self.sda, self.scl, self.addr, self.part, self.busy = sda, scl, addr, part, busy
+        self.starts = self.refused = 0
+        self._prev, self._mode, self._n, self._shift, self._out = (1, 1), None, 0, 0, None
+        self._free_at, self._wrote = 0, 0
+
+    def clock(self, lv, now):
+        sda, scl = lv[self.sda], lv[self.scl]
+        psda, pscl = self._prev
+        self._prev = (sda, scl)
+        if scl and pscl and sda != psda:
+            if self._wrote > 1 and sda:                          # STOP after data was written
+                self._free_at = now + self.busy
+            if sda and self._mode:
+                self.part.stop()
+            self.starts += not sda
+            self._mode, self._n, self._shift, self._out = None if sda else "addr", 0, 0, None
+            self._wrote = 0
+        elif scl and not pscl:                                   # rising: sample
+            self._n += 1
+            if self._n <= 8 and self._mode in ("addr", "write"):
+                self._shift = self._shift << 1 & 0xFF | sda
+            elif self._n == 9 and self._mode == "read" and sda:
+                self._mode = "done"                              # the host's NACK
+        elif pscl and not scl and self._mode:                    # falling: drive
+            self._fall(now)
+        self.drive[self.sda] = self._out
+
+    def _fall(self, now):
+        if self._n == 9:
+            self._n = 0
+            self._out = None
+            if self._mode == "first read":
+                self._mode = "read"
+            if self._mode == "read":
+                self._shift = self.part.read()
+        if self._n == 8:
+            self._out = None
+            if self._mode == "addr":
+                if self._shift >> 1 != self.addr or now < self._free_at:
+                    self.refused += 1
+                    self._mode = None
+                    return
+                read = self._shift & 1
+                self.part.start(bool(read))
+                self._mode, self._out = "first read" if read else "write", 0
+            elif self._mode == "write":
+                self.part.write(self._shift)
+                self._wrote += 1
+                self._out = 0
+        elif self._mode == "read":
+            self._out = None if self._shift >> (7 - self._n) & 1 else 0
