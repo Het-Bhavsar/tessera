@@ -1643,6 +1643,26 @@ class Dht22Sensor(Device):
         self.drive[self.net] = self._out
 
 
+class Bounce(Device):
+    """A slow open-drain edge as a real input sees it: `at` clocks after the net rises it reads low
+    again for one clock. Seen on SCL on the FPGA with 4.7 kOhm pull-ups, 2 or 3 clocks after the rise."""
+
+    def __init__(self, net, at):
+        super().__init__()
+        self.net, self.at, self.low, self.left = net, at, 0, 0
+        self.drive = {net: None}
+
+    def clock(self, lv, now):
+        if lv[self.net]:
+            if self.low > 2:                        # a real rise, not the end of our own dip
+                self.left = self.at
+            self.low = 0
+        else:
+            self.low += 1
+        self.drive[self.net] = 0 if self.left == 1 else None
+        self.left = max(self.left - 1, 0)
+
+
 class I2cHostDevice(Device):
     """An outside I2C host (controller) on an open-drain bus: runs the transactions queued with
     `run(ops)` and never looks at what the chip is. ops: ("start",), ("w", byte), ("r", nack),

@@ -40,8 +40,8 @@ turn and checks that the failure goes away.
 - Addresses 0-15 only, one address byte, and those bytes are overwritten. Up to 28 random steps a case.
 - "Shortest" means no single step can be dropped, not that no shorter case exists.
 - A fault that comes and goes at random is not chased: every step of the shrinking must fail twice in a row.
-- Not run on the FPGA yet: [`fpga/vaaman/parts/hunt.py`](../fpga/vaaman/parts/hunt.py) needs two pull-up
-  resistors and no other part.
+- On the FPGA (60 MHz, 22 Dec) with two pull-up resistors and no other part: no false alarm, three of three planted
+  faults found ([report](../fpga/vaaman/parts/reports/2026-12-22-60mhz-i2c/hunt_report.md)). Not tried on a real 24C02.
 
 ## Run it
 

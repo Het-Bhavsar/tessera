@@ -6,7 +6,7 @@
     python hunt.py --port /dev/ttyACM0 --mhz 60 --eeprom    # a real 24C02 at address 0x50
     python hunt.py --model                                  # chip model (CI)
 
-NOT YET RUN ON THE BOARD. Needs a bitstream with ISA v1 (VERSION 6).
+Run on the board on 22 Dec 2026 in the first form; --eeprom not yet. Needs a bitstream with ISA v1 (VERSION 6).
 
 Wires (Vaaman outer header): none for the first form, only 4.7 kohm pull-ups to 3.3 V on pin 31 (uio[0],
 SDA) and pin 35 (uio[1], SCL). For --eeprom: the 24C02's SDA and SCL on the same two pins, its VCC on
@@ -79,16 +79,20 @@ def main():
     dev = Tessera() if a.model else Tessera.serial(a.port, clock_hz=int(a.mhz * 1e6))
     if a.model:
         from tessera.bench import Bench, attach_model
+        from tessera.devices import Bounce
         dev.t.clock_hz = int(a.mhz * 1e6)
         b = attach_model(Bench(), dev.model)
         b.net("sda", uio(0))
         b.net("scl", uio(1))
+        b.add(Bounce("scl", 3))                     # as on the board
     if check("chip has data memory and links", dev.info()["version"] >= 6, str(dev.info())):
         r = hunt(dev, a, 5 if a.model else 60 if a.eeprom else 10)
         check("a real 24C02 raises no alarm" if a.eeprom else "a good memory raises no alarm", r is None, text(r))
         for p in [] if a.eeprom else PLANTED:
             r = hunt(dev, a, 240 if a.model else 10, p)
-            check(f"planted: {p[2]}", r is not None and len(r["steps"]) <= p[3], text(r))
+            # wrong data, not a refusal: a memory that never answers must not pass as found
+            found = r is not None and r["got"] is not None and 0 < len(r["steps"]) <= p[3]
+            check(f"planted: {p[2]}", found, text(r))
     with open(a.report, "w") as f:
         f.write(f"# Bug hunt, {'chip model' if a.model else 'Vaaman'} at {a.mhz:g} MHz\n\n| Check | Result | Detail |\n|---|---|---|\n")
         for name, good, detail in smoke.results:

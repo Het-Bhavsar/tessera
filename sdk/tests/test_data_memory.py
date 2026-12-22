@@ -12,7 +12,7 @@ from tessera import Tessera
 from tessera.asm import AsmError, assemble, disassemble
 from tessera.bench import Bench, attach_model
 from tessera.decode import ref_line, uart_decode
-from tessera.devices import I2cDevice, I2cHostDevice, Script, SpiHostDevice
+from tessera.devices import Bounce, I2cDevice, I2cHostDevice, Script, SpiHostDevice
 from tessera.protocols import AutoRateRx, I2cEeprom, SpiFlash, StandaloneLogger, UartRx, UartTx
 from tessera.regs import ui, uio, uo
 
@@ -72,7 +72,8 @@ def test_bad_lines_are_refused(text):
         assemble(text)
 
 
-def test_i2c_eeprom_answers_without_a_host():
+@pytest.mark.parametrize("bounce", [0, 1, 2, 3, 5])
+def test_i2c_eeprom_answers_without_a_host(bounce):
     dev, b = board()
     b.net("sda", uio(0))
     b.net("scl", uio(1))
@@ -80,6 +81,8 @@ def test_i2c_eeprom_answers_without_a_host():
     mem = bytearray(rng.randrange(256) for _ in range(256))
     I2cEeprom(dev, 0, uio(0), addr=0x50, contents=mem)
     host = b.add(I2cHostDevice("sda", "scl", half=75))            # 400 kHz
+    if bounce:
+        b.add(Bounce("scl", bounce))
     W, R = ("w", 0xA0), ("w", 0xA1)
     s, p = ("start",), ("stop",)
     host.run([s, W, ("w", 0x10), s, R, ("r", 0), ("r", 0), ("r", 1), p])          # random read, 3 bytes
