@@ -1,4 +1,4 @@
-"""tessera.asm - the Tessera assembler and disassembler (ISA v0, docs/isa.md).
+"""tessera.asm - the Tessera assembler and disassembler (ISA v1, docs/isa.md).
 
     from tessera.asm import assemble, assemble_file, disassemble
     words = assemble(source_text, defines={"BIT": 521})
@@ -27,6 +27,18 @@ Instructions:
                              src: pins x y isr osr now crc stamp
     set dst, imm16           dst: pins x y pindirs t(=now+imm) xhi yhi tadd(T+=imm)
     add|sub|and|or|xor|shl|shr x|y, imm16
+    add|sub|and|or|xor x, y  (or y, x): the other scratch register as second operand
+    ld[b] dst, [addr]        load from the engine's own memory, 3 clocks. dst: x y isr osr
+    st[b] [addr], src        store to it, 3 clocks. src: as mov
+                             addr: imm | x | y | x+imm | y+imm | x++ | y++ | x++ +imm
+                             ld/st: word addresses 0-255; ldb/stb: byte addresses 0-1023, byte 0 =
+                             bits 7:0. imm is ORed in, so with x or y it must be aligned:
+                             x+64 is right for x = 0-63
+    st cfg.NAME, src         write this engine's own configuration register, 3 clocks. NAME: pin
+                             side shift mask od lc lcdiv cpoly cinit ccfg cxor
+    .word expr [, expr...]   data words in the program memory
+    .bytes expr [, expr...]  data bytes, packed 4 per word, first byte at the lowest address
+    .org N                   continue at word address N (the gap is filled with 0)
     stamp                    ISR = time of the last edge on the edge pin
     crcinit
     lc on|off|flush          transmitter
@@ -41,7 +53,11 @@ import re
 OPS = {
     "jmp": 0, "wait": 1, "waitt": 2, "in": 3, "out": 4, "push": 5, "pull": 6,
     "mov": 7, "set": 8, "alu": 9, "stamp": 10, "crcinit": 11, "lc": 12, "evt": 13,
+    "ld": 14, "st": 15,
 }
+LD_DST = {"x": 0, "y": 1, "isr": 2, "osr": 3}
+CFG_NAMES = {"pin": 3, "side": 4, "shift": 5, "mask": 6, "od": 7, "lc": 8, "lcdiv": 9,
+             "cpoly": 10, "cinit": 11, "ccfg": 12, "cxor": 13}
 JMP_COND = {"": 0, "!x": 1, "x--": 2, "!y": 3, "y--": 4, "x!=y": 5, "pin": 6, "!osre": 7}
 WAIT_SRC = {"gpio": 0, "pin": 1, "evt": 2, "lcidle": 3, "crcidle": 4, "txready": 5}
 IN_SRC = {"pins": 0, "x": 1, "y": 2, "isr": 3, "osr": 4, "now": 5, "null": 6, "line": 7}
@@ -95,11 +111,40 @@ def assemble(src, defines=None):
             line = rest.strip()
             if not line:
                 break
-        if line:
+        if line.startswith((".word", ".bytes", ".org")):
+            head, _, rest = line.partition(" ")
+            if not rest.strip():
+                raise AsmError(f"line {lineno}: {head} needs a value")
+            if head == ".org":
+                at = _eval(rest, defines, labels, lineno)
+                if at < len(body):
+                    raise AsmError(f"line {lineno}: .org {at} is behind the {len(body)} words already placed")
+                body += [(lineno, ("word", "0"))] * (at - len(body))
+            elif head == ".word":
+                body += [(lineno, ("word", v)) for v in rest.split(",")]
+            elif head == ".bytes":
+                vals = [v for v in rest.split(",")]
+                body += [(lineno, ("bytes", vals[k:k + 4])) for k in range(0, len(vals), 4)]
+            else:
+                raise AsmError(f"line {lineno}: unknown directive '{head}'")
+        elif line:
             body.append((lineno, line))
 
     words = []
     for lineno, line in body:
+        if isinstance(line, tuple):                      # data
+            kind, val = line
+            if kind == "word":
+                v = _eval(val, defines, labels, lineno)
+                if not -(1 << 31) <= v < (1 << 32):
+                    raise AsmError(f"line {lineno}: {v} does not fit in 32 bits")
+                words.append(v & 0xFFFFFFFF)
+            else:
+                bs = [_eval(b, defines, labels, lineno) for b in val]
+                if any(not 0 <= b <= 255 for b in bs):
+                    raise AsmError(f"line {lineno}: .bytes values must be 0-255")
+                words.append(sum(b << (8 * k) for k, b in enumerate(bs)))
+            continue
         try:
             words.append(_encode(line, lineno, defines, labels, sideset))
         except (IndexError, KeyError, ValueError):
@@ -127,6 +172,8 @@ def _encode(line, lineno, defines, labels, sideset):
     side = None
     delay = 0
     m = re.search(r"\[([^\]]+)\]\s*$", line)
+    if m and line.lower().startswith("ld") and line.count("[") == 1:
+        m = None                                         # ld x, [addr]: an address, not a delay
     if m:
         delay = _eval(m.group(1), defines, labels, lineno)
         line = line[: m.start()].strip()
@@ -240,7 +287,33 @@ def _encode(line, lineno, defines, labels, sideset):
         reg = args[0].lower()
         if reg not in ("x", "y"):
             raise AsmError(f"line {lineno}: ALU operates on x or y")
+        if args[1].lower() in ("x", "y"):
+            if args[1].lower() == reg or mnem in ("shl", "shr"):
+                raise AsmError(f"line {lineno}: the register operand of {mnem} "
+                               + ("must be a constant" if mnem in ("shl", "shr") else "is the other of x and y"))
+            return word(OPS["alu"], (ALU_OPS[mnem] << 19) | ((reg == "y") << 18) | 1 << 17)
         return word(OPS["alu"], (ALU_OPS[mnem] << 19) | ((reg == "y") << 18) | imm(args[1]))
+    if mnem in ("ld", "ldb", "st", "stb"):
+        count(args, 2)
+        load, byte = mnem.startswith("ld"), mnem.endswith("b")
+        reg, addr = (args[0], args[1]) if load else (args[1], args[0])
+        low = addr.replace(" ", "").lower()
+        if not load and low.startswith("cfg."):
+            if byte:
+                raise AsmError(f"line {lineno}: configuration registers are written with st, not stb")
+            return word(OPS["st"], (3 << 20) | (lookup(MOV_SRC, reg.lower()) << 14) | lookup(CFG_NAMES, low[4:]))
+        if not (low.startswith("[") and low.endswith("]")):
+            raise AsmError(f"line {lineno}: '{addr}' is not an address like [x], [y++] or [0x40]")
+        inner = addr.strip()[1:-1].strip()
+        m = re.match(r"^([xyXY])\b\s*(\+\+)?\s*(?:\+\s*(.+))?$", inner)
+        base, inc, off = 0, 0, inner
+        if m:
+            base, inc, off = {"x": 1, "y": 2}[m.group(1).lower()], int(bool(m.group(2))), m.group(3) or "0"
+        a = ranged(off, 0x3FF if byte else 0xFF, "byte address" if byte else "word address")
+        body_ = (base << 20) | (int(byte) << 19) | (inc << 18) | a
+        if load:
+            return word(OPS["ld"], body_ | lookup(LD_DST, reg.lower()) << 14)
+        return word(OPS["st"], body_ | lookup(MOV_SRC, reg.lower()) << 14)
     if mnem == "stamp":
         count(args, 0)
         return word(OPS["stamp"], 0)
@@ -313,7 +386,8 @@ def disassemble(word, sideset=0):
     elif name == "set":
         text = f"set {_rev(SET_DST)[f3]}, {imm}"
     elif name == "alu":
-        text = f"{_rev(ALU_OPS).get(f3, 'alu?')} {'y' if (word >> 18) & 1 else 'x'}, {imm}"
+        a, b = ("y", "x") if (word >> 18) & 1 else ("x", "y")
+        text = f"{_rev(ALU_OPS).get(f3, 'alu?')} {a}, {b if (word >> 17) & 1 else imm}"
     elif name in ("stamp", "crcinit"):
         text = name
     elif name == "lc":
@@ -321,13 +395,32 @@ def disassemble(word, sideset=0):
                         0x12: "rxclr", 0x11: "rxon-noclr"}.get(word & 0x13, f"0x{word & 0x13:x}")
     elif name == "evt":
         text = f"evt {'set' if (word >> 21) & 1 else 'clr'} {word & 7}"
+    elif name in ("ld", "st"):
+        base, byte = (word >> 20) & 3, (word >> 19) & 1
+        a = word & (0x3FF if byte else 0xFF)
+        if name == "st" and base == 3:
+            text = f"st cfg.{_rev(CFG_NAMES).get(word & 15, hex(word & 15))}, {_rev(MOV_SRC)[(word >> 14) & 7]}"
+        else:
+            reg = {1: "x", 2: "y"}.get(base, "")
+            inc = "++" if (word >> 18) & 1 and reg else ""
+            addr = f"[{reg}{inc}{' + ' if reg and a else ''}{a if a or not reg else ''}]"
+            mn = name + ("b" if byte else "")
+            text = (f"{mn} {_rev(LD_DST)[(word >> 14) & 3]}, {addr}" if name == "ld"
+                    else f"{mn} {addr}, {_rev(MOV_SRC)[(word >> 14) & 7]}")
     else:
         text = f".word 0x{word:08x}   ; reserved opcode {op} (no-op)"
+    if text.startswith(".word"):
+        return text
     if sideset:
         text += f" side {side}"
     if delay:
         text += f" [{delay}]"
-    return text
+    # A word that is not exactly this instruction (data, or bits the hardware ignores): show it as data
+    try:
+        same = assemble(f".side_set {sideset}\n{text}") == [word]
+    except AsmError:
+        same = False
+    return text if same else f".word 0x{word:08x}   ; data, or as an instruction: {text}"
 
 
 def main(argv=None):

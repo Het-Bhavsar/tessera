@@ -1,0 +1,263 @@
+; A USB low-speed device (1.5 Mbit/s) on one engine, with no host computer behind it: it answers
+; enumeration and control requests from the engine's own memory and sends HID reports on
+; endpoint 1. Which device it is (descriptors, the requests it knows) is data: a table that
+; `UsbDevice` in the SDK writes after this program. Reports are words from the TX FIFO, from the
+; host or from another engine over an engine link: 3 bytes, first byte lowest, bit 24 set.
+;
+; How a request is answered: BUF holds the 8 SETUP bytes. The first four (type, request, value)
+; are looked up in the table at TAB: {key, byte address | length << 16}. It ends just before NEWA, which is 0 then. A hit
+; gives the bytes to send (length 0: a request without data); SET_ADDRESS is done in code;
+; anything else is answered with STALL, as the specification asks.
+; A token is checked by comparing its 16 bits (address, endpoint, CRC-5) with the value this
+; device answers to, worked out once when the address is set; the token for endpoint 1 differs
+; from it by a constant, because a CRC is linear.
+;
+; Pins: IN and SET base = D-, D+ = D- + 1 (SET count 2), both bidirectional. J is D- high; the
+; board needs the 1.5 kohm pull-up on D- that marks a low-speed device, and 3.3 V levels.
+; Config: LC_CFG = nrzi, idle 1, differential on D-, stuff 6; LC_DIV = BIT | RX pin D-, eof 16;
+; IN shift left, OUT shift right; CRC-16/USB (init 0xFFFF, so that CRC-5 needs only the width
+; changed: the low five bits of the polynomial 0x8005 are the CRC-5 polynomial).
+; Known limit: a keep-alive that falls in the ~4 us after the ACK of a SETUP packet, while the
+; request is looked up, hides the packet right after it; the host's retry gets the answer.
+; `jmp x--, L` is used as "jump if x is not 0" where x is not needed afterwards.
+; Needs: BIT (clocks per bit: 40 at 60 MHz), TAB (first word of the table).
+
+.define DATA0  0xC380           ; SYNC in the low byte, then the PID byte, in wire order
+.define DATA1  0x4B80
+.define ACK    0xD280
+.define NAK    0x5A80
+.define STALL  0x1E80
+.define EP1    0xB080           ; endpoint 0 token XOR this = endpoint 1 token
+.define RESID  0x4FFE           ; CRC-16 result over data and its own CRC
+; variables (words); the SDK loads TOK (address 0), PID1 = DATA0, and zeros
+.define NEWA   245              ; address to take once the status stage is acknowledged
+.define BUF    246              ; the SETUP packet, 2 words, then its CRC
+.define TOK    249              ; the token this device answers to on endpoint 0
+.define STATE  250              ; waiting for: 0x44 data after SETUP, 0x88 data after OUT,
+                                ; 3 ACK on endpoint 1, all ones ACK on endpoint 0, 0 nothing
+.define PTR    251              ; endpoint 0: next byte to send
+.define LEFT   252              ; endpoint 0: bytes left
+.define PID0   253              ; endpoint 0: DATA0, DATA1 or STALL
+.define PID1   254              ; endpoint 1: DATA0 or DATA1
+.define REP    255              ; endpoint 1: the report in flight, 0 = none
+
+; ---- both lines low: a keep-alive (two bit times), or a bus reset (the program starts here too) ----
+low:    set y, BIT * 2 // 3     ; 6 clocks a turn: 4 bit times, 2.7 us
+lowl:   mov x, pins
+        and x, 3
+        jmp x--, idle           ; it was a keep-alive: listen again at once, a packet may follow
+        jmp y--, lowl
+        set x, DATA0            ; bus reset
+        st [PID1], x
+        set y, 0
+; ---- take address y: work out its token, 11 bits and their CRC-5 ----
+newad:  set x, 0x24             ; CRC width 5
+        st cfg.ccfg, x
+        crcinit
+        mov osr, y
+        out crc, 11
+        mov x, crc
+        shl x, 11
+        or x, y
+        st [TOK], x
+        set x, 0x2F             ; CRC width 16 again
+        st cfg.ccfg, x
+
+; ---- wait for a packet ----
+idle:   wait 1 pin 0            ; J
+        lc rxon
+armed:  wait 0 pin 0 [5]        ; K: a packet starts
+        mov x, pins
+        and x, 3
+        jmp !x, low
+        in line, 16             ; SYNC and PID
+        mov x, isr
+        and x, 0xFFFF
+        xor x, ACK
+        jmp !x, gotack
+        and x, 0x3FF            ; the low PID bits, XOR those of ACK: 3 token, 1 data
+        sub x, 0x300
+        jmp !x, token
+        add x, 0x200
+        jmp x--, skip
+        ld x, [STATE]           ; data: is it for us?
+        sub x, 0x44
+        jmp !x, sdata
+        sub x, 0x44
+        jmp !x, sgood
+skip:   set y, idle             ; nothing for us: wait for its end
+; ---- wait for the end of a packet (both lines low, then J); return address in y ----
+eop:    mov x, pins
+        and x, 3
+        jmp x--, eop
+        wait 1 pin 0
+        set t, 2 * BIT          ; an answer starts two bit times from here
+        mov pc, y
+
+; ---- tokens ----
+token:  in line, 16             ; address, endpoint, CRC-5 (isr now holds PID and token)
+        set y, tok2
+        jmp eop
+tok2:   mov x, isr
+        and x, 0xFFFF
+        ld y, [TOK]
+        xor y, x                ; 0: endpoint 0
+        mov x, isr
+        shr x, 24
+        xor x, 0x69             ; 0: IN, 0x44: SETUP, 0x88: OUT
+        jmp !y, ep0
+        xor y, EP1
+        or y, x                 ; 0: IN on endpoint 1
+        set x, 0
+        st [STATE], x
+        jmp y--, idle
+; ---- IN on endpoint 1: the report in flight, or a new one, or NAK ----
+        ld x, [REP]
+        jmp x--, have
+        set x, 0
+        pull noblock            ; (an empty FIFO gives x)
+        mov x, osr
+        st [REP], x
+        jmp !x, nak
+have:   set x, REP * 4
+        mov isr, x
+        ld osr, [PID1]
+        set x, 3
+        st [STATE], x
+        jmp send
+; ---- IN on endpoint 0: up to 8 of the bytes left; none left = the empty status packet ----
+ep0:    st [STATE], x
+        jmp x--, idle           ; (x is all ones when this does not jump)
+        st [STATE], x
+        ld x, [PID0]
+        mov osr, x
+        and x, 0x100            ; DATA0 and DATA1 have this bit, STALL has not
+        jmp !x, refuse
+        ld isr, [PTR]
+        ld x, [LEFT]
+        mov y, x
+        shr y, 3
+        jmp !y, send
+        set x, 8
+send:   set y, body             ; isr: first byte, x: length, osr: SYNC and PID
+        jmp tx
+
+nak:    set x, NAK
+        jmp hands
+good:   set x, ACK
+        jmp hands
+refuse: set x, STALL
+hands:  mov osr, x              ; a handshake: PID in x
+        set y, fin
+; ---- start a packet: osr = SYNC and PID; goes on at y with the line coder running ----
+tx:     lc flush
+        crcinit
+        waitt 0
+        out line, 16
+        lc on
+        set pindirs, 3          ; (the pins hold both lines low for the end of the packet)
+        mov pc, y
+
+body:   mov y, isr
+next:   jmp !x, crc
+        ldb osr, [y]
+        out crc, 8
+        ldb osr, [y++]
+        out line, 8
+        sub x, 1
+        jmp next
+crc:    mov osr, crc
+        out line, 16
+; ---- end of a packet ----
+fin:    wait 1 lcidle
+        lc off                  ; both lines low for two bit times
+        set t, 2 * BIT - 2
+        waitt BIT
+        set pins, 1             ; J for one, then let go
+        waitt 0
+        set pindirs, 0
+        set pins, 0
+        lc rxon                 ; listening again while the rest is worked out
+        ld x, [STATE]
+        xor x, 0x44
+        jmp x--, armed
+
+; ---- that was the ACK of a SETUP packet: look the request up ----
+        set x, 0
+        st [NEWA], x
+        set y, TAB
+look:   ld x, [y++]
+        jmp !x, miss
+        mov osr, y
+        ld y, [BUF]
+        jmp x!=y, notit
+        mov y, osr
+        ld osr, [y]
+        out x, 16               ; first byte
+        st [PTR], x
+        out x, 16               ; length, but no more than the host asks for
+        ld y, [BUF + 1]
+        shr y, 16
+        sub y, x
+        mov isr, y
+        shr y, 31
+        jmp !y, fits
+        mov y, isr
+        add x, y
+fits:   st [LEFT], x
+answer: set x, DATA1
+setpid: st [PID0], x
+        jmp armed
+notit:  mov y, osr
+        add y, 1
+        jmp look
+miss:   st [LEFT], x            ; (x is 0)
+        ldb x, [BUF * 4 + 1]
+        ldb y, [BUF * 4 + 2]
+        xor x, 5                ; SET_ADDRESS
+        jmp x--, bad
+        st [NEWA], y
+        jmp answer
+bad:    set x, STALL
+        jmp setpid
+
+; ---- ACK from the host: the packet arrived, move on ----
+gotack: set y, ack2
+        jmp eop
+ack2:   lc rxon
+        ld x, [STATE]
+        jmp !x, armed
+        sub x, 3
+        jmp x--, ack0
+        set x, 0
+        st [REP], x
+        set y, PID1
+        jmp flip
+ack0:   ld x, [PTR]
+        add x, 8
+        st [PTR], x
+        ld x, [LEFT]            ; (below 8 this was the last packet: never used again)
+        sub x, 8
+        st [LEFT], x
+        set y, PID0
+flip:   ld x, [y]               ; DATA0 <-> DATA1
+        xor x, DATA0 ^ DATA1
+        st [y], x
+        ld y, [NEWA]
+        jmp !y, armed
+        jmp newad
+
+; ---- the 8 bytes after SETUP ----
+sdata:  crcinit
+        set y, BUF * 4
+        set x, 9
+sbyte:  in line, 8              ; 8 bytes and the CRC
+        stb [y++], isr
+        mov osr, isr
+        out crc, 8
+        jmp x--, sbyte
+        mov x, crc
+        xor x, RESID
+        jmp x--, skip           ; damaged: no answer, the host sends it again
+sgood:  set y, good             ; (data after OUT comes here unread: only refused requests have
+        jmp eop                 ; any, and their status stage answers STALL)

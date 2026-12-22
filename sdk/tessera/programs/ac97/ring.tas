@@ -1,0 +1,7 @@
+; Pushes words 128-255 of this engine's memory for ever. With a link it feeds ac97/link.tas:
+; 8 frames of 256 bits, two pin levels (SYNC, SDATA_OUT) per bit, 16 bits per word.
+
+        set y, 0
+next:   ld isr, [y++ + 128]     ; the address wraps inside the 128 words by itself
+        push block
+        jmp next

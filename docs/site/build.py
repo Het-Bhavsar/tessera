@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """Builds docs/site/index.html: template.html with die.jpg, engines.jpg and three.js
 inlined, so the page is one file that works offline. die.jpg / engines.jpg are made by
-make_images.py from a CI layout run (currently d15e68f)."""
+make_images.py from a CI layout run (currently bd39b2a)."""
 import base64
 from pathlib import Path
 here = Path(__file__).parent

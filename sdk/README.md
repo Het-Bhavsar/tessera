@@ -9,7 +9,7 @@ Everything a user of the chip needs, in pure Python (3.9+, no dependencies):
 | `tessera.chip_model` | Golden model of the whole chip: 3 engines, pin crossbar, open drain, sync stages, events, host registers. Matches the RTL clock for clock on 12 scenarios (`test/test_model_vs_rtl.py`) |
 | `tessera.device` | `Tessera`: the host API. Same calls on the model and on hardware |
 | `tessera.transport` | `ModelTransport` (simulated chip, default) and `SerialTransport` (a Pico 2 bridge, see below) |
-| `tessera.protocols` | Drivers: `UartTx`, `UartRx`, `SpiHost` (modes 0-3), `SpiTarget` (modes 0-3), `I2cHost`, `I2cBus` (any transaction, reads, clock stretching), `JtagHost`, `SwdHost`, `Ps2Device`, `Ps2Host` (reads and sends commands), `CanTx` (with arbitration), `CanRx`, `UsbTx`, `UsbRx`, `EthTx`, `EthRx`, `Ws2812`, `DmxTx`, `DmxRx`, `OneWire`, `Dali`, `NecTx`, `NecRx`, `Crc` (presets), `LineTx` / `LineRx` (any line coding, stuffing, CRC tap) |
+| `tessera.protocols` | Drivers: `UartTx`, `UartRx`, `SpiHost` (modes 0-3), `SpiTarget` (modes 0-3), `I2cHost`, `I2cBus` (any transaction, reads, clock stretching), `JtagHost`, `SwdHost`, `Ps2Device`, `Ps2Host` (reads and sends commands), `CanTx` (with arbitration), `CanRx`, `UsbTx`, `UsbRx`, `EthTx`, `EthRx`, `Ws2812`, `DmxTx`, `DmxRx`, `OneWire`, `Dali`, `NecTx`, `NecRx`, `Crc` (presets), `LineTx` / `LineRx` (any line coding, stuffing, CRC tap), `SpdifTone`, `AudTrace`, `MorseKeyer`, `Ac97Controller`, `Microwire`, `UsbPd`, `IecController`, `CecInitiator`, `BugHunter` |
 | `tessera.frames` | Compiles a packet into a program (for links too fast to stream over the host SPI) |
 | `tessera.bench`, `tessera.devices` | A board model (wires, pull-ups, wired-AND nets) and models of the far end: I2C target, SPI host, JTAG TAP, SW-DP, PS/2 keyboard (takes commands), CAN node, USB host, 10BASE-T PHY, WS2812 chain, DMX receiver, 1-Wire device (DS18B20-like), DALI gear, IR receiver and NEC remote. The same objects run beside the Python model and beside the Verilog in cocotb |
 | `tessera.regs` | Register map, line-code tables, CRC presets, config-word builders |
@@ -66,6 +66,16 @@ rec.write_vcd("line.vcd")                         # open in GTKWave or Surfer
 ```
 
 Every block on this page is run by the test suite (`tests/test_tooling.py`), so it cannot go stale.
+
+## Data in the engine's memory
+
+```python
+dev.load_data(0, 128, b"hello")     # bytes from word 128 of engine 0; refused if it overlaps the program
+dev.link({0: 1})                    # engine 0's results become engine 1's input, with no host
+```
+
+In programs: `ld x, [y + 64]`, `stb [x++], isr`, `st cfg.lcdiv, x`. Ready-made: `I2cEeprom`, `SpiFlash`,
+`AutoRateRx` and `StandaloneLogger` in `tessera.protocols`. All need chip VERSION 6 or later.
 
 ## Hardware
 

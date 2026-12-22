@@ -1,0 +1,49 @@
+; Renesas / Hitachi AUD (Advanced User Debugger) trace output: a list of 32-bit addresses, each sent as a
+; command nibble (sync high) and then only the low nibbles that differ from the address before: 1, 2, 4 or 8.
+; AUDCK never stops: 8 clocks per nibble (7.5 MHz at 60 MHz), data changes while it is low.
+; Config: OUT base = AUDATA0, then AUDATA1-3 and nAUDSYNC (count 5), side-set = AUDCK (1 bit),
+; OUT shift right, JMP_PIN = 30 (TX FIFO empty).
+
+.side_set 1
+.define IDLE 0x13               ; sync high, nibble 3
+
+        set pindirs, 31         side 0
+        set x, 0                side 0
+        mov isr, x              side 0          ; ISR = the address before
+idle:   set x, IDLE             side 0
+        mov pins, x             side 0 [2]
+        jmp pin, idle           side 1 [2]
+        pull block              side 0
+        mov x, osr              side 0
+        mov y, isr              side 0
+        mov isr, osr            side 0
+        xor x, y                side 1
+        mov y, x                side 1 [2]
+        shr y, 4                side 0 [3]
+        jmp !y, one             side 1 [2]
+        shr y, 4                side 0 [3]
+        jmp !y, two             side 1 [2]
+        shr y, 8                side 0 [3]
+        jmp !y, four            side 1 [2]
+        set x, 0x1B             side 0
+        mov pins, x             side 0
+        set y, 7                side 0 [1]
+        jmp send                side 1 [2]
+four:   set x, 0x1A             side 0
+        mov pins, x             side 0
+        set y, 3                side 0 [1]
+        jmp send                side 1 [2]
+two:    set x, 0x19             side 0
+        mov pins, x             side 0
+        set y, 1                side 0 [1]
+        jmp send                side 1 [2]
+one:    set x, 0x18             side 0
+        mov pins, x             side 0
+        set y, 0                side 0 [1]
+        jmp send                side 1 [2]
+send:   out pins, 4             side 0 [3]      ; sync goes low with the first nibble
+        jmp y--, send           side 1 [2]
+        set x, IDLE             side 0
+        mov pins, x             side 0
+        jmp idle2               side 0
+idle2:  jmp idle                side 1 [2]

@@ -8,9 +8,9 @@ repo's tests and CI runs; nothing is claimed beyond its level.*
 | | |
 |---|---|
 | What | 3 protocol engines, a table-driven line coder **and** decoder, a parameterised CRC unit and absolute-time I/O, on 8 × 4 tiles of IHP SG13CMOS5L |
-| Protocols | 22 protocols, from UART to USB, CAN, 10BASE-T, WS2812, DALI, NEC IR, LIN, Modbus RTU and I2S, all firmware; 19 of them (plus SPI as a device and full I2C transactions) added after the engines' Verilog was finished, with no RTL change |
-| Evidence | every protocol at `GL`; golden model checked against the RTL clock by clock; formal proofs on the FIFO, CRC, coder and decoder; hardware kit ready (FPGA run pending) |
-| Physical | 60 MHz at every corner (62.1 MHz at 1.08 V, 125 °C), 0 DRC, LVS clean, precheck passes, 0.25 mV static IR drop |
+| Protocols | 30 protocols, from UART to USB, CAN, 10BASE-T, AC'97, USB Power Delivery and HDMI-CEC, all firmware; 27 of them (plus SPI as a device and full I2C transactions) added after the engines' Verilog was finished, with no RTL change |
+| Evidence | 22 protocols at `GL`; 8 picked by a public random draw at `RTL`, judged by sigrok; golden model checked against the RTL clock by clock; formal proofs on the FIFO, CRC, coder and decoder; the previous version of the design (ISA v0) runs at 60 MHz on an FPGA and passes 13 protocol demos on its pins |
+| Physical | 60 MHz at every corner (62.5 MHz at 1.08 V, 125 °C), 0 DRC, LVS clean, precheck passes, 0.31 mV static IR drop |
 
 ## 1. The idea
 
@@ -100,6 +100,22 @@ engine and receives with it on another (`GL`).
 | CRC catalogue | CRC-32, CRC-16/IBM-3740, CRC-15/CAN, CRC-5/USB, CRC-16/USB, CRC-8 | model, RTL, GL (CRC-16/USB and CRC-8/SMBUS: model) |
 | Line codings | NRZ, NRZI, Manchester, differential Manchester, biphase mark, Miller; decode with ±0.5 % clock error | model, RTL, GL |
 | Concurrency | UART TX + SPI host + UART RX on three engines at once | model, RTL, GL |
+| Devices from on-chip memory (ISA v1) | a 256-byte I2C EEPROM at 400 kHz and an SPI flash (0x9F, 0x03) at up to 1.25 MHz answering outside hosts, host link silent | model, RTL |
+| USB low-speed device (ISA v1) | one engine answers enumeration, control requests and interrupt polls from its memory: data toggles, retries after damaged packets, STALL, bus reset, host clock ±1.5 %, answers 2.2 bit times after the host | model, RTL; **a Linux kernel enumerates the Verilog as a mouse** |
+| Bug hunter (ISA v1) | two engines find a fault in an I2C memory with random traffic and shrink it to the fewest steps, no host; then the case repeats with a scope trigger. 98 of 111 broken memories caught, no false alarm, misses listed ([hunt/](../hunt/README.md)) | model, RTL |
+| S/PDIF, AUD, Morse, AC'97, Microwire, USB Power Delivery, Commodore IEC, HDMI-CEC | the random draw; AC'97 follows an outside 12.288 MHz clock at 4.88 clocks per bit with 17 ns set-up and 33 ns hold | RTL, read by sigrok |
+| 10BASE-T IP station (ISA v1) | one engine answers ARP, ping and UDP echo from its memory, FCS checked and made on chip, link pulses; frames up to 296 bytes | model, RTL; **Linux pings the Verilog** |
+| Standalone systems (ISA v1) | an I2C sensor logger printing on a UART; a UART-to-UART bridge over an engine link; a receiver that measures the bit rate and sets its own coder | model, RTL |
+
+**Memory and self-configuration (ISA v1, 22 Dec).** The first design could send and receive but not
+remember: an engine's SRAM held only instructions. `ld`/`st` make the same 1 KB data memory as well, with
+no extra SRAM and no new path into execute logic (a loaded word goes through the instruction register, so
+the SRAM's 5.5 ns still ends in a flop). `st cfg.NAME` lets a program rewrite its own bit rate, line code,
+CRC and pins; engine links carry words between engines with no host. It costs 4.0 % more synthesized cell
+area after removing duplicated registers. The first
+layouts missed 60 MHz at the slow corner (52.2 MHz): one instruction bit was decoded through two weak
+gates on long wires. Decoding the source and destination fields one clock earlier fixed it without
+changing any behaviour; section 5 has the sign-off of that layout.
 
 Settings and details per row: [README](../README.md#protocols-and-how-we-know-they-work). USB and
 10BASE-T are logic level: the board needs a transceiver or magnetics.
@@ -135,22 +151,22 @@ Hardened by Tiny Tapeout's GitHub action (LibreLane 3.1.0rc1). What it took, eac
 
 ![Timing closure](images/timing_closure.png)
 
-| Sign-off (CI, commit `d15e68f`) | Result |
+| Sign-off (CI, commit `bd39b2a`, run 50942193142) | Result |
 |---|---|
-| Setup, every corner | 62.1 MHz at 1.08 V / 125 °C (+0.56 ns), 99.2 MHz typical, 152.5 MHz fast |
+| Setup, every corner | 62.5 MHz at 1.08 V / 125 °C (+0.66 ns), 100.1 MHz typical, 151.1 MHz fast |
 | Hold | positive at every corner |
 | DRC, LVS, antenna | 0, clean, 0 |
 | Tiny Tapeout precheck | pass |
-| Gate-level tests on the routed netlist | 56 pass, 0 fail on the layout of commit `bdf6960` (22 Dec, same logic as `d15e68f`; the lockstep test is RTL-only), including the reprogramming test, the flush bit and the overflow flag |
-| Static IR drop (OpenROAD PDNSim, 3 corners) | 0.25 mV worst; every VPWR and VGND shape connected ([report](reports/irdrop.md)) |
-| Max transition / capacitance / fanout (slow corner) | 836 / 6 / 30 over the limits (the first 60 MHz layout had 1,705 / 7 / 38; see point 5) |
+| Gate-level tests on the routed netlist | 65 pass, 0 fail, 1 skipped (the lockstep test needs internal signals, so it is RTL-only) |
+| Static IR drop (OpenROAD PDNSim, 3 corners) | 0.31 mV worst; every VPWR and VGND shape connected ([report](reports/irdrop.md)) |
+| Max transition / capacitance / fanout (slow corner) | 1,654 / 19 / 17 over the limits (ISA v0's layout had 836 / 6 / 30, the first 60 MHz layout had 1,705 / 7 / 38; see point 5) |
 
 ![Placement by block](images/floorplan.png)
 
-**Use of the area.** Standard cells cover 0.683 mm² (68.8 % utilization) plus 0.148 mm² of SRAM. The
+**Use of the area.** Standard cells cover 0.690 mm² (69.4 % utilization) plus 0.148 mm² of SRAM. The
 placer kept each engine in its own region. The blocks that make line coding and integrity programmable,
-the line coders and decoders and the CRC units, are 11 % of the placed logic; the engine cores 52 %;
-the FIFOs 16 %, most of it engine 0's 16-word receive buffer.
+the line coders and decoders and the CRC units, are 10 % of the placed logic; the engine cores 56 %;
+the FIFOs 15 %, most of it engine 0's 16-word receive buffer.
 Three engines instead of four is the routing limit above, not spare area: the four-engine build did
 not route on Metal1-4.
 
@@ -159,11 +175,12 @@ not route on Metal1-4.
 | Layer | What it does | Result |
 |---|---|---|
 | Golden model | cycle-accurate Python model of the engine, coder, decoder, CRC and FIFOs (`sdk/tessera/engine_model.py`), and of the whole chip (`chip_model.py`) | the spec the RTL is held to |
-| Lockstep | 25 pieces of state compared with the RTL every clock: 200 programs (1 directed, 199 random), 398,819 instructions, 237 program words rewritten under the running engine, all 44 sub-operations; a planted model bug is caught | RTL |
+| Lockstep | 25 pieces of state compared with the RTL every clock: 200 programs (1 directed, 199 random), 397,881 instructions, program words rewritten under the running engine, all 62 sub-operations; a planted model bug is caught | RTL |
 | Independent checkers | decoders and device models written from each protocol's specification (`tessera.decode`, `tessera.devices`): an I2C target, a JTAG TAP, an SWD target, a WS2812 chain, a DMX receiver, a DALI gear, a USB host, an Ethernet PHY... Never Tessera's own tables | model, RTL, GL |
+| Linux | the Verilog in Verilator, loaded once and then alone, against a Linux kernel: `ping`, `arping` and UDP sockets through a TAP interface; the kernel's USB core and HID driver through its virtual USB port ([linux/](../linux/README.md)). The wire-side bridges are written from the standards | RTL, CI on every change |
 | Formal | SymbiYosys, for all inputs: FIFO occupancy and flags; CRC unit bounds; coder and decoder buffers never overfill and keep unused bits zero; the stuffing run counter stays below N | formal |
 | Gate level | the same tests on CI's routed netlist with the PDK cell models, every push | GL |
-| FPGA | the RTL on a Vicharak Vaaman (Efinix Trion T120) through the Pico 2 bridge: a bring-up script and a logic-analyzer kit that checks 13 protocol demos from sigrok captures with the same independent checkers ([fpga/vaaman](../fpga/vaaman/README.md)); both run on the chip model in CI | kit ready, hardware run pending |
+| FPGA | the RTL on a Vicharak Vaaman (Efinix Trion T120) through the Pico 2 bridge: a bring-up script and a logic-analyzer kit that checks 13 protocol demos from sigrok captures with the same independent checkers ([fpga/vaaman](../fpga/vaaman/README.md)); both run on the chip model in CI | ISA v0 at 60 MHz: bring-up, 13 of 13 demos, a CP2102 and two CAN transceivers pass. ISA v1 not run yet |
 
 The flow found real bugs: an RTL bug the golden model caught that no directed test had hit, a decoder
 configuration bug found by the formal proof, a host-link race found by RTL tests, and more
@@ -192,7 +209,7 @@ configuration bug found by the formal proof, a host-link race found by RTL tests
   host lane; with no known bits several tables remain.
 - **New CRC = new configuration.** One program computes every catalogue CRC.
 - **Receive reuses transmit.** The decoder reads the coder's table.
-- **19 protocols, and full I2C transactions, after the RTL was finished.** The engines were feature-complete at commit `a9c56e8`
+- **27 protocols, and full I2C transactions, after the RTL was finished.** The engines were feature-complete at commit `a9c56e8`
   (17 Dec). The commits that added protocols since (`84d0d69`, `ce72130`, `0c990ba`, `4d7016e`) touch no
   file in `src/` (`git diff --stat <commit>^ <commit> -- src` is empty). The RTL has changed since,
   for the host link, for timing and for buffers, never for a protocol: SPI v2 (`80d7abf`) and the
@@ -208,6 +225,7 @@ configuration bug found by the formal proof, a host-link race found by RTL tests
   | 18 Dec | WS2812 LEDs | one table entry and a 9-instruction program |
   | 18 Dec | DMX512, 1-Wire, DALI, NEC infrared | programs and configuration |
   | 21 Dec | MIDI, LIN, Modbus RTU, SMBus with PEC, I2S, MDIO, Wiegand, DHT22 | 7 short programs (5 to 35 words) and configuration; MIDI and SMBus reuse the UART and I2C programs |
+  | 22 Dec | S/PDIF, AUD, Morse, AC'97, Microwire, USB Power Delivery, Commodore IEC, HDMI-CEC (picked at random) | 10 programs of 4 to 73 instructions |
 
 - **Reprogramming while running.** `test_reprogram_one_engine_while_others_run` loads engine 1
   three times over the host link (SPI mode 0, UART, SPI mode 3 on the same pins: stop, load, flush,
@@ -215,8 +233,10 @@ configuration bug found by the formal proof, a host-link race found by RTL tests
   engine 2 keeps receiving. The every-clock lockstep also rewrites program words under a running
   engine (237 in the 200-program run) and matches the model. A full 256-word program is 256 host frames:
   about 1.5 ms on one lane and 0.45 ms on the quad link at 60 MHz.
-- **Blind test.** Someone outside the team picks a protocol we have not implemented; we add it as
-  firmware only and record the time and commits: [blind-test.md](blind-test.md).
+- **Eight protocols we did not choose.** The pool was every wire protocol sigrok can decode that Tessera did not
+  have (29). The list and the rule were public before a drand random number picked eight. All eight run on
+  the unchanged Verilog, sigrok's own decoders read back what was sent, and each check refuses a version
+  with one broken line: [blind/](../blind/README.md).
 
 ## 8. Toolchain
 
@@ -244,7 +264,12 @@ the real layout flow, and the team reviewed it. Entry by entry: [ai-use.md](ai-u
   bytes with its length and FCS check ([decisions](decisions.md), 18 and 20 Dec).
 - Clock: 10BASE-T needs ±100 ppm. Tiny Tapeout measured the demo board's 60 MHz at +92 ppm, inside the
   limit with almost no margin; for Ethernet use a dedicated oscillator on the clock pin.
+- The USB device program fills its engine's memory; it refuses GET_STATUS and CLEAR_FEATURE, which a certified
+  device must answer (Linux does not mind). The network station is half duplex without collision detection.
+  Both are logic level: a real cable needs a transceiver, or a driver and magnetics.
+- Data memory shares the engine's 256 words with its program, and it is volatile: the EEPROM and flash
+  programs emulate the protocol and hold data only while the chip is powered and selected.
 - State is lost when the design is deselected: the host reloads programs and configuration after
   reselection (`Device.load`; three full 256-word programs are 768 SPI frames, about 4.4 ms at 7.5 MHz SCK).
 - I/O timing at the pads (~10 ns round trip, ~66 MHz toggle) is Tiny Tapeout's estimate, not measured.
-- Not yet: silicon, the FPGA hardware run, the blind test.
+- Not yet: silicon, and ISA v1 on the FPGA (ISA v0 runs there).

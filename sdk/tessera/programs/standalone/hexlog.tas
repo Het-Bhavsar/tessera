@@ -1,0 +1,55 @@
+; Prints words from the TX FIFO as text on a UART: skips SKIP words, prints the next COUNT bytes
+; as two hex digits each, ends the line with CR LF, and starts over. Made for the output of
+; another engine through the LINK register: an I2C read, for example, gives a few ACK words (to
+; skip) and then the data bytes.
+; Needs: BIT (clocks per bit), SKIP (>= 1), COUNT (>= 1).
+; Config: OUT and SET base = TX pin (count 1), OUT shift right.
+
+.define TMP 62
+.define RET 63
+        set pins, 1
+line:   set y, SKIP - 1
+skip:   pull block
+        jmp y--, skip
+        set y, COUNT - 1
+byte:   pull block
+        mov x, osr
+        st [TMP], x
+        shr x, 4
+        and x, 15
+        ldb osr, [x + HEX * 4]
+        set x, r1
+        jmp send
+r1:     ld x, [TMP]
+        and x, 15
+        ldb osr, [x + HEX * 4]
+        set x, r2
+        jmp send
+r2:     jmp y--, byte
+        set x, 13
+        mov osr, x
+        set x, r3
+        jmp send
+r3:     set x, 10
+        mov osr, x
+        set x, line
+        ; falls into send, which returns to `line`
+
+; send the byte in OSR as 8N1; X = where to go on
+send:   st [RET], x
+        set t, 1
+        waitt BIT
+        set pins, 0
+        set x, 7
+bit:    waitt BIT
+        out pins, 1
+        jmp x--, bit
+        waitt BIT
+        set pins, 1
+        waitt BIT
+        waitt 0
+        ld x, [RET]
+        mov pc, x
+
+.org 64
+HEX:    .bytes 48,49,50,51,52,53,54,55,56,57,65,66,67,68,69,70      ; "0123456789ABCDEF"

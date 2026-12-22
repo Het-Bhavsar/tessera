@@ -1,0 +1,53 @@
+; The chip pretends to be a small SPI NOR flash (mode 0), with no host involved. Contents: the
+; engine's own memory, bytes 256-1023 (words 64-255).
+;   0x9F            JEDEC ID: 3 bytes from the word ID (byte 0 first)
+;   0x03 a2 a1 a0   read from address a, as many bytes as the host clocks (addresses are taken
+;                   modulo 1024; 0-255 is this program itself)
+; Any other command is ignored until CS_N goes high.
+; Needs: CS (absolute pin of CS_N). Config: IN base = MOSI with SCK at MOSI + 1, OUT base = MISO
+; (count 1), JMP_PIN = CS_N, shifts left.
+; Speed: the slowest step, command to first ID bit, takes 20 clocks after SCK falls, so an SCK half
+; period needs 24 clocks: SCK up to 1.25 MHz at 60 MHz.
+
+.define ID 63
+start:  wait 0 gpio CS
+        set x, 7
+cbit:   wait 1 pin 1
+        in pins, 1
+        wait 0 pin 1
+        jmp x--, cbit
+        mov x, isr
+        and x, 255
+        xor x, 0x9F
+        jmp !x, jedec
+        xor x, 0x9F ^ 0x03
+        jmp !x, read
+skip:   wait 1 gpio CS
+        jmp start
+jedec:  set y, ID * 4
+        jmp next
+read:   set x, 23               ; 24 address bits
+rbit:   wait 1 pin 1
+        in pins, 1
+        jmp !x, last            ; last one: fetch the byte while SCK is still high
+        wait 0 pin 1
+        jmp x--, rbit
+last:   mov y, isr
+        ldb x, [y++]            ; (the low 10 bits of y are the byte address)
+        wait 0 pin 1
+        jmp go
+next:   ldb x, [y++]
+go:     shl x, 24
+        mov osr, x
+        out pins, 1             ; bit 7, while SCK is low
+gap:    jmp pin, start          ; CS_N high: frame over
+        mov x, pins
+        and x, 2
+        jmp !x, gap             ; until SCK rises
+        wait 0 pin 1
+        set x, 6
+dbit:   out pins, 1             ; bits 6 to 0
+        wait 1 pin 1
+        wait 0 pin 1
+        jmp x--, dbit
+        jmp next

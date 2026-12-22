@@ -1,0 +1,42 @@
+; Microwire host (93C46 style EEPROMs, converters): CS, SK, data out, data in. Any number of bits out,
+; then any number in, first bit highest. Data out changes while SK is low; data in is read as SK falls.
+; Command word: [31] 1 = first wait until the device shows ready (data in high), [30:24] bits out - 1,
+; [23:16] bits in (0-32). Second word: the bits out, first one in bit 31. Each command pushes one word:
+; the bits read (0 if none).
+; Needs: H (clocks per half SK period).
+; Config: OUT base = SI (count 1), SET base = CS (count 1), side-set = SK (1 bit), IN base = SO,
+; both shifts left.
+
+.side_set 1
+        set pins, 0             side 0
+        set pindirs, 1          side 0
+next:   pull block              side 0
+        out x, 1                side 0
+        jmp !x, go              side 0
+        set pins, 1             side 0          ; status check: CS high, no clock
+        set t, 4 * H            side 0
+        waitt 0                 side 0
+        wait 1 pin 0            side 0
+        set pins, 0             side 0
+        set t, 2 * H            side 0
+        waitt 0                 side 0
+go:     out x, 7                side 0
+        out y, 8                side 0
+        pull block              side 0
+        set pins, 1             side 0
+        set t, H                side 0
+tx:     out pins, 1             side 0
+        waitt H                 side 0
+        waitt H                 side 1
+        jmp x--, tx             side 0
+        jmp !y, done            side 0
+        sub y, 1                side 0
+rx:     waitt H                 side 0
+        waitt H                 side 1
+        in pins, 1              side 0
+        jmp y--, rx             side 0
+done:   waitt H                 side 0
+        set pins, 0             side 0
+        push block              side 0
+        waitt H                 side 0          ; CS stays low for a while between commands
+        jmp next                side 0

@@ -81,7 +81,7 @@ def test_cli_asm_reports_the_line_of_a_bad_instruction(capsys, tmp_path):
 def test_cli_info(capsys):
     code, out, _ = run(capsys, "info")
     fields = dict(line.split(None, 1) for line in out.splitlines())
-    assert code == 0 and fields["id"] == "TES1" and fields["engines"] == "3" and fields["version"] == "5"
+    assert code == 0 and fields["id"] == "TES1" and fields["engines"] == "3" and fields["version"] == "6"
 
 
 def test_cli_info_without_a_port_that_exists(capsys):

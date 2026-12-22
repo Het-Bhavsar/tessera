@@ -11,7 +11,7 @@ from tessera_host import (E_RX, E_STATUS, E_TX, R_CTRL, R_IMEM_ADDR, R_IMEM_DATA
                           R_CAPS, SCK_HALF, reset)
 
 ID_VALUE = 0x54455331
-VERSION_VALUE = 0x00000005
+VERSION_VALUE = 0x00000006
 
 
 @cocotb.test()

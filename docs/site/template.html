@@ -233,6 +233,12 @@ section.white .panel .layer { border-top-color: #e1e1e6; }
 .status div { background: var(--gray); border-radius: 22px; padding: 26px 26px 28px; }
 .status h4 { font-size: 19px; font-weight: 600; letter-spacing: -0.02em; }
 .status p { font-size: 15px; color: var(--ink-2); margin-top: 8px; }
+.status.on-light div { background: #fff; }
+.head.pick { margin-top: 110px; margin-bottom: 36px; }
+.pool { list-style: none; padding: 0; margin: 0 auto; max-width: 900px; display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+.pool li { font-size: 15px; padding: 9px 16px; border-radius: 999px; background: #fff; color: #86868b; }
+.pool li.on { background: #1d1d1f; color: #fff; font-weight: 600; }
+.note.center { text-align: center; font-size: 15px; max-width: 62ch; margin: 28px auto 0; }
 .status .state { font-size: 13px; font-weight: 600; margin-top: 14px; }
 .state.done { color: #1d8f3c; }
 .state.next { color: #b25000; }
@@ -259,6 +265,7 @@ footer .wrap { border-top: 1px solid var(--line); padding-top: 20px; display: fl
     <a href="#switch">Switching</a>
     <a href="#lab">Line coding</a>
     <a href="#table">Versus</a>
+    <a href="#alone">On its own</a>
     <a href="#proof">Proof</a>
     <a class="keep" href="https://github.com/Het-Bhavsar/tessera">GitHub</a>
   </nav>
@@ -330,7 +337,7 @@ footer .wrap { border-top: 1px solid var(--line); padding-top: 20px; display: fl
 <section class="light" id="support">
   <div class="wrap">
     <div class="head">
-      <h2>Twenty-two protocols. One chip.</h2>
+      <h2>Thirty protocols. One chip.</h2>
     </div>
     <div class="score">
       <div class="mcu">
@@ -461,24 +468,42 @@ footer .wrap { border-top: 1px solid var(--line); padding-top: 20px; display: fl
   </div>
 </section>
 
+<section class="light" id="alone">
+  <div class="wrap">
+    <div class="head">
+      <h2>It works on its own.</h2>
+    </div>
+    <div class="status on-light">
+      <div><h4>A USB mouse</h4><p>One processor holds the whole device. A real Linux kernel finds it, loads its normal mouse driver and reads 80 movements, none lost.</p><p class="state done">Linux on the Verilog, our tests on the final netlist</p></div>
+      <div><h4>A network station</h4><p>One processor answers on 10BASE-T Ethernet. Linux pings it and gets its data packets back unchanged.</p><p class="state done">Linux on the Verilog, our tests on the final netlist</p></div>
+      <div><h4>A bug hunter</h4><p>Two processors test a memory chip with random traffic. When it fails, they cut the test down to the fewest steps that still fail. 98 of 111 broken memories caught, no false alarm.</p><p class="state done">Verilog</p></div>
+    </div>
+    <div class="head pick">
+      <h2>Eight we did not choose.</h2>
+    </div>
+    <ul class="pool"><li class="on">AC'97</li><li class="on">AUD</li><li>AVR PDI</li><li class="on">HDMI-CEC</li><li>DCF77</li><li>DSI</li><li>EM4100</li><li>EM4305</li><li>FlexRay</li><li>GPIB</li><li class="on">Commodore IEC</li><li>RC-5</li><li>RC-6</li><li>LPC</li><li>Maple bus</li><li>MCS-48</li><li class="on">Microwire</li><li class="on">Morse</li><li>Qi</li><li>PT2262</li><li>SDA 2506</li><li>SD card</li><li class="on">S/PDIF</li><li>ST7735</li><li>STM8 SWIM</li><li>T55xx</li><li>TDM audio</li><li>TLC5620</li><li class="on">USB Power Delivery</li></ul>
+    <p class="note center">We published this list, then a public random number picked. The chip design did not change, and sigrok, an outside tool, reads each one back. <a href="https://github.com/Het-Bhavsar/tessera/blob/main/blind/README.md">Rules, draw and results</a></p>
+  </div>
+</section>
+
 <section class="white" id="proof">
   <div class="wrap">
     <div class="head">
       <h2>Tested before it is made.</h2>
     </div>
     <div class="stats">
-      <div><b>22</b><span>protocols running as programs</span></div>
-      <div><b>19</b><span>of them added after the chip design was finished</span></div>
-      <div><b>62.1<small> MHz</small></b><span>top speed in the worst case (it runs at 60)</span></div>
-      <div><b>56 / 56</b><span>tests pass on the chip netlist after layout</span></div>
+      <div><b>30</b><span>protocols running as programs</span></div>
+      <div><b>27</b><span>of them added after the chip design was finished</span></div>
+      <div><b>62.5<small> MHz</small></b><span>top speed in the worst case (it runs at 60)</span></div>
+      <div><b>65 / 65</b><span>tests pass on the chip netlist after layout</span></div>
     </div>
     <div class="status">
       <div><h4>Simulation and final netlist</h4><p>Python model and Verilog compared on every clock tick, formal proofs, and the same tests on the netlist after layout. Each protocol is checked by a separate decoder written from its own specification.</p><p class="state done">Done</p></div>
-      <div><h4>FPGA board</h4><p>The same design runs on a Vicharak Vaaman board at 60 MHz, the chip's own clock. 13 protocol demos pass on its pins, recorded with a logic analyzer, and so do a real USB-serial adapter and two real CAN transceivers. One processor is reprogrammed while the other two keep running.</p><p class="state done">Running at 60 MHz</p></div>
+      <div><h4>FPGA board</h4><p>The previous version of the chip runs on a Vicharak Vaaman board at 60 MHz, the chip's own clock. 13 protocol demos pass on its pins, recorded with a logic analyzer, and so do a real USB-serial adapter and two real CAN transceivers. One processor is reprogrammed while the other two keep running. The current version is next.</p><p class="state done">Running at 60 MHz</p></div>
       <div><h4>Real silicon</h4><p>About four designs from the competition are made on the March 2027 run.</p><p class="state later">If selected</p></div>
     </div>
     <div class="protos" id="protos"></div>
-    <p class="fine">Reports: <a href="https://github.com/Het-Bhavsar/tessera/blob/main/docs/line-code-atlas.md">Line Code Atlas</a>, <a href="https://github.com/Het-Bhavsar/tessera/blob/main/docs/reports/simulation-2026-12-21.md">simulation and gate level</a>, <a href="https://github.com/Het-Bhavsar/tessera/blob/main/fpga/vaaman/bringup/reports/2026-12-21-48mhz.md">FPGA bring-up</a>, <a href="https://github.com/Het-Bhavsar/tessera/blob/main/fpga/vaaman/capture/reports/2026-12-21-48mhz/capture_report.md">FPGA protocol captures</a>, <a href="https://github.com/Het-Bhavsar/tessera/blob/main/docs/verification.md">all checks</a>.</p>
+    <p class="fine">Reports: <a href="https://github.com/Het-Bhavsar/tessera/blob/main/docs/line-code-atlas.md">Line Code Atlas</a>, <a href="https://github.com/Het-Bhavsar/tessera/blob/main/linux/README.md">Linux tests</a>, <a href="https://github.com/Het-Bhavsar/tessera/blob/main/hunt/README.md">bug hunter</a>, <a href="https://github.com/Het-Bhavsar/tessera/blob/main/docs/reports/simulation-2026-12-21.md">simulation and gate level</a>, <a href="https://github.com/Het-Bhavsar/tessera/blob/main/fpga/vaaman/bringup/reports/2026-12-21-48mhz.md">FPGA bring-up</a>, <a href="https://github.com/Het-Bhavsar/tessera/blob/main/fpga/vaaman/capture/reports/2026-12-21-48mhz/capture_report.md">FPGA protocol captures</a>, <a href="https://github.com/Het-Bhavsar/tessera/blob/main/docs/verification.md">all checks</a>.</p>
   </div>
 </section>
 </main>
@@ -680,7 +705,11 @@ const MATRIX = [
   ["MIDI", "musical instruments", "some", "A UART that can make 31,250 baud"], ["LIN", "car body electronics", "some", "A UART with break support"],
   ["Modbus RTU", "industrial equipment", "some", "A UART plus software for the CRC and gaps"], ["SMBus", "battery and power chips", "some", "An I2C block; error checking on some"],
   ["I2S", "digital audio", "some", "With an I2S block"], ["MDIO", "Ethernet PHY registers", "some", "With an Ethernet block"],
-  ["Wiegand", "door card readers", "sw", "Software only"], ["DHT22", "temperature and humidity sensors", "sw", "Software only"]
+  ["Wiegand", "door card readers", "sw", "Software only"], ["DHT22", "temperature and humidity sensors", "sw", "Software only"],
+  ["USB Power Delivery", "USB-C chargers", "some", "With a USB-C power block"], ["HDMI-CEC", "TVs and players", "some", "With a CEC block"],
+  ["S/PDIF", "digital audio", "some", "With an audio block"], ["AC'97", "PC sound chips", "some", "With an AC'97 block"],
+  ["Microwire", "small EEPROMs", "some", "An SPI block, with workarounds"], ["AUD", "Renesas debug trace", "sw", "Software only"],
+  ["Commodore IEC", "C64 disk drives", "sw", "Software only"], ["Morse", "radio", "sw", "Software only"]
 ];
 const ICON = { yes: "✓", some: "◐", sw: "✕" };
 document.querySelector("#matrix tbody").innerHTML = MATRIX.map(([n, u, st, t]) =>
@@ -713,7 +742,9 @@ document.getElementById("protos").innerHTML = [
   ["10BASE-T", "Ethernet"], ["WS2812", "LED strips"], ["DMX512", "stage lighting"], ["1-Wire", "temperature sensors"],
   ["DALI", "building lighting"], ["NEC infrared", "TV remotes"], ["MIDI", "musical instruments"], ["LIN", "car body electronics"],
   ["Modbus RTU", "industrial equipment"], ["SMBus", "battery and power chips"], ["I2S", "digital audio"], ["MDIO", "Ethernet PHY registers"],
-  ["Wiegand", "door card readers"], ["DHT22", "temperature and humidity"], ["Ten line codings", "and 139,808 tested in the atlas"]
+  ["Wiegand", "door card readers"], ["DHT22", "temperature and humidity"], ["USB Power Delivery", "USB-C chargers"], ["HDMI-CEC", "TVs and players"],
+  ["S/PDIF", "digital audio"], ["AC'97", "PC sound chips"], ["Microwire", "small EEPROMs"], ["AUD", "Renesas debug trace"],
+  ["Commodore IEC", "C64 disk drives"], ["Morse", "radio"], ["Ten line codings", "and 139,808 tested in the atlas"]
 ].map(([a, b]) => `<p><b>${a}</b> <span>${b}</span></p>`).join("");
 
 /* ---------- 3D story ---------- */

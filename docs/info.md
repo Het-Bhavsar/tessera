@@ -7,14 +7,21 @@ the engines then speak wire protocols on the pins. No protocol is hard-wired:
 - **When** bits move: `WAITT` waits for an absolute time, so edges land on an exact clock grid.
 - **How** bits look on the wire: a line coder driven by a 16-bit table (NRZ, NRZI, Manchester,
   differential Manchester, biphase-mark, Miller) with programmable bit stuffing (USB, HDLC, CAN).
-- **Whether** bits are intact: a CRC unit with any width (1-32), polynomial, init, reflection and xor-out.
+- **Whether** bits are intact: a CRC unit with any width (1-32), polynomial, init, reflection and optional inversion.
 - **What** bits mean: firmware in Tessera assembly (see `sdk/tessera/programs/` in the repo).
+
+Each engine has 1 KB of memory for its program and its data, can rewrite its own configuration, and can
+pass words to another engine inside the chip. So once loaded, the chip can work with no host: as an I2C
+EEPROM, an SPI flash, a logger that reads an I2C sensor and prints to a UART, a USB mouse, or a 10BASE-T station
+that answers ping (RTL and gate level; the last two also against a Linux kernel, RTL).
 
 Shown in simulation (RTL and gate level, no silicon yet): UART, SPI host and target (modes 0-3),
 I2C (reads, repeated START, clock stretching), JTAG, SWD, PS/2 device and host (with commands),
 CAN 2.0A frames with arbitration and ACK, USB low/full-speed packets and 10BASE-T frames, sent
 and received (logic level), CRC-5/8/15/16/32. Also WS2812 LEDs, DMX512,
-1-Wire, DALI and NEC infrared (DALI and NEC at 1/20 time scale in RTL and gate level).
+1-Wire, DALI and NEC infrared (DALI and NEC at 1/20 time scale in RTL and gate level), MIDI, LIN, Modbus RTU,
+SMBus, I2S, MDIO, Wiegand and DHT22. Eight more were picked by a public random number and run in RTL, read by
+sigrok: S/PDIF, AUD, Morse, AC'97, Microwire, USB Power Delivery (sending), Commodore IEC and HDMI-CEC.
 
 Host SPI (v2): mode 0, SCK at most clk/8 (7.5 MHz), MSB first, 40-bit frames: `{rw, addr[6:0]}` then
 32 data bits (rw = 1 for write; on a read the chip returns data on MISO). During the command byte MISO

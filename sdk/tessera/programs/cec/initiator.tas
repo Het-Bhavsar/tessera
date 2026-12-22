@@ -1,0 +1,61 @@
+; HDMI-CEC initiator: one open-drain wire, 2.4 ms per bit, every byte acknowledged. Waits until the bus
+; has been free for 7 bit times, sends the start bit, then byte by byte. What is on the wire is read
+; back 1.05 ms into every bit, so the host sees the acknowledge and any other sender.
+; Word: [31:24] byte, [23] end of message, [22] 1 (the acknowledge bit is left to the other side),
+; [21] the acknowledge level that means "go on" (0; 1 for a broadcast), [20] end of message again.
+; Each byte sent pushes ten bits as read: byte, end of message, acknowledge. After a wrong acknowledge the
+; rest of the message is thrown away.
+; Needs: TICK (clocks per 50 us: 3000).
+; Config: SET, OUT and IN base = JMP_PIN = the CEC pin, both shifts left, ODMASK = PINMASK = the pin.
+
+        set pins, 1
+        set pindirs, 1
+msg:    pull block
+free:   set y, 335              ; 16.8 ms
+        set t, TICK
+f:      waitt TICK
+        jmp pin, high
+        jmp free
+high:   jmp y--, f
+        set pins, 0             ; start bit: 3.7 ms low, 0.8 ms high
+        set y, 73
+s1:     waitt TICK
+        jmp y--, s1
+        set pins, 1
+        set y, 15
+s2:     waitt TICK
+        jmp y--, s2
+byte:   set x, 9
+bit:    set pins, 0
+        set y, 11               ; 0.6 ms
+b1:     waitt TICK
+        jmp y--, b1
+        out pins, 1             ; a 1 lets go here, a 0 stays low
+        set y, 8                ; 1.05 ms
+b2:     waitt TICK
+        jmp y--, b2
+        in pins, 1
+        set y, 8                ; 1.5 ms
+b3:     waitt TICK
+        jmp y--, b3
+        set pins, 1
+        set y, 17               ; 2.4 ms
+b4:     waitt TICK
+        jmp y--, b4
+        jmp x--, bit
+        mov x, isr
+        push block
+        and x, 1
+        out y, 1
+        jmp x!=y, drop
+        out x, 1
+        jmp !x, more
+        jmp msg
+more:   pull block
+        jmp byte
+drop:   out x, 1                ; not acknowledged: skip to the end of this message
+        jmp !x, skip
+        jmp msg
+skip:   pull block
+        out null, 11
+        jmp drop

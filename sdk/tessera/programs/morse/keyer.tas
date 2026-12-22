@@ -1,0 +1,44 @@
+; Morse keyer: text in, key line out, timed by ITU-R M.1677: dot 1 unit, dash 3, gaps 1, 3 and 7.
+; A character is a word 0-63 = ASCII - 32 (space to _). TABLE has one byte each: elements from bit 0 up,
+; 0 = dot, 1 = dash, then a 1 that marks the end; 0 = no such character, taken as a space.
+; Needs: MS (length of a unit in milliseconds: 60 = 20 words a minute), TICK (clocks per ms, <= 65535).
+; Config: SET base = key pin (count 1), OUT shift right, JMP_PIN = 30 (TX FIFO empty).
+
+        set pins, 0
+        set pindirs, 1
+next:   jmp pin, idle
+        jmp char
+idle:   wait 1 txready          ; nothing was waiting: start a fresh time grid
+        set t, TICK
+char:   pull block
+        mov y, osr
+        and y, 63
+        ldb x, [y + TABLE * 4]
+        mov osr, x
+        set y, 3                ; space: 4 more units after the 3 that ended the letter
+        jmp !x, gap
+el:     out x, 1
+        set y, 0
+        jmp !x, on
+        set y, 2
+on:     set pins, 1
+hi:     set x, MS - 1
+h:      waitt TICK
+        jmp x--, h
+        jmp y--, hi
+        set pins, 0
+        set x, MS - 1
+l:      waitt TICK
+        jmp x--, l
+        mov x, osr
+        set y, 1
+        jmp x!=y, el
+        set y, 1                ; letter done: 2 more units
+gap:    set x, MS - 1
+g:      waitt TICK
+        jmp x--, g
+        jmp y--, gap
+        jmp next
+
+.org 48
+TABLE:

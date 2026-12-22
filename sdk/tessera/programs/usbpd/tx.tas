@@ -1,0 +1,73 @@
+; USB Power Delivery messages on a CC wire: 64-bit preamble, start of packet, 4b5b symbols, CRC-32,
+; end of packet, in biphase-mark code at 300 kbit/s. The line coder does the biphase-mark, the CRC unit the
+; checksum, a 16-byte table the 4b5b. The wire is driven only during a message.
+; First word: number of 16-bit halves (header 1, each data object 2) - 1; then one word per half.
+; Config: line coder biphase-mark, LC_DIV = 100 at 60 MHz; SET base = the CC pin (count 1, for its
+; direction); OUT shift right; CRC-32 as for Ethernet.
+
+.define LEFT 72
+.define RET 73
+
+        set pindirs, 0
+        lc on
+next:   pull block
+        mov x, osr
+        st [LEFT], x
+        crcinit
+        set pindirs, 1
+        set x, 0xAAAA
+        set xhi, 0xAAAA         ; 0, 1, 0, 1 ...
+        mov osr, x
+        out line, 32
+        mov osr, x
+        out line, 32
+        set x, (0x18 | 0x18 << 5 | 0x18 << 10 | 0x11 << 15) & 0xFFFF
+        set xhi, 0x11 >> 1                      ; Sync-1, Sync-1, Sync-1, Sync-2
+        mov osr, x
+        out line, 20
+half:   pull block
+        mov x, osr
+        out crc, 16
+        set y, again
+        jmp sym4
+again:  ld x, [LEFT]
+        jmp !x, sum
+        sub x, 1
+        st [LEFT], x
+        jmp half
+sum:    mov x, crc
+        and x, 0xFFFF
+        set y, sum2
+        jmp sym4
+sum2:   mov x, crc
+        shr x, 16
+        set y, eop
+        jmp sym4
+eop:    set x, 0x0D             ; EOP, and one more bit cell whose first edge closes the last bit
+        mov osr, x
+        out line, 6
+        wait 1 lcidle
+        lc flush                ; low for more than 1 us, then let go
+        set t, 100
+        waitt 0
+        set pindirs, 0
+        lc on
+        jmp next
+
+; four symbols for the 16 bits in x, low nibble first; go on at y
+sym4:   st [RET], y
+        set y, 0
+        set yhi, 1
+        or x, y                 ; end marker
+nib:    mov y, x
+        and y, 15
+        ldb osr, [y + SYM * 4]
+        out line, 5
+        shr x, 4
+        set y, 1
+        jmp x!=y, nib
+        ld y, [RET]
+        mov pc, y
+
+.org 76
+SYM:    .bytes 0x1E,0x09,0x14,0x15, 0x0A,0x0B,0x0E,0x0F, 0x12,0x13,0x16,0x17, 0x1A,0x1B,0x1C,0x1D

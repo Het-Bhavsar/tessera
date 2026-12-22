@@ -18,8 +18,9 @@ built through Tiny Tapeout on IHP 130 nm SG13CMOS5L. Read this whole file before
 ## 2. Our differentiator (do not dilute it)
 
 Every layer is programmable: timing (absolute-time I/O), line coding (a table-driven line coder),
-integrity (parameterized CRC) and framing (firmware). The strongest rival (Wirelingo) has a fixed
-line-coding menu; ours is a table, so new codings need no RTL change. Protect this in every decision.
+integrity (parameterized CRC) and framing (firmware). Other entries have programmable
+line coding too (Linecraft, Camaleon): never claim to be first or only. Ours is a 16-bit table small enough to test
+every entry of (docs/line-code-atlas.md). Protect this in every decision.
 Never cut: line coder, CRC, timebase. Cut order if area/timing fails: trace buffer, dual-edge sampling,
 indexed FIFO access, 4th engine, byte-compare instruction.
 
@@ -28,7 +29,7 @@ indexed FIFO access, 4th engine, byte-compare instruction.
 | Item | Value |
 |---|---|
 | Process / flow | IHP SG13CMOS5L via Tiny Tapeout `ttihp27a` (GitHub Action `TinyTapeout/tt-gds-action@ttihp27a`, `pdk: ihp-sg13cmos5l`), LibreLane |
-| Area | 8x4 tiles = 1724.16 × 710.64 µm (1.225 mm²). LibreLane (AREA 0), CI d15e68f: 0.683 mm² of standard cells + 0.148 mm² SRAM (3 macros), 68.8 % utilization (74 % did not place: decisions.md 21 Dec); slow corner 62.1 MHz; 0.25 mV static IR drop (`flow/irdrop.sh`). Keep SYNTH_STRATEGY AREA 0; DELAY 4 does not fit |
+| Area | 8x4 tiles = 1724.16 × 710.64 µm (1.225 mm²). LibreLane (AREA 0), CI bd39b2a: 0.690 mm² of standard cells + 0.148 mm² SRAM (3 macros), 69.4 % utilization (74 % did not place: decisions.md 21 Dec); slow corner 62.5 MHz; 0.31 mV static IR drop (`flow/irdrop.sh`). Keep SYNTH_STRATEGY AREA 0; DELAY 4 does not fit |
 | Core supply | 1.2 V only |
 | Pins | 8 in (`ui_in`), 8 out (`uo_out`), 8 bidir (`uio_in/uio_out/uio_oe`), plus `clk`, `rst_n`, `ena`. No analog pads. Host link ui[2:0]/uo[0]; quad link (HOSTCFG) also ui[7:5]/uo[7:5] |
 | I/O | 3.3 V on the demo board; ~10 ns pad round trip and ~66 MHz max toggle are **estimates** (no silicon yet) |
@@ -52,7 +53,7 @@ indexed FIFO access, 4th engine, byte-compare instruction.
 - Registered outputs to pins where possible. Keep the pin crossbar registered (timing).
 - Budget about 14 ns of logic per stage at 60 MHz. Retime CRC and line-coder outputs.
 - SRAM: tie `A_DLY` high; tie off BIST ports. Its output goes into the instruction register (IR) only: never put SRAM data straight into execute logic (5.5 ns clock-to-out at the slow corner).
-- Cycle rules are part of the ISA (docs/isa.md): jmp / out pc / mov pc take 2 clocks taken or not. Keep timing data-independent.
+- Cycle rules are part of the ISA (docs/isa.md): jmp / out pc / mov pc take 2 clocks taken or not, ld / st take 3. Keep timing data-independent.
 - No vendor primitives in `src/` (FPGA-only wrappers go in `fpga/`).
 - Parameters for sizes (engines, FIFO depth, program words) so the cut list is a parameter change.
 - Must pass: `verilator --lint-only -Wall` with no warnings (add targeted lint_off only with a comment why).

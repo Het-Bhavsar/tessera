@@ -17,8 +17,9 @@ decoder), **whether the frame is intact** (a parameterised CRC unit) and **what 
 | Input synchronisers | `sync2.v` | Two flops on every pin and on the host SPI lines before any logic reads them |
 | Timebase | `timebase.v` | 32-bit clock counter shared by every engine (wraps every ~71.6 s at 60 MHz) |
 | Host port | `host_spi.v` | SPI target, mode 0, SCK up to clk/8; 40-bit frames; returns a FIFO status byte in every frame and gates each push/pop on it (v2, 18 Dec); optional quad mode, 4 lanes each way, 10 SCK periods per frame (VERSION 5, 20 Dec) |
-| Engine × 3 (`NENG`) | `engine.v` | One 32-bit instruction per clock (jumps 2), X/Y/ISR/OSR/T registers, side-set and delay, 2-word TX FIFO and an RX FIFO of 16 words on engine 0, 4 on engines 1-2 (since 21 Dec), absolute-time `waitt`, edge `stamp` |
-| Program memory | `imem.v`, `sram_bb.v` | One IHP 256 × 32 SRAM per engine; its output goes only into the instruction register |
+| Engine × 3 (`NENG`) | `engine.v` | One 32-bit instruction per clock (jumps 2, loads and stores 3), X/Y/ISR/OSR/T registers, side-set and delay, 2-word TX FIFO and an RX FIFO of 16 words on engine 0, 4 on engines 1-2 (since 21 Dec), absolute-time `waitt`, edge `stamp` |
+| Program and data memory | `imem.v`, `sram_bb.v` | One IHP 256 × 32 SRAM per engine, one port, byte writes; its output goes only into the instruction register, which also holds a loaded word for one clock |
+| Engine links | `tt_um_tessera_het.v` | A small mover that carries words from one engine's RX FIFO to another's TX FIFO (LINK register), using the read-back bus and the host port's data register when the host does not |
 | Line coder | `linecoder.v` | Each data bit becomes 1-4 chips from a 16-bit table indexed by {previous bit, bit}; absolute or toggle mode; idle level; differential pair; bit stuffing after N ones (USB, HDLC) or N equal bits (CAN) |
 | Line decoder | `linedec.v` | The same table read backwards: clock recovery (chip phase restarts on every edge), destuffing, end of frame, error flags, CRC tap |
 | CRC unit | `crc_unit.v` | Width 1-32, any polynomial, init, reflected output, xor-out; fed by the engine or tapped from the coder/decoder (data bits only, never stuff bits) |
@@ -46,16 +47,16 @@ line decoder → `in line, n` → ISR → RX FIFO → host.
 The host port uses `ui[0]` SCK, `ui[1]` CS_N, `ui[2]` MOSI and `uo[0]` MISO; every other pin is free for
 protocols. Pin groups are a base and a count and do not wrap past pin 23.
 
-## Physical design (CI layout, commit `d15e68f`)
+## Physical design (CI layout, commit `bd39b2a`)
 
 | | |
 |---|---|
 | Die | 8 × 4 Tiny Tapeout tiles, 1724.16 × 710.64 µm, IHP SG13CMOS5L |
-| Standard cells | 0.683 mm², 68.8 % utilization (synthesis for area: `SYNTH_STRATEGY AREA 0`) |
+| Standard cells | 0.690 mm², 69.4 % utilization (synthesis for area: `SYNTH_STRATEGY AREA 0`) |
 | SRAM | 3 × 256 × 32 IHP macros, 0.148 mm², along the bottom edge |
-| Timing | 60 MHz signed off at every corner: 62.1 MHz worst (1.08 V, 125 °C), 99.2 MHz typical, 152.5 MHz fast |
-| Sign-off | 0 DRC, LVS clean, 0 antenna violations, Tiny Tapeout precheck passes; gate-level tests pass on the routed netlist |
-| IR drop | 0.25 mV worst (static, vectorless): [reports/irdrop.md](reports/irdrop.md) |
+| Timing | 60 MHz signed off at every corner: 62.5 MHz worst (1.08 V, 125 °C), 100.1 MHz typical, 151.1 MHz fast |
+| Sign-off | 0 DRC, LVS clean, 0 antenna violations, Tiny Tapeout precheck passes; gate-level tests on this netlist: 65 pass, 0 fail |
+| IR drop | 0.31 mV worst (static, vectorless): [reports/irdrop.md](reports/irdrop.md) |
 
 ![Placement by block](images/floorplan.png)
 

@@ -59,7 +59,12 @@ module host_spi (
     output reg  [31:0] reg_wdata,
     output reg         reg_we,
     output reg         reg_re,      // one-cycle pulse: parent must present reg_rdata next cycle
-    input  wire [31:0] reg_rdata
+    input  wire [31:0] reg_rdata,
+    // Engine links borrow reg_wdata as their holding register (saves 32 flops and the FIFO input
+    // muxes). A host word arriving in the same clock wins: the parent must check wdata_load.
+    output wire        wdata_load,
+    input  wire        lk_we,
+    input  wire [31:0] lk_wdata
 );
 
   reg        sck_d, cs_d;
@@ -77,6 +82,8 @@ module host_spi (
   wire [5:0] step     = q ? 6'd4 : 6'd1;                   // bits per SCK edge
   wire [3:0] lanes_in = {mosi_q, mosi};
   wire [7:0] cmd_full = q ? {cmd_sr[3:0], lanes_in} : {cmd_sr[6:0], mosi};
+
+  assign wdata_load = ~cs_n & sck_rise & rw & (bit_cnt == 6'd40 - step);
 
   assign miso   = ~cs_n & (q ? tx_sr[28] : tx_sr[31]);
   assign miso_q = (~cs_n & q) ? tx_sr[31:29] : 3'd0;
@@ -129,11 +136,13 @@ module host_spi (
           end
         end else if (bit_cnt < 6'd40) begin
           rx_sr <= q ? {rx_sr[26:0], lanes_in} : {rx_sr[29:0], mosi};
-          if (bit_cnt == 6'd40 - step && rw) begin
-            reg_wdata <= q ? {rx_sr[27:0], lanes_in} : {rx_sr[30:0], mosi};
-            reg_we    <= 1'b1;
-          end
         end
+      end
+      if (wdata_load) begin
+        reg_wdata <= q ? {rx_sr[27:0], lanes_in} : {rx_sr[30:0], mosi};
+        reg_we    <= 1'b1;
+      end else if (lk_we) begin
+        reg_wdata <= lk_wdata;
       end
     end
   end

@@ -57,6 +57,8 @@ with an emulated 24 MS/s analyzer (this runs in CI on every push).
 | Wiegand | `capture`: `wiegand` | pass | not run yet |
 | Naming an unknown line code, then receiving it | `capture`: `identify_fm0` | pass | not run yet: needs a jumper `uo[1]` to `ui[3]` |
 | SPI target, JTAG, SWD, PS/2, 1-Wire, DALI, SMBus, DHT22 | none yet: each needs a device on the far end | - | - |
+| **USB mouse, plugged into a real computer** | [`parts/usb_mouse.py`](vaaman/parts/usb_mouse.py): the wiring and what to send back are at the top of the file | pass | **not run yet**: needs a bitstream of the ISA v1 design, a cut USB cable and 4 resistors |
+| **Bug hunt** | [`parts/hunt.py`](vaaman/parts/hunt.py): two pull-up resistors, no other part; or a real 24C02 | pass | **not run yet**: needs a bitstream of the ISA v1 design |
 | USB full speed, 10BASE-T | none yet: a 24 MS/s analyzer cannot resolve them | - | - |
 
 ## Run it
@@ -73,6 +75,7 @@ python3 fpga/vaaman/bringup/smoke.py --port /dev/ttyACM0 --mhz 60 --jumper
 python3 fpga/vaaman/capture/run.py   --port /dev/ttyACM0 --mhz 60
 python3 fpga/vaaman/capture/run.py   --port /dev/ttyACM0 --mhz 60 --only line_fm0 line_miller midi lin_frame modbus_request i2s wiegand
 python3 fpga/vaaman/bringup/stress.py --port /dev/ttyACM0 --mhz 60
+python3 fpga/vaaman/parts/usb_mouse.py --port /dev/ttyACM0 --mhz 60     # read its first lines before wiring
 ```
 
 Building the bitstream, the pin plan and loading it are in [`vaaman/README.md`](vaaman/README.md).

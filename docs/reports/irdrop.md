@@ -4,7 +4,15 @@ Made with `PDK_ROOT=... flow/irdrop.sh runs/wokwi` on the `GDS_logs` artifact of
 (LibreLane 3.1.0rc1 container, OpenROAD PDNSim, IHP PDK e73adb4). Inputs: final DEF, extracted
 SPEF, the corner's standard-cell and SRAM liberty files.
 
-**Current layout, commit `d15e68f`** (CI run 50731025964, 21 Dec 2026):
+**ISA v1 layout, commit `bd39b2a`** (CI run 50942193142, 22 Dec 2026):
+
+| Corner | Supply | Total power | Worst VPWR drop | Worst VGND bounce |
+|---|---|---|---|---|
+| typical, 25 °C | 1.20 V | 23.0 mW | 0.27 mV (0.02 %) | 0.20 mV |
+| fast, −40 °C | 1.32 V | 28.8 mW | 0.31 mV (0.02 %) | 0.22 mV |
+| slow, 125 °C | 1.08 V | 18.4 mW | 0.24 mV (0.02 %) | 0.17 mV |
+
+**ISA v0 layout, commit `d15e68f`** (CI run 50731025964, 21 Dec 2026):
 
 | Corner | Supply | Total power | Worst VPWR drop | Worst VGND bounce | Lowest supply at any cell |
 |---|---|---|---|---|---|

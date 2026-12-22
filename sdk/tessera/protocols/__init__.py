@@ -1265,7 +1265,7 @@ class NecRx(Driver):
         return [self.decode(w) for w in self.dev.drain(self.eng, n, tries=tries)]
 
 
-__all__ = ["UartTx", "UartRx", "SpiHost", "I2cHost", "I2cBus", "SpiTarget", "JtagHost", "SwdHost", "Ps2Device", "Ps2Host", "CanTx", "CanRx", "UsbTx", "UsbRx", "EthTx", "EthRx", "Crc", "LineTx", "LineRx", "Ws2812", "DmxTx", "DmxRx", "OneWire", "Dali",
+__all__ = ["UartTx", "UartRx", "SpiHost", "I2cHost", "I2cBus", "SpiTarget", "JtagHost", "SwdHost", "Ps2Device", "Ps2Host", "CanTx", "CanRx", "UsbTx", "UsbRx", "UsbDevice", "EthTx", "EthRx", "IpEcho", "Crc", "LineTx", "LineRx", "Ws2812", "DmxTx", "DmxRx", "OneWire", "Dali",
            "NecTx", "NecRx"]
 
 
@@ -1683,3 +1683,311 @@ class EdgeCapture(Driver):
                 out += self.dev.drain(self.eng, 1, tries=quiet)
             except TesseraError:
                 return out
+
+
+# ---------------- added 22 Dec 2026: programs that need the data memory and links of ISA v1
+
+class I2cEeprom(Driver):
+    """The chip as an I2C EEPROM (24C02 style, 256 bytes) on its own: after `__init__` no host
+    access is needed. The contents are the engine's memory words 128-191."""
+
+    program = "emulate/i2c_eeprom.tas"
+    DATA_WORD = 128
+
+    def __init__(self, dev, eng, sda, addr=0x50, contents=b""):
+        super().__init__(dev, eng)
+        self.dev.load(eng, self.program, ADDR=addr)
+        dev.load_data(eng, self.DATA_WORD, bytes(contents).ljust(256, b"\xff"))
+        dev.configure(eng, **self.regs(sda))
+        self._start()
+
+    @staticmethod
+    def regs(sda):
+        """SDA on pin `sda`, SCL on the next pin."""
+        return dict(pin=pincfg(out_base=sda, out_count=1, set_base=sda, set_count=1, in_base=sda,
+                               jmp_pin=sda + 1),
+                    shift=shiftcfg(in_right=0, out_right=0), mask=1 << sda, od=1 << sda)
+
+
+class SpiFlash(Driver):
+    """The chip as a small SPI NOR flash (mode 0; commands 0x9F and 0x03) on its own. Contents:
+    768 bytes at addresses 256-1023."""
+
+    program = "emulate/spi_flash.tas"
+    BASE = 256
+
+    def __init__(self, dev, eng, mosi, miso, cs, jedec=(0xEF, 0x40, 0x10), contents=b""):
+        """SCK is the pin after MOSI."""
+        super().__init__(dev, eng)
+        dev.load(eng, self.program, CS=cs)
+        dev.load_data(eng, 63, bytes(jedec) + b"\0")
+        dev.load_data(eng, self.BASE // 4, bytes(contents).ljust(768, b"\xff"))
+        dev.configure(eng, **self.regs(mosi, miso, cs))
+        self._start()
+
+    @staticmethod
+    def regs(mosi, miso, cs):
+        return dict(pin=pincfg(out_base=miso, out_count=1, in_base=mosi, jmp_pin=cs),
+                    shift=shiftcfg(in_right=0, out_right=0), mask=1 << miso)
+
+
+class UsbDevice(Driver):
+    """A USB low-speed device (1.5 Mbit/s) on its own: after `__init__` the chip enumerates and
+    answers control requests from the engine's memory, with no host access. What the device is, is
+    data: `requests` maps the first four SETUP bytes (bmRequestType, bRequest, wValue) to the bytes
+    to answer (b"" = accept, nothing to send); every other request gets STALL. The default is a
+    three-button HID mouse. `pin` is D-, the next pin D+ (both bidirectional). Reports are words in
+    the TX FIFO, from `report` or from another engine over a link. Logic levels: the board needs
+    3.3 V signalling, series resistors and the 1.5 kohm pull-up on D-."""
+
+    program = "usb/device_ls.tas"
+    END = 245                   # the program's variables start here; the request table ends here
+    TOK, PID1 = 249, 254
+
+    MOUSE_REPORT = bytes.fromhex(           # three buttons, 5 bits of padding, X and Y (relative)
+        "05010902a10105091901290315002501950375018102950175058103"
+        "0501093009311581257f750895028106c0")
+
+    @classmethod
+    def mouse(cls, vid=0x1209, pid=0x0001, product="Tessera"):
+        """Requests of a HID boot mouse. 1209:0001 is the pid.codes number for private testing."""
+        def le(v):
+            return v.to_bytes(2, "little")
+        rep = cls.MOUSE_REPORT
+        device = bytes([18, 1, 0x10, 0x01, 0, 0, 0, 8]) + le(vid) + le(pid) + le(0x0100) + bytes([0, 1, 0, 1])
+        config = (bytes([9, 2, 34, 0, 1, 1, 0, 0x80, 50])               # 1 interface, bus powered, 100 mA
+                  + bytes([9, 4, 0, 0, 1, 3, 1, 2, 0])                  # HID, boot, mouse
+                  + bytes([9, 0x21, 0x11, 0x01, 0, 1, 0x22]) + le(len(rep))
+                  + bytes([7, 5, 0x81, 3, 3, 0, 10]))                   # endpoint 1 IN, 3 bytes, 10 ms
+        name = product.encode("utf-16-le")
+        return {(0x80, 6, 0x0100): device, (0x80, 6, 0x0200): config,
+                (0x80, 6, 0x0300): bytes([4, 3, 0x09, 0x04]),           # US English
+                (0x80, 6, 0x0301): bytes([2 + len(name), 3]) + name,
+                (0x81, 6, 0x2200): rep, (0x00, 9, 1): b"", (0x21, 10, 0): b""}
+
+    def __init__(self, dev, eng, pin, requests=None):
+        super().__init__(dev, eng)
+        bit = dev.clocks(1_500_000)
+        requests = self.mouse() if requests is None else requests
+        tab = self.END - 2 * len(requests)
+        n = len(dev.load(eng, self.program, BIT=bit, TAB=tab))
+        for word, data in self.image(requests, n):
+            dev.load_data(eng, word, data)
+        dev.configure(eng, **self.regs(pin, bit))
+        self._start()
+
+    @classmethod
+    def image(cls, requests, first):
+        """What goes into the engine's memory after the program (`first` words): [(word, bytes)]."""
+        tab = cls.END - 2 * len(requests)
+        blob, table = b"", b""
+        for (rtype, req, value), data in requests.items():
+            table += bytes([rtype, req]) + value.to_bytes(2, "little")
+            table += (first * 4 + len(blob) | len(data) << 16).to_bytes(4, "little")
+            blob += data
+        if first * 4 + len(blob) > tab * 4:
+            raise TesseraError(f"the descriptors need {len(blob)} bytes; {(tab - first) * 4} are free")
+        from ..decode import lsb_bits, usb_crc_bits
+        zero = [0] * 11
+        token = sum(b << i for i, b in enumerate(zero + usb_crc_bits(zero, 5)))
+        var = [0] * (256 - cls.END)
+        var[cls.TOK - cls.END], var[cls.PID1 - cls.END] = token, 0xC380
+        return [(first, blob), (tab, table + b"".join(v.to_bytes(4, "little") for v in var))]
+
+    @staticmethod
+    def regs(pin, bit):
+        return dict(pin=pincfg(set_base=pin, set_count=2, in_base=pin),
+                    shift=shiftcfg(in_right=0, out_right=1), mask=3 << pin,
+                    lc=lccfg("nrzi", pin, idle=1, diff=1, stuff_n=6, stuff_mode=0),
+                    lcdiv=bit | rxcfg(pin, eof_n=0),
+                    cpoly=0x8005, cinit=0xFFFF, ccfg=0x2F, cxor=0xFFFF)
+
+    @staticmethod
+    def report_word(buttons=0, dx=0, dy=0):
+        return 1 << 24 | (dy & 0xFF) << 16 | (dx & 0xFF) << 8 | buttons & 7
+
+    def report(self, buttons=0, dx=0, dy=0):
+        self.dev.push(self.eng, self.report_word(buttons, dx, dy))
+
+    @classmethod
+    def play(cls, dev, eng, to, moves):
+        """Engine `eng` plays (buttons, dx, dy) moves from its memory, over and over, into the USB
+        engine `to`: the mouse moves with no host computer. The PC's polling sets the pace."""
+        dev.load(eng, "standalone/player.tas", COUNT=len(moves), SCRIPT=64, PERIOD=1)
+        dev.load_data(eng, 64, b"".join(cls.report_word(*m).to_bytes(4, "little") for m in moves))
+        dev.link({eng: to})
+        Driver(dev, eng)._start()
+
+
+class IpEcho(Driver):
+    """A 10BASE-T station on its own: after `__init__` one engine answers ARP requests, ping and
+    UDP echo (port 7) for its address and sends the link pulses, with no host access. Frames up
+    to MAX bytes (FCS included). `tx` is TD+, the next pin TD-; `rx` is RD (high = positive).
+    Logic level: a real link needs a line driver, a receiver and magnetics."""
+
+    program = "eth/ip_echo.tas"
+    MAX = 296
+    DATA, BUF = 152, 181
+
+    def __init__(self, dev, eng, tx, rx, mac, ip, nlp_interval=960_000):
+        super().__init__(dev, eng)
+        dev.load(eng, self.program, DATA=self.DATA, BUF=self.BUF, MAX=self.MAX)
+        dev.load_data(eng, self.DATA, self.image(tx, rx, mac, ip, nlp_interval))
+        dev.configure(eng, **self.regs(tx, rx))
+        self._start()
+
+    @staticmethod
+    def _pins(tx, rx, jmp):
+        return pincfg(set_base=tx, set_count=2, in_base=rx, jmp_pin=jmp)
+
+    @classmethod
+    def image(cls, tx, rx, mac, ip, nlp_interval=960_000):
+        """The words after the program: constants, variables and the two lists of pieces."""
+        mac, ip = bytes(mac), bytes(ip)
+        assert len(mac) == 6 and len(ip) == 4
+        f, me = cls.BUF * 4 + 2, cls.DATA * 4 + 2
+
+        def piece(at, n):
+            return at | (n - 1) << 16
+        # ARP reply: to the asker, from us; the fixed fields; "reply" (the bytes 0, 2 in the last
+        # word); our addresses; the asker's; the padding as it came
+        oper = (cls.DATA + 28) * 4
+        arp = [piece(f + 6, 6), piece(me, 6), piece(f + 12, 8), piece(oper, 2), piece(me, 6),
+               piece(f + 38, 4), piece(f + 22, 10), piece(f + 42, 18), 0]
+        ipl = [piece(f + 6, 6), piece(me, 6), piece(f + 12, 14), piece(f + 30, 4), piece(f + 26, 4),
+               0, 0]                         # LAST, written for every frame; end of the list
+        words = [int.from_bytes(b"\0\0" + mac[:2], "little"), int.from_bytes(mac[2:], "little"),
+                 int.from_bytes(ip, "little"), 0x55555555, 0xD5555555, EthRx.RESIDUE,
+                 int.from_bytes(bytes([6, 4, 0, 1]), "little"), nlp_interval,
+                 cls._pins(tx, rx, 27), cls._pins(tx, rx, 24), 0, 0] + arp + ipl + [0x0200]
+        assert len(words) == cls.BUF - cls.DATA
+        words.append(0)                      # the two bytes before a frame: compared as 0, 0, and
+                                             # memory powers up random
+        return b"".join(w.to_bytes(4, "little") for w in words)
+
+    @classmethod
+    def regs(cls, tx, rx):
+        c = crc_regs("CRC-32/ISO-HDLC")
+        return dict(pin=cls._pins(tx, rx, 27), shift=shiftcfg(in_right=0, out_right=1),
+                    lc=lccfg("manchester", tx, idle=0, diff=1),
+                    lcdiv=3 | rxcfg(rx, align=1, eof_n=4), mask=3 << tx,
+                    cpoly=c["cpoly"], cinit=c["cinit"], ccfg=c["ccfg"], cxor=c["cxor"])
+
+
+class AutoRateRx(Driver):
+    """Receive a line code at a bit rate nobody gave: the engine times the preamble and writes
+    its own LC_DIV. `per`: chips from one rising preamble edge to the next (2, 4 or 8).
+    receive(n) returns (clocks per chip, words)."""
+
+    program = "line/autorate_rx.tas"
+
+    def __init__(self, dev, eng, pin, code="manchester", per=2, align=1, eof_n=3, idle=0):
+        super().__init__(dev, eng)
+        dev.load(eng, self.program, **self.defines(pin, per, align, eof_n))
+        dev.configure(eng, **self.regs(pin, code, idle))
+        self._start()
+
+    @staticmethod
+    def defines(pin, per, align, eof_n):
+        return dict(PER=per, LOG=(8 * per).bit_length() - 1, RXCFG=rxcfg(pin, align=align, eof_n=eof_n))
+
+    @staticmethod
+    def regs(pin, code, idle=0):
+        return dict(pin=pincfg(in_base=pin), side=sidecfg(edge_pin=pin), shift=shiftcfg(in_right=1),
+                    lc=lccfg(code, 31, idle=idle))
+
+    def receive(self, nwords):
+        got = self.dev.drain(self.eng, nwords + 1)
+        return got[0], got[1:]
+
+
+class BugHunter:
+    """Finds a bug in a real I2C memory and shrinks it to the fewest steps, inside the chip.
+
+    Engine `mind` runs debug/hunt_i2c.tas: random traffic, its own copy of what the memory should
+    hold, and the shrinking. Engine `hands` runs i2c/host.tas unchanged. The LINK register joins
+    them. After `__init__` the host has nothing to do until `found()`.
+
+    The memory under test must be readable and writable at addresses 0-15 (they are overwritten).
+    `page` is its write page (256 = no page limit), `poll` how often to ask again while it is busy
+    writing (0 for RAM and FRAM; an EEPROM needs its write time divided by about 10 SCL clocks).
+    Pins: `sda`, SCL on the next one, `trigger` rises at the wrong byte."""
+
+    program = "debug/hunt_i2c.tas"
+    REPORT_WORD = 216
+    FOUND, REPORT = 1, 2                            # event lines 0 and 1
+
+    def __init__(self, dev, sda, trigger, addr7=0x50, page=256, steps=28, poll=0, seed=1, hz=400_000,
+                 mind=0, hands=1):
+        if not 1 <= steps <= 28:
+            raise ValueError("1 to 28 steps per case")
+        self.dev, self.mind, self.hands, self.n = dev, mind, hands, 4 + steps
+        self.routes = {mind: hands, hands: mind}
+        dev.load(hands, I2cBus.program, H=dev.clocks(2 * hz))
+        dev.configure(hands, **I2cBus.regs(sda, sda + 1))
+        dev.load(mind, self.program, DEV=addr7, PAGE=page, N=self.n, POLL=poll)
+        dev.load_data(mind, self.REPORT_WORD, bytes(4 * 8) + self.reset_steps())
+        dev.configure(mind, **self.regs(trigger, seed))
+        dev.events(0)
+        dev.link(self.routes)
+        both = 1 << mind | 1 << hands
+        dev.start(dev.enabled | both, both, both)
+
+    @staticmethod
+    def regs(trigger, seed):
+        return dict(pin=pincfg(set_base=trigger, set_count=1), shift=shiftcfg(in_right=1, out_right=1),
+                    mask=1 << trigger, cpoly=0x04C11DB7, cinit=seed or 1, ccfg=31, cxor=0)
+
+    @staticmethod
+    def reset_steps():
+        """Four 4-byte writes that put addresses 0-15 in a known state."""
+        return b"".join((3 << 28 | a << 24 | (0xA1B2C3 + 0x111111 * a & 0xFFFFFF)).to_bytes(4, "little")
+                        for a in (0, 4, 8, 12))
+
+    def found(self):
+        return bool(self.dev.events_now() & self.FOUND)
+
+    def report(self):
+        """The shrunk case. The chip then repeats it for ever, so a scope can trigger on it."""
+        self.dev.link({})
+        self.dev.events(self.FOUND | self.REPORT)
+        w = self.dev.drain(self.mind, 256 - self.REPORT_WORD)
+        cases, runs, want, got = w[:4]
+        steps = [self.step(v) for v in w[8:8 + self.n] if v]
+        self.dev.link(self.routes)
+        self.dev.events(self.FOUND)
+        return dict(cases=cases, replays=runs, want=want, got=None if got == 256 else got,
+                    steps=steps[4:], reset=steps[:4])
+
+    @staticmethod
+    def step(w):
+        """A step word as ("write", address, bytes), ("read", address, count) or ("read on", count)."""
+        kind, n, a = w >> 30, (w >> 28 & 3) + 1, w >> 24 & 15
+        if kind < 2:
+            return "write", a, w.to_bytes(4, "little")[:n]
+        return ("read", a, n) if kind == 2 else ("read on", n)
+
+
+class StandaloneLogger:
+    """All three engines, no host: engine 2 plays an I2C read from its memory every `period_ms`,
+    engine 0 runs it on the bus, engine 1 prints the bytes as hex text on a UART. The LINK
+    register carries engine 2 -> engine 0 -> engine 1. After `__init__` the host can go away."""
+
+    def __init__(self, dev, sda, scl, tx, addr7, reg, nbytes, baud=115200, hz=400_000, period_ms=100):
+        cmds = [w for w, _ in I2cBus.commands(addr7, write=bytes([reg]), read=nbytes)]
+        ms = dev.clock_hz / 1000
+        bus, log, play = Driver(dev, 0), Driver(dev, 1), Driver(dev, 2)
+        dev.load(0, I2cBus.program, H=dev.clocks(2 * hz))
+        dev.configure(0, **I2cBus.regs(sda, scl))
+        dev.load(1, "standalone/hexlog.tas", BIT=dev.clocks(baud), SKIP=3, COUNT=nbytes)
+        dev.configure(1, **DmxTx.regs(tx))
+        dev.load(2, "standalone/player.tas", COUNT=len(cmds), SCRIPT=64,
+                 PERIOD=max(1, round(period_ms * ms / 65536)))
+        dev.load_data(2, 64, b"".join(w.to_bytes(4, "little") for w in cmds))
+        dev.link({2: 0, 0: 1})
+        for d in (log, bus, play):
+            d._start()
+
+
+from .drawn import (Ac97Controller, AudTrace, CecInitiator, IecController, Microwire, MorseKeyer,  # noqa: E402,F401
+                    SpdifTone, UsbPd)

@@ -1,0 +1,263 @@
+; Finds a bug in a real I2C memory and cuts it down to the fewest steps, with no host involved.
+;
+; This engine makes up random bus traffic, keeps its own copy of what the memory should hold, and
+; checks every byte it reads. A second engine runs i2c/host.tas unchanged and does the wire work;
+; the LINK register joins the two both ways. At the first wrong answer this engine shrinks the case:
+; it tries each of the EDITS (drop the step, fewer bytes, address 0, zero data) on each step, last
+; step first, and keeps the edit if the memory still fails. Every try starts by rewriting the memory
+; and is played twice in a row; only the second time counts, so what an earlier try left behind
+; inside the chip (a counter, a mode) cannot decide it. It stops when a whole pass keeps nothing, so
+; none of the steps left can be dropped.
+; Then it sets event FOUND. When the host has taken the link away and sets event REPORT, the engine
+; pushes words CASES to 255 of its memory: random cases tried, replays run, the byte expected, the
+; byte read (256 = refused), the 16 expected bytes, all steps. When REPORT is cleared again it
+; replays the short case for ever; the trigger pin rises at the wrong byte, for a scope.
+;
+; A step is one word; 0 = no step:
+;   [31:30] 0, 1 write; 2 random read (address, repeated START, data); 3 read on from the pointer
+;   [29:28] bytes - 1     [27:24] address 0-15     [31:0] the bytes to write, low byte first
+; Steps 0-3 put addresses 0-15 in a known state and start every replay. Only those addresses are
+; checked; the pointer is followed outside them.
+; Needs: DEV (7-bit address), PAGE (write page in bytes, a power of 2 from 4 to 256), N (4 + steps
+; per case, 5-32), POLL (how often to ask again while the memory is busy writing).
+; Config: SET base = trigger pin (count 1), OUT shift right, CRC-32 with CRC_INIT = the seed.
+
+.define RET 204                 ; variables, then what is reported (CASES to 255)
+.define RET2 205
+.define I 206
+.define S 207
+.define P 208
+.define CNT 209
+.define TRY 210
+.define BAD 211
+.define EDIT 212
+.define KEPT 213
+.define K 214
+.define OLD 215
+.define CASES 216
+.define RUNS 217
+.define WANT 218
+.define GOT 219
+.define SHADOW 220              ; what addresses 0-15 of the memory should hold
+.define STEPS 224
+.define FOUND 0
+.define REPORT 1
+.define STOP 0x200              ; command for i2c/host.tas = (this | byte) << 21
+.define WRITE 0x400
+.define READ 0x600              ; + 0x100 = answer NACK (the last byte)
+
+        set pindirs, 1
+        crcinit
+
+; ---- a new random case: the CRC unit is the random number generator ----
+case:   ld x, [CASES]
+        add x, 1
+        st [CASES], x
+        set y, 4
+gen:    out crc, 32
+        mov x, crc
+        st [y++ + STEPS], x
+        set x, N
+        jmp x!=y, gen
+        set y, r1
+        jmp run
+r1:     jmp !x, case
+        set y, r2
+        jmp run                 ; does it fail again, straight after itself?
+r2:     jmp !x, case
+
+; ---- shrink: every edit on every step, until a whole pass keeps nothing ----
+sweep:  set x, 0
+        st [KEPT], x
+        set x, EDITS
+        st [EDIT], x
+edit:   set x, N
+        st [K], x
+step:   ld y, [K]
+        sub y, 1
+        st [K], y
+        ld x, [y + STEPS]
+        st [OLD], x
+        ld y, [EDIT]
+        ld y, [y]
+        and x, y
+        ld y, [OLD]
+        jmp x!=y, change
+        jmp next                ; this edit changes nothing here
+change: ld y, [K]
+        st [y + STEPS], x
+        set y, r3
+        jmp run                 ; clears what the case before left behind in the memory chip
+r3:     set y, r4
+        jmp run
+r4:     jmp !x, undo
+        st [KEPT], x
+        jmp next
+undo:   ld y, [K]
+        ld x, [OLD]
+        st [y + STEPS], x
+next:   ld x, [K]
+        set y, 4
+        jmp x!=y, step
+        ld y, [EDIT]
+        add y, 1
+        st [EDIT], y
+        set x, EDITS + 7
+        jmp x!=y, edit
+        ld x, [KEPT]
+        jmp !x, done
+        jmp sweep
+
+; ---- done: report, then repeat the short case for ever ----
+done:   set y, r5
+        jmp run                 ; once more, so WANT and GOT belong to the short case
+r5:     jmp !x, case            ; it does not repeat: not worth reporting, go on
+        evt set FOUND
+        wait 1 evt REPORT
+        set y, CASES
+        set x, 256
+out1:   ld isr, [y++]
+        push
+        jmp x!=y, out1
+        wait 0 evt REPORT
+again:  set y, again
+        ; falls into run, which returns to `again`
+
+; ---- replay steps 0 .. N-1. Returns to the address in y; x = 0 if every answer was right ----
+run:    st [RET], y
+        ld x, [RUNS]
+        add x, 1
+        st [RUNS], x
+        set pins, 0
+        set x, 0
+        st [BAD], x
+        st [I], x
+do:     ld y, [I]
+        ld x, [y + STEPS]
+        jmp !x, skip
+        st [S], x
+        shr x, 28
+        and x, 3
+        st [CNT], x
+        set x, POLL
+        st [TRY], x
+start:  push                    ; ISR is 0 after every push, and 0 is the START command
+        ld x, [S]
+        shr x, 30
+        xor x, 3
+        jmp !x, rd              ; read on: no address
+        set x, DEV * 2
+        set y, w1
+        jmp send
+w1:     set x, 0
+        st [TRY], x             ; it answered: from here on it must accept every byte
+        ld x, [S]
+        shr x, 24
+        and x, 15
+        st [P], x
+        set y, w2
+        jmp send
+w2:     ld x, [S]
+        shr x, 31
+        jmp !x, wr
+        push                    ; random read: repeated START
+rd:     set x, DEV * 2 + 1
+        set y, rbyte
+        jmp send
+
+; read CNT + 1 bytes, check those from addresses 0-15
+rbyte:  ld y, [CNT]
+        set x, READ + 0x100
+        jmp !y, last
+        set x, READ
+last:   shl x, 21
+        mov isr, x
+        push
+        pull
+        ld y, [P]
+        mov x, y
+        and x, 0xF0
+        jmp !x, check
+        jmp radv
+check:  ldb x, [y + SHADOW * 4]
+        mov y, osr
+        jmp x!=y, wrong
+radv:   ld x, [P]
+        add x, 1
+        and x, 255
+        st [P], x
+        ld x, [CNT]
+        jmp !x, stop
+        sub x, 1
+        st [CNT], x
+        jmp rbyte
+wrong:  st [WANT], x
+bad:    st [GOT], y
+        set pins, 1
+        set x, 1
+        st [BAD], x
+        jmp radv
+
+; write CNT + 1 bytes, into the copy too
+wr:     ld osr, [S]
+        out x, 8
+        st [S], osr
+        mov isr, x
+        ld y, [P]
+        and y, 0xF0
+        jmp !y, keep
+        jmp w3
+keep:   ld y, [P]
+        stb [y + SHADOW * 4], isr
+w3:     set y, w4
+        jmp send
+w4:     ld x, [P]
+        mov y, x
+        add y, 1
+        and y, PAGE - 1
+        and x, 256 - PAGE
+        or x, y
+        st [P], x
+        ld x, [CNT]
+        jmp !x, stop
+        sub x, 1
+        st [CNT], x
+        jmp wr
+
+stop:   set x, STOP
+        shl x, 21
+        mov isr, x
+        push
+skip:   ld y, [I]
+        add y, 1
+        st [I], y
+        ld x, [BAD]
+        jmp !x, more
+        jmp back                ; stop at the first wrong step
+more:   set x, N
+        jmp x!=y, do
+        set x, 0
+back:   ld y, [RET]
+        mov pc, y
+
+; send the byte in x, wait for its ACK, go on at y
+send:   st [RET2], y
+        or x, WRITE
+        shl x, 21
+        mov isr, x
+        push
+        pull
+        mov x, osr
+        ld y, [RET2]
+        jmp !x, sent
+        ld x, [TRY]             ; refused: ask again while it may be busy writing
+        jmp !x, dead
+        sub x, 1
+        st [TRY], x
+        jmp start
+dead:   st [CNT], x             ; x = 0: no more bytes in this step
+        set y, 256
+        jmp bad
+sent:   mov pc, y
+
+EDITS:  .word 0, 0xCFFFFFFF, 0xDFFFFFFF, 0xEFFFFFFF, 0xBFFFFFFF, 0xF0FFFFFF, 0xFF000000
