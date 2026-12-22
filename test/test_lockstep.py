@@ -259,7 +259,7 @@ class Lockstep:
                              enable=i.enable, restart=i.restart, flush=i.flush, imem_wr=i.imem_wr,
                              rtl_can_push=str(self.e.lc_can_push.value), 
                              rtl_stall=str(self.e.stall.value), rtl_instr=str(self.e.instr.value),
-                             rtl_oh=str(self.e.ir_oh.value), rtl_f3=str(self.e.f3.value), rtl_n=str(self.e.n.value),
+                             rtl_oh=str(self.e.ir_oh.value), rtl_f3=str(self.e.ir_f3.value), rtl_n=str(self.e.n.value),
                              rtl_lc_pn=str(self.e.u_lc.pn.value), rtl_lc_cnt=str(self.e.u_lc.cnt.value), rtl_commit=str(self.e.commit.value))
             was_exec = i.enable and self.model.ir_v and self.model.dcnt == 0
             op = self.model.ir >> 27
