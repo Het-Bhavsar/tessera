@@ -21,4 +21,4 @@ jobs:
       - name: Eight protocols, each also with one broken line
         run: |
           blind/build.sh
-          cd blind && python3 -m pytest test_drawn.py -v
+          cd blind && python3 -m pytest test_drawn.py test_usbpd_port.py -v

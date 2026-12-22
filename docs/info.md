@@ -21,7 +21,7 @@ CAN 2.0A frames with arbitration and ACK, USB low/full-speed packets and 10BASE-
 and received (logic level), CRC-5/8/15/16/32. Also WS2812 LEDs, DMX512,
 1-Wire, DALI and NEC infrared (DALI and NEC at 1/20 time scale in RTL and gate level), MIDI, LIN, Modbus RTU,
 SMBus, I2S, MDIO, Wiegand and DHT22. Eight more were picked by a public random number and run in RTL, read by
-sigrok: S/PDIF, AUD, Morse, AC'97, Microwire, USB Power Delivery (sending), Commodore IEC and HDMI-CEC.
+sigrok: S/PDIF, AUD, Morse, AC'97, Microwire, USB Power Delivery, Commodore IEC and HDMI-CEC.
 
 Host SPI (v2): mode 0, SCK at most clk/8 (7.5 MHz), MSB first, 40-bit frames: `{rw, addr[6:0]}` then
 32 data bits (rw = 1 for write; on a read the chip returns data on MISO). During the command byte MISO

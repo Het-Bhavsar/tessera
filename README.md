@@ -130,7 +130,7 @@ to the chip. The eight marked "random" were **picked by a public random number**
 | Morse ⭐ random | radio | text at any speed, every pulse within 0.1 % | Verilog, read by sigrok |
 | AC'97 ⭐ random | PC sound chips | registers and two audio channels, following the codec's own 12.288 MHz clock | Verilog, read by sigrok |
 | Microwire ⭐ random | small EEPROMs | write, busy check, read back | Verilog, read by sigrok |
-| USB Power Delivery ⭐ random | USB-C chargers | offers, request, accept, with 4b5b and CRC-32 (sending only) | Verilog, read by sigrok |
+| USB Power Delivery ⭐ random | USB-C chargers | both ways in one processor: agrees on 9 V with a charger, answers each message in 27 µs (195 allowed), repeats what is not acknowledged | Verilog, read by sigrok |
 | Commodore IEC ⭐ random | C64 disk drives | a command to one of two drives, with all handshakes | Verilog, read by sigrok |
 | HDMI-CEC ⭐ random | TVs and players | acknowledged, broadcast and unanswered messages | Verilog, read by sigrok |
 | Naming an unknown line code ⭐ | reverse engineering a signal nobody documented | one engine stamps every edge; the SDK works out the chip time, the 16-bit table and the bits; the table is loaded the next frame is received (FM0 and Miller) | simulation, gate level |
@@ -177,7 +177,7 @@ The same 16 bits sent with six different table settings:
 | Line Code Atlas | Every wire format the line coder's table can describe, run through the Verilog coder and decoder and compared with a separate rule-based predictor. | 139,808 formats, 15,099,264 runs, 0 differences; 96,230 formats carry any data ([atlas](docs/line-code-atlas.md)) |
 | Gate-level tests | The same tests on the final chip netlist from the layout, with the real cell models. | 65 of 65 pass on the current layout (22 Dec, commit `bd39b2a`), including the test that reloads one processor while the other two keep running. The reference-model comparison needs internal signals, so it runs only on the Verilog |
 | Formal proofs | A tool checks every possible input, not just test cases: FIFOs, checksum unit, line coder and decoder. | 5 of 5 proved. A sixth check covers every table at once: what the coder sends, the decoder gives back (first 8 bits of any message) |
-| SDK tests | The Python software (assembler, drivers, models, command line, the README's own examples). | 273 pass (the built package was last checked at 156, on Python 3.11, 3.12 and 3.13) |
+| SDK tests | The Python software (assembler, drivers, models, command line, the README's own examples). | 274 pass (the built package was last checked at 156, on Python 3.11, 3.12 and 3.13) |
 | Layout checks | Design rules, layout vs. circuit, antenna rules, Tiny Tapeout's final check. | all pass, 0 errors |
 | Power supply drop | How much the supply voltage sags across the chip. | 0.31 mV at most (about 0.03 %) |
 

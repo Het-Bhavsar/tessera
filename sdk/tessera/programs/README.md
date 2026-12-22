@@ -60,6 +60,7 @@ Limits: whole 10BASE-T frames need the quad host link (`dev.set_quad()`); on one
 | `ac97/link.tas`, `ac97/ring.tas`, `ac97/status.tas` | AC'97 controller on three engines, in step with the codec's own clock | RTL, sigrok |
 | `microwire/host.tas` | Microwire host (93C46 and similar), any number of bits each way, busy check | RTL, sigrok |
 | `usbpd/tx.tas` | USB Power Delivery messages: 4b5b, CRC-32, biphase-mark | RTL, sigrok |
+| `usbpd/port.tas` | USB Power Delivery both ways: receive, CRC check, GoodCRC in time, send, repeat | RTL, sigrok |
 | `iec/controller.tas` | Commodore serial bus controller and talker, end-of-message handshake | RTL, sigrok |
 | `cec/initiator.tas` | HDMI-CEC sender: free-bus wait, acknowledge check, reads the bus back | RTL, sigrok |
 | `standalone/player.tas` | Plays command words from memory into another engine (over an engine link) | RTL, model |

@@ -1990,4 +1990,4 @@ class StandaloneLogger:
 
 
 from .drawn import (Ac97Controller, AudTrace, CecInitiator, IecController, Microwire, MorseKeyer,  # noqa: E402,F401
-                    SpdifTone, UsbPd)
+                    SpdifTone, UsbPd, UsbPdPort)
