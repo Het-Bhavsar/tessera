@@ -4,7 +4,7 @@
 they answer differently (hunt/README.md). The three engines form a ring: a brain that knows no protocol
 (debug/brain.tas), the hands on the unit under test, and a second opinion."""
 
-from ..regs import crc_regs, pincfg, shiftcfg, sidecfg
+from ..regs import crc_regs, lccfg, pincfg, rxcfg, shiftcfg, sidecfg
 
 
 class SpiHands:
@@ -61,6 +61,40 @@ class UartHands:
         return (step >> 8).to_bytes(3, "little")[:step & 3]
 
 
+class LineHands:
+    """One step = one frame in any line code: the sync byte and 1 to 3 bytes on `tx`, then the unit's frame
+    from `rx`. `code` is a result of tessera.identify, or a dict with its table, k, toggle, align, idle and
+    period (clocks per chip)."""
+
+    program = "debug/hands_line.tas"
+
+    def __init__(self, tx, rx, code, sync, quiet_us=100):
+        self.tx, self.rx, self.code, self.sync, self.quiet_us = tx, rx, code, sync, quiet_us
+
+    @staticmethod
+    def receiver(code, rx, crc=0):
+        """LC_DIV for a receiver of this code. A frame is over after more equal chips than any two symbols hold."""
+        return round(code["period"]) | rxcfg(rx, align=code["align"], eof_n=min(15, 2 * code["k"] + 1), crc=crc)
+
+    def start(self, dev, eng, role):
+        c = self.code
+        dev.load(eng, self.program, SYNC=self.sync, ROLE=role, WAIT=min(65535, round(self.quiet_us * dev.clock_hz / 4e6)))
+        dev.configure(eng, pin=pincfg(jmp_pin=27), lc=lccfg((c["table"], c["k"], c["toggle"]), self.tx, idle=c["idle"]),
+                      lcdiv=self.receiver(c, self.rx, crc=1), mask=1 << self.tx,
+                      **{**crc_regs("CRC-32/ISO-HDLC"), "cxor": 1, "shift": shiftcfg(in_right=1, out_right=1)})
+
+    word = staticmethod(UartHands.word)
+    show = staticmethod(UartHands.show)
+
+    @staticmethod
+    def answer(word):
+        """The bytes in an answer word, without the sync byte; None = more than 32 bits heard (a checksum)."""
+        bits = word >> 24
+        if bits > 32:
+            return None
+        return ((word & 0xFFFFFF) >> (32 - bits)).to_bytes(4, "little")[:max(0, bits - 8) // 8]
+
+
 class SpiRamModel:
     """Second opinion without a second unit: a model of a serial RAM with a 16-bit address."""
 
@@ -70,6 +104,22 @@ class SpiRamModel:
     def start(self, dev, eng, role):
         dev.load(eng, "debug/model_spi_ram.tas", SIZE=self.size)
         dev.configure(eng, shift=shiftcfg(in_right=1, out_right=1))
+
+
+def ask(dev, eng, hands, steps):
+    """Do `steps` on one unit, without the brain, and return its answer words. Worth doing before a hunt: two units
+    that both stay silent agree with each other, so TwinHunter would never find anything."""
+    dev.stop(1 << eng)
+    dev.link({})
+    dev.flush(1 << eng)
+    hands.start(dev, eng, 0)
+    dev.start(1 << eng, 1 << eng, 1 << eng)
+    out = []
+    for s in steps:
+        dev.push(eng, s)
+        out.append(dev.drain(eng, 2, tries=100_000)[1])
+    dev.stop(1 << eng)
+    return out
 
 
 class TwinHunter:

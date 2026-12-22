@@ -102,3 +102,20 @@ def test_capture_identify_then_receive_on_the_chip_model():
     second = [0x600DF00D, 0x12345678]
     LineTx(dev, 1, uo(3), code=secret, chip_clocks=chip).send(second)
     assert rx.receive(2) == second
+
+
+def test_frames_and_commands_from_a_capture():
+    """A capture that starts and stops inside a frame: the whole frames give one table, and their bytes the commands."""
+    from tessera.identify import frames_from_edges, learn_steps
+    a, b = [10, 20, 40, 50], [1000, 1010, 1030, 1050, 1060]
+    assert frames_from_edges(a + b + [3000, 3010], 1) == [(a, 1), (b, 1), ([3000, 3010], 0)]
+    heard = [b"W\x02\x80", b"S", b"W\x05\x01", b"R\x03", b"R\x01", b"W\x02\x44", b"", b"long one"]
+    assert learn_steps(heard) == [(3 | 0x57 << 8, 0xFF07 << 16), (2 | 0x52 << 8, 0x03 << 16), (1 | 0x53 << 8, 0)]
+
+
+def test_answer_of_the_line_hands():
+    from tessera.protocols import LineHands
+    bits = lambda data, extra=0: (8 * len(data) + extra) << 24 | (int.from_bytes(data, "little") << (32 - 8 * len(data) - extra) >> 8)
+    assert LineHands.answer(bits(b"MK")) == b"K" and LineHands.answer(bits(b"MK", 2)) == b"K"
+    assert LineHands.answer(bits(b"M\x07\x30", 1)) == b"\x07\x30" and LineHands.answer(bits(b"M")) == b""
+    assert LineHands.answer(0) == b"" and LineHands.answer(40 << 24) is None
