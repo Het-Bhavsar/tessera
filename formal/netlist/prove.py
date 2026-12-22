@@ -277,7 +277,7 @@ def explain(rtl, net, points):
 
 
 # ---------------- the proof ----------------
-def prove(rtl, net, points, same, onehot, work, conflicts=900):
+def prove(rtl, net, points, same, onehot, work, seconds=900):
     """Returns (number of points, names of points that differ; empty = proven)."""
     pairs = [(p, "G", rtl.points[p], "H", net.points[p]) for p in points]
     side = {"G": rtl, "H": net}
@@ -332,7 +332,7 @@ def prove(rtl, net, points, same, onehot, work, conflicts=900):
         files.append(os.path.join(work, f"{'rtl' if k == 0 else 'netlist'}.blif"))
         with open(files[-1], "w") as f:
             f.write(f".model top\n.inputs {' '.join(ins)}\n.outputs {' '.join(f'o{i}' for i in range(len(pairs) + 1))}\n{head}{body}.end\n")
-    out = subprocess.run(["yosys-abc", "-c", f"cec -T {conflicts} {files[0]} {files[1]}"], capture_output=True, text=True).stdout
+    out = subprocess.run(["yosys-abc", "-c", f"cec -T {seconds} {files[0]} {files[1]}"], capture_output=True, text=True).stdout
     names = [p[0] for p in pairs] + ["the decoded flags stay one-hot"]
     if re.search(r"Networks are equivalent", out):
         return len(names), []
