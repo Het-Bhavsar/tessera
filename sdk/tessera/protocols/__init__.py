@@ -1536,9 +1536,7 @@ class I2sTx(Driver):
 
     def write(self, frames):
         """frames: (left, right) pairs of 32-bit words."""
-        for left, right in frames:
-            self.dev.push(self.eng, left & 0xFFFFFFFF)
-            self.dev.push(self.eng, right & 0xFFFFFFFF)
+        self.dev.push_all(self.eng, [w & 0xFFFFFFFF for frame in frames for w in frame])
 
 
 class Mdio(Driver):
