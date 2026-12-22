@@ -164,11 +164,11 @@ The same 16 bits sent with six different table settings:
 | Verilog tests | Every feature and protocol run on the Verilog design. | 66 of 66 pass |
 | Linux tests | A real Linux kernel as the other end: its network stack pings the Verilog, its USB and mouse drivers enumerate it. | both pass ([linux/](linux/README.md)) |
 | Line Code Atlas | Every wire format the line coder's table can describe, run through the Verilog coder and decoder and compared with a separate rule-based predictor. | 139,808 formats, 15,099,264 runs, 0 differences; 96,230 formats carry any data ([atlas](docs/line-code-atlas.md)) |
-| Gate-level tests | The same tests on the final chip netlist from the layout, with the real cell models. | 56 of 56 pass on the current layout (22 Dec, commit `bdf6960`), including the test that reloads one processor while the other two keep running. The reference-model comparison needs internal signals, so it runs only on the Verilog |
+| Gate-level tests | The same tests on the final chip netlist from the layout, with the real cell models. | 65 of 65 pass on the current layout (22 Dec, commit `bd39b2a`), including the test that reloads one processor while the other two keep running. The reference-model comparison needs internal signals, so it runs only on the Verilog |
 | Formal proofs | A tool checks every possible input, not just test cases: FIFOs, checksum unit, line coder and decoder. | 5 of 5 proved. A sixth check covers every table at once: what the coder sends, the decoder gives back (first 8 bits of any message) |
 | SDK tests | The Python software (assembler, drivers, models, command line, the README's own examples). | 262 pass (the built package was last checked at 156, on Python 3.11, 3.12 and 3.13) |
 | Layout checks | Design rules, layout vs. circuit, antenna rules, Tiny Tapeout's final check. | all pass, 0 errors |
-| Power supply drop | How much the supply voltage sags across the chip. | 0.25 mV at most (about 0.02 %) |
+| Power supply drop | How much the supply voltage sags across the chip. | 0.31 mV at most (about 0.03 %) |
 
 Run all of it with `./check_all.sh` ([last full run](docs/reports/check-all-2026-12-20.md)). What the tests found along the way, and what is still not tested: [verification.md](docs/verification.md).
 

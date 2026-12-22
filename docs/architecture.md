@@ -55,7 +55,7 @@ protocols. Pin groups are a base and a count and do not wrap past pin 23.
 | Standard cells | 0.690 mm², 69.4 % utilization (synthesis for area: `SYNTH_STRATEGY AREA 0`) |
 | SRAM | 3 × 256 × 32 IHP macros, 0.148 mm², along the bottom edge |
 | Timing | 60 MHz signed off at every corner: 62.5 MHz worst (1.08 V, 125 °C), 100.1 MHz typical, 151.1 MHz fast |
-| Sign-off | 0 DRC, LVS clean, 0 antenna violations, Tiny Tapeout precheck passes; gate-level tests on this netlist are running (ISA v0's passed) |
+| Sign-off | 0 DRC, LVS clean, 0 antenna violations, Tiny Tapeout precheck passes; gate-level tests on this netlist: 65 pass, 0 fail |
 | IR drop | 0.31 mV worst (static, vectorless): [reports/irdrop.md](reports/irdrop.md) |
 
 ![Placement by block](images/floorplan.png)

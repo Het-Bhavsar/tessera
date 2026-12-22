@@ -9,7 +9,7 @@ repo's tests and CI runs; nothing is claimed beyond its level.*
 |---|---|
 | What | 3 protocol engines, a table-driven line coder **and** decoder, a parameterised CRC unit and absolute-time I/O, on 8 × 4 tiles of IHP SG13CMOS5L |
 | Protocols | 22 protocols, from UART to USB, CAN, 10BASE-T, WS2812, DALI, NEC IR, LIN, Modbus RTU and I2S, all firmware; 19 of them (plus SPI as a device and full I2C transactions) added after the engines' Verilog was finished, with no RTL change |
-| Evidence | every protocol at `GL`; golden model checked against the RTL clock by clock; formal proofs on the FIFO, CRC, coder and decoder; hardware kit ready (FPGA run pending) |
+| Evidence | every protocol at `GL`; golden model checked against the RTL clock by clock; formal proofs on the FIFO, CRC, coder and decoder; the previous version of the design (ISA v0) runs at 60 MHz on an FPGA and passes 13 protocol demos on its pins |
 | Physical | 60 MHz at every corner (62.5 MHz at 1.08 V, 125 °C), 0 DRC, LVS clean, precheck passes, 0.31 mV static IR drop |
 
 ## 1. The idea
@@ -156,7 +156,7 @@ Hardened by Tiny Tapeout's GitHub action (LibreLane 3.1.0rc1). What it took, eac
 | Hold | positive at every corner |
 | DRC, LVS, antenna | 0, clean, 0 |
 | Tiny Tapeout precheck | pass |
-| Gate-level tests on the routed netlist | ISA v1 (`bd39b2a`): running. ISA v0: 56 pass, 0 fail on the layout of commit `bdf6960` (22 Dec; the lockstep test is RTL-only), including the reprogramming test, the flush bit and the overflow flag |
+| Gate-level tests on the routed netlist | 65 pass, 0 fail, 1 skipped (the lockstep test needs internal signals, so it is RTL-only) |
 | Static IR drop (OpenROAD PDNSim, 3 corners) | 0.31 mV worst; every VPWR and VGND shape connected ([report](reports/irdrop.md)) |
 | Max transition / capacitance / fanout (slow corner) | 1,654 / 19 / 17 over the limits (ISA v0's layout had 836 / 6 / 30, the first 60 MHz layout had 1,705 / 7 / 38; see point 5) |
 
@@ -179,7 +179,7 @@ not route on Metal1-4.
 | Linux | the Verilog in Verilator, loaded once and then alone, against a Linux kernel: `ping`, `arping` and UDP sockets through a TAP interface; the kernel's USB core and HID driver through its virtual USB port ([linux/](../linux/README.md)). The wire-side bridges are written from the standards | RTL, CI on every change |
 | Formal | SymbiYosys, for all inputs: FIFO occupancy and flags; CRC unit bounds; coder and decoder buffers never overfill and keep unused bits zero; the stuffing run counter stays below N | formal |
 | Gate level | the same tests on CI's routed netlist with the PDK cell models, every push | GL |
-| FPGA | the RTL on a Vicharak Vaaman (Efinix Trion T120) through the Pico 2 bridge: a bring-up script and a logic-analyzer kit that checks 13 protocol demos from sigrok captures with the same independent checkers ([fpga/vaaman](../fpga/vaaman/README.md)); both run on the chip model in CI | kit ready, hardware run pending |
+| FPGA | the RTL on a Vicharak Vaaman (Efinix Trion T120) through the Pico 2 bridge: a bring-up script and a logic-analyzer kit that checks 13 protocol demos from sigrok captures with the same independent checkers ([fpga/vaaman](../fpga/vaaman/README.md)); both run on the chip model in CI | ISA v0 at 60 MHz: bring-up, 13 of 13 demos, a CP2102 and two CAN transceivers pass. ISA v1 not run yet |
 
 The flow found real bugs: an RTL bug the golden model caught that no directed test had hit, a decoder
 configuration bug found by the formal proof, a host-link race found by RTL tests, and more
@@ -268,4 +268,4 @@ the real layout flow, and the team reviewed it. Entry by entry: [ai-use.md](ai-u
 - State is lost when the design is deselected: the host reloads programs and configuration after
   reselection (`Device.load`; three full 256-word programs are 768 SPI frames, about 4.4 ms at 7.5 MHz SCK).
 - I/O timing at the pads (~10 ns round trip, ~66 MHz toggle) is Tiny Tapeout's estimate, not measured.
-- Not yet: silicon, the FPGA hardware run, the blind test.
+- Not yet: silicon, and ISA v1 on the FPGA (ISA v0 runs there).
