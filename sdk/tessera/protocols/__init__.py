@@ -788,6 +788,7 @@ class EthTx(Driver):
         data = [b for byte in body for b in lsb_bits(byte, 8)]
         p = FrameProgram(msb_first=False)
         p.emit("set pins, 0")                                    # idle: TD+ = TD- = 0
+        p.emit("set pindirs, 3")                                 # on uio pins: drive the idle too
         p.emit("lc flush")                                       # coder line = 0, the level of
         p.emit("crcinit")                                        # the first chip: no glitch
         p.line(pre[:32])

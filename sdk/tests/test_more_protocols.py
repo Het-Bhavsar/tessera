@@ -5,6 +5,8 @@
 checked by the independent decoders in tessera.decode (the same models and decoders the RTL
 tests in test/test_new_protocols.py use)."""
 
+import pytest
+
 from tessera import Tessera
 from tessera.bench import Bench, Device, attach_model
 from tessera.decode import can_decode, eth_decode, i2c_decode, ps2_decode, usb_decode
@@ -135,9 +137,9 @@ def test_usb_packets_full_and_low_speed():
         assert (pk[0]["addr"], pk[0]["endp"]) == (0x70, 0x4)
 
 
-def test_10base_t_frame_and_link_pulses():
+@pytest.mark.parametrize("p", [uo(2), uio(4)])            # uio pins need their outputs switched on
+def test_10base_t_frame_and_link_pulses(p):
     dev = Tessera()
-    p = uo(2)
     rec = Recorder(dev.model, {"p": p, "n": p + 1})
     e = EthTx(dev, 0, p, nlp_interval=16_000)
     body = e.send(b"\xff" * 6, b"\x02\x00\x00\x00\x00\x01", 0x0806, b"tessera")

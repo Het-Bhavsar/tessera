@@ -112,7 +112,7 @@ to the chip. The eight marked "random" were **picked by a public random number**
 | PS/2 ⭐ | keyboards and mice | acting as a keyboard, and as a computer that sends commands to a keyboard | simulation, gate level |
 | CAN ⭐ | cars and industrial machines | 500 kbit/s frames with checksum and acknowledge; two senders at once, the higher-priority one wins | simulation, gate level |
 | USB ⭐ | USB devices (signal level, no USB transceiver on chip) | low and full speed packets, sending and receiving whole packets (up to 64 data bytes) | simulation, gate level |
-| 10BASE-T Ethernet ⭐ | wired networking (needs an external transformer) | sending frames with checksum and link pulses; receiving frames and checking the checksum; whole frames up to 1,518 bytes over the 4-lane link (first 64 bytes on one lane) | simulation, gate level |
+| 10BASE-T Ethernet ⭐ | wired networking (needs an external transformer) | sending frames with checksum and link pulses; receiving frames and checking the checksum; whole frames up to 1,518 bytes over the 4-lane link (first 64 bytes on one lane) | simulation, gate level; sending also on the FPGA, into a real network port |
 | WS2812 ⭐ | addressable RGB LED strips | 4 LEDs, every pulse width inside the datasheet limits | simulation, gate level |
 | DMX512 ⭐ | stage lighting | full packets, received by a second engine | simulation, gate level |
 | 1-Wire ⭐ | temperature sensors like the DS18B20 | reset, read the sensor's ID, read its memory, checksum on chip | simulation, gate level |
@@ -178,7 +178,7 @@ The same 16 bits sent with six different table settings:
 | Line Code Atlas | Every wire format the line coder's table can describe, run through the Verilog coder and decoder and compared with a separate rule-based predictor. | 139,808 formats, 15,099,264 runs, 0 differences; 96,230 formats carry any data ([atlas](docs/line-code-atlas.md)) |
 | Gate-level tests | The same tests on the final chip netlist from the layout, with the real cell models. | 65 of 65 pass on the current layout (22 Dec, commit `bd39b2a`), including the test that reloads one processor while the other two keep running. The reference-model comparison needs internal signals, so it runs only on the Verilog |
 | Formal proofs | A tool checks every possible input, not just test cases: FIFOs, checksum unit, line coder and decoder. | 5 of 5 proved. A sixth check covers every table at once: what the coder sends, the decoder gives back (first 8 bits of any message) |
-| SDK tests | The Python software (assembler, drivers, models, command line, the README's own examples). | 285 pass (the built package was last checked at 156, on Python 3.11, 3.12 and 3.13) |
+| SDK tests | The Python software (assembler, drivers, models, command line, the README's own examples). | 286 pass (the built package was last checked at 156, on Python 3.11, 3.12 and 3.13) |
 | Layout checks | Design rules, layout vs. circuit, antenna rules, Tiny Tapeout's final check. | all pass, 0 errors |
 | Power supply drop | How much the supply voltage sags across the chip. | 0.31 mV at most (about 0.03 %) |
 
