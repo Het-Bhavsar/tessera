@@ -38,7 +38,7 @@ module tt_um_tessera_het (
   // RX FIFOs (TX stays 2 words): engine 0 has 16 words, enough for whole USB packets and, on the
   // quad host link, whole Ethernet frames; engines 1 and 2 have 4. Three 16-word FIFOs filled the
   // die to 74 % and placement failed (CI c446d98, 21 Dec 2026, decisions.md).
-  localparam RXF_AW0 = 4;
+  localparam RXF_AW0 = 3;
   localparam RXF_AWN = 2;
 
   localparam [31:0] ID_VALUE      = 32'h5445_5331;  // "TES1"
