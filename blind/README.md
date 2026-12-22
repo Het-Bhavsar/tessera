@@ -20,3 +20,14 @@ choose them. This page was committed before the draw.
    read back exactly what was sent. Each protocol also gets a run with one deliberate mistake, which the
    same check must refuse.
 5. What fails is written down like what passes.
+
+## The draw
+
+drand round 6749796, read from api.drand.sh and drand.cloudflare.com (the value is the SHA-256 of the round's
+signature, checked):
+
+```
+randomness 1914257574177a61762c0227cb7605545d83f00c1d82644a930181587152d506
+```
+
+It picks `spdif`, `aud`, `morse`, `ac97`, `microwire`, `usb_power_delivery`, `iec` and `cec`.
