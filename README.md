@@ -62,14 +62,15 @@ Every wire protocol has to answer four questions. Tessera has a programmable ans
 
 Since 22 December a program can read and write its engine's memory, change its own settings, do
 arithmetic between registers and hand words to another engine. So the chip can remember things and
-answer by itself. Tested with the host link silent, in the Python model, the Verilog and (all but the bug
-hunter) the final chip netlist:
+answer by itself. Tested with the host link silent, in the Python model, the Verilog and (all but the two
+bug hunters) the final chip netlist:
 
 | The chip acts as | What we tested |
 |---|---|
 | **USB mouse** (low speed) | **a real Linux kernel** finds it, loads its normal mouse driver and reads 80 movements, none lost or changed |
 | **Network station** (10BASE-T) | **a real Linux kernel** finds it with ARP, pings it, and gets its UDP packets back unchanged |
 | **Bug hunter** | finds a fault in an I2C memory and cuts it down to the fewest steps, with no computer: 98 of 111 broken memories caught, no false alarm ([hunt/](hunt/README.md)) |
+| **Good unit against bad unit** | connect one that works and one that does not (SPI or UART): it finds the shortest sequence they answer differently. 11 of 11 planted faults found and cut down ([hunt/](hunt/README.md#a-good-unit-and-a-bad-one)) |
 | I2C EEPROM, 256 bytes | an outside host writes and reads it at 400 kHz, and the data stays |
 | SPI flash | answers "read ID" and "read data" from its own memory, clock up to 1.25 MHz |
 | Receiver for an unknown speed | measures the bit rate of the signal, sets it, then receives; 3 speeds tried |
@@ -177,7 +178,7 @@ The same 16 bits sent with six different table settings:
 | Line Code Atlas | Every wire format the line coder's table can describe, run through the Verilog coder and decoder and compared with a separate rule-based predictor. | 139,808 formats, 15,099,264 runs, 0 differences; 96,230 formats carry any data ([atlas](docs/line-code-atlas.md)) |
 | Gate-level tests | The same tests on the final chip netlist from the layout, with the real cell models. | 65 of 65 pass on the current layout (22 Dec, commit `bd39b2a`), including the test that reloads one processor while the other two keep running. The reference-model comparison needs internal signals, so it runs only on the Verilog |
 | Formal proofs | A tool checks every possible input, not just test cases: FIFOs, checksum unit, line coder and decoder. | 5 of 5 proved. A sixth check covers every table at once: what the coder sends, the decoder gives back (first 8 bits of any message) |
-| SDK tests | The Python software (assembler, drivers, models, command line, the README's own examples). | 281 pass (the built package was last checked at 156, on Python 3.11, 3.12 and 3.13) |
+| SDK tests | The Python software (assembler, drivers, models, command line, the README's own examples). | 285 pass (the built package was last checked at 156, on Python 3.11, 3.12 and 3.13) |
 | Layout checks | Design rules, layout vs. circuit, antenna rules, Tiny Tapeout's final check. | all pass, 0 errors |
 | Power supply drop | How much the supply voltage sags across the chip. | 0.31 mV at most (about 0.03 %) |
 
@@ -267,7 +268,7 @@ cd test && make
 | `src/` | the chip design |
 | `linux/` | a real Linux kernel pings the Verilog and enumerates it as a USB mouse |
 | `blind/` | eight protocols picked at random: rules, draw, results, and the SDK running on the Verilog |
-| `hunt/` | the chip finds bugs in an I2C memory by itself and shrinks them |
+| `hunt/` | the chip finds bugs in other devices by itself and shrinks them |
 | `test/` | Verilog tests; `test/sram_model/` holds IHP's memory models, unchanged |
 | `sdk/` | Python tools: assembler, chip model, drivers, checkers, protocol programs |
 | `formal/` | formal proofs |

@@ -1,0 +1,157 @@
+; Finds the shortest sequence that makes two things answer differently. Knows no protocol.
+;
+; The three engines form a ring over the links: this one -> engine 1 -> engine 2 -> this one.
+;   engine 1, the hands: does each step on the unit under test (debug/hands_*.tas)
+;   engine 2, the second opinion: the same hands on a known-good unit, or a model (debug/model_*.tas)
+; This engine sends a step (one word) and gets two words back: both answers. While they agree it goes on
+; with random steps made from TMASK / TFIX: step = (random & mask) | fixed, one of 8 such pairs at random.
+; When they differ, and differ again in a second run, it shrinks the case: each of the EDITS (word & edit;
+; 0 = drop the step) is tried on each step, last step first, and kept if the answers still differ. Every try
+; starts with a pulse on the reset pin and the fixed steps, and is played twice in a row; only the
+; second time counts, so what an earlier try left behind inside a unit cannot decide it. It stops when a
+; whole pass keeps nothing: then no step can be dropped.
+; Then it sets event FOUND. When the host has taken the link away and sets event REPORT, it pushes the
+; words from CASES to 255: cases tried, runs, both answers, all steps. When REPORT is cleared it plays the
+; short case for ever; the trigger pin rises at the wrong answer.
+; Steps are words FIRST to 255: the fixed ones, then the random ones from word R on.
+; Needs: FIRST (at least 144: 112 steps), R, RST and REC (length of the reset pulse and
+; the wait after it, in clocks; 0 and 0 = no reset wire).
+; Config: SET base = trigger pin, reset is the next pin (count 2); CRC-32, CRC_INIT = the seed; OUT right.
+
+.define FOUND 0
+.define REPORT 1
+.define TMASK 112
+.define TFIX 120
+.define EDITS 128
+.define RET 132
+.define I 133
+.define K 134
+.define EDIT 135
+.define KEPT 136
+.define OLD 137
+.define PICK 138
+.define CASES 140
+.define RUNS 141
+.define GOT 142                 ; engine 1's answer
+.define WANT 143                ; engine 2's
+
+        set pindirs, 3
+        crcinit
+
+; ---- a new random case ----
+case:   ld x, [CASES]
+        add x, 1
+        st [CASES], x
+        set y, R
+gen:    st [K], y
+        out crc, 32             ; the CRC unit is the random number generator
+        mov y, crc
+        shr y, 29
+        ld x, [y + TMASK]
+        ld y, [y + TFIX]
+        st [PICK], y
+        out crc, 32
+        mov y, crc
+        and x, y
+        ld y, [PICK]
+        or x, y
+        ld y, [K]
+        st [y++], x
+        set x, 256
+        jmp x!=y, gen
+        set y, r1
+        jmp run
+r1:     jmp !x, case
+        set y, r2
+        jmp run                 ; does it happen again?
+r2:     jmp !x, case
+
+; ---- shrink ----
+sweep:  set x, 0
+        st [KEPT], x
+        set x, EDITS
+        st [EDIT], x
+edit:   set x, 256
+        st [K], x
+step:   ld y, [K]
+        sub y, 1
+        st [K], y
+        ld x, [y]
+        st [OLD], x
+        ld y, [EDIT]
+        ld y, [y]
+        and x, y
+        ld y, [OLD]
+        jmp x!=y, change
+        jmp next                ; this edit changes nothing here
+change: ld y, [K]
+        st [y], x
+        set y, r3
+        jmp run
+r3:     set y, r4
+        jmp run
+r4:     jmp !x, undo
+        st [KEPT], x
+        jmp next
+undo:   ld y, [K]
+        ld x, [OLD]
+        st [y], x
+next:   ld x, [K]
+        set y, R
+        jmp x!=y, step
+        ld y, [EDIT]
+        add y, 1
+        st [EDIT], y
+        set x, EDITS + 4
+        jmp x!=y, edit
+        ld x, [KEPT]
+        jmp !x, done
+        jmp sweep
+
+done:   set y, r5
+        jmp run                 ; once more, so GOT and WANT belong to the short case
+r5:     jmp !x, case            ; it does not repeat: not worth reporting, go on
+        evt set FOUND
+        wait 1 evt REPORT
+        set y, CASES
+        set x, 256
+out1:   ld isr, [y++]
+        push
+        jmp x!=y, out1
+        wait 0 evt REPORT
+again:  set y, again
+        ; falls into run, which returns to `again`
+
+; ---- play all steps. Returns to the address in y; x = 0 if all answers agreed ----
+run:    st [RET], y
+        ld x, [RUNS]
+        add x, 1
+        st [RUNS], x
+        set pins, 2             ; trigger down, reset active
+        set t, RST
+        waitt REC
+        set pins, 0
+        waitt 0
+        set y, FIRST
+do:     st [I], y
+        ld x, [y]
+        jmp !x, skip
+        mov isr, x
+        push
+        pull
+        mov x, osr
+        pull
+        mov y, osr
+        jmp x!=y, wrong
+skip:   ld y, [I]
+        add y, 1
+        set x, 256
+        jmp x!=y, do
+        set x, 0
+        jmp back
+wrong:  st [GOT], x
+        st [WANT], y
+        set pins, 1
+        set x, 1
+back:   ld y, [RET]
+        mov pc, y

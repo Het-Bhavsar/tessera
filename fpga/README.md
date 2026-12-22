@@ -59,6 +59,7 @@ with an emulated 24 MS/s analyzer (this runs in CI on every push).
 | SPI target, JTAG, SWD, PS/2, 1-Wire, DALI, SMBus, DHT22 | none yet: each needs a device on the far end | - | - |
 | **USB mouse, plugged into a real computer** | [`parts/usb_mouse.py`](vaaman/parts/usb_mouse.py): the wiring and what to send back are at the top of the file | pass | **not run yet**: needs a bitstream of the ISA v1 design, a cut USB cable and 4 resistors |
 | **Bug hunt** | [`parts/hunt.py`](vaaman/parts/hunt.py): two pull-up resistors, no other part; or the Pico 2 as the memory; or a real 24C02 | pass | pass without a part ([report](vaaman/parts/reports/2026-12-22-60mhz-i2c/hunt_report.md)); pass on the Pico 2, a separate device: 4 of 4 planted faults found and cut down, no false alarm ([report](vaaman/parts/reports/2026-12-22-60mhz-i2c/hunt_pico_report.md)); 24C02 not tried |
+| **Two firmware versions compared** | [`parts/twin.py`](vaaman/parts/twin.py): two ESP32 boards with [`meter.ino`](vaaman/parts/meter.ino), 7 wires | pass (Verilog) | **not run yet**: needs a bitstream of the ISA v1 design |
 | USB full speed, 10BASE-T | none yet: a 24 MS/s analyzer cannot resolve them | - | - |
 
 ## Run it
