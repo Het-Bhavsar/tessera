@@ -18,8 +18,9 @@ built through Tiny Tapeout on IHP 130 nm SG13CMOS5L. Read this whole file before
 ## 2. Our differentiator (do not dilute it)
 
 Every layer is programmable: timing (absolute-time I/O), line coding (a table-driven line coder),
-integrity (parameterized CRC) and framing (firmware). The strongest rival (Wirelingo) has a fixed
-line-coding menu; ours is a table, so new codings need no RTL change. Protect this in every decision.
+integrity (parameterized CRC) and framing (firmware). Other entries have programmable
+line coding too (Linecraft, Camaleon): never claim to be first or only. Ours is a 16-bit table small enough to test
+every entry of (docs/line-code-atlas.md). Protect this in every decision.
 Never cut: line coder, CRC, timebase. Cut order if area/timing fails: trace buffer, dual-edge sampling,
 indexed FIFO access, 4th engine, byte-compare instruction.
 
