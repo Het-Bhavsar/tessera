@@ -10,6 +10,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: YosysHQ/setup-oss-cad-suite@v3
+        with:
+          github-token: ${{ github.token }}     # without it GitHub's download limit fails the job now and then
       - name: Run proofs
         working-directory: formal
         run: |
