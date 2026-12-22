@@ -489,10 +489,10 @@ class CanTx(Driver):
         p = FrameProgram(msb_first=True)
         p.emit("set pins, 1")
         p.emit("set pindirs, 1")
-        p.label("frame")                            # wait for 11 recessive bits (bus idle)
-        p.emit("set y, 10")
+        p.label("frame")                            # wait for 11 recessive bits (bus idle), looking
+        p.emit("set y, 21")                         # twice a bit: once a bit can step over an ACK
         p.label("idl")
-        p.emit(f"set t, {bit}")
+        p.emit(f"set t, {bit // 2}")
         p.emit("waitt 0")
         p.emit("jmp pin, rec")
         p.emit("jmp frame")
