@@ -1,0 +1,61 @@
+; Hands for debug/brain.tas on a wire with any line code (the table in LC_CFG): one step = one frame, the
+; sync byte and 1-3 bytes, first bit = bit 0. Then the unit's own frame is taken from a second wire.
+; Step: [1:0] number of bytes, then the bytes in [15:8], [23:16], [31:24], as in debug/hands_uart.tas.
+; Answer: number of bits heard in [31:24], the last 24 of them in [23:0], newest in bit 23; 0 = silence.
+; More than 32 bits: the CRC-32 of all of them.
+; ROLE 0 (unit under test): pushes the step, then the answer.
+; ROLE 1 (known-good unit): pulls a second word, the other unit's answer; pushes it, then its own.
+; Needs: SYNC, WAIT (how long to wait for an answer, and after each bit, in units of 4 clocks), ROLE.
+; Config: LC_CFG = the coding and the pin to send on; LC_DIV = chip time and receiver, CRC tap on; JMP_PIN = 27
+; (decoded bits waiting); IN and OUT shift right; CRC-32 as for Ethernet.
+
+.define CMD 200
+.define BITS 201
+
+next:   pull block
+        st [CMD], osr
+        lc on
+        ld osr, [SYN]
+        out line, 8
+        ld osr, [CMD]
+        out y, 8
+        and y, 3
+        jmp !y, sent
+        sub y, 1
+byte:   out line, 8
+        jmp y--, byte
+sent:   wait 1 gpio 28          ; the coder has sent everything
+        crcinit
+        lc rxon
+        set y, 0
+        mov isr, y
+        jmp look
+bit:    in line, 1
+        add y, 1
+look:   set x, WAIT
+w:      jmp pin, bit
+        jmp x--, w
+        lc rxoff
+        st [BITS], y
+        mov x, isr
+        shr x, 8
+        shl y, 24
+        or x, y
+        mov y, x
+        ld x, [BITS]
+        sub x, 33
+        shr x, 31
+        jmp !x, long
+        jmp tell
+long:   mov y, crc
+tell:   set x, ROLE
+        jmp !x, first
+        pull block
+        mov isr, osr
+        jmp give
+first:  ld isr, [CMD]
+give:   push block
+        mov isr, y
+        push block
+        jmp next
+SYN:    .word SYNC

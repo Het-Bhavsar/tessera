@@ -1,0 +1,30 @@
+; Hear whole frames in any line code (the table in LC_CFG): for each frame two words, the number of bits,
+; then the first 32 of them (fewer: all), the newest in bit 31. When the wire goes quiet the decoder may add one or
+; two false bits, so count whole bytes only.
+; Needs: WAIT (how long no new bit may come before a frame counts as over, in units of 4 clocks).
+; Config: LC_CFG = the coding, LC_DIV = chip time and receiver; JMP_PIN = 27 (decoded bits waiting), IN
+; shift right.
+
+.define KEEP 32
+
+frame:  lc rxon
+        set y, 0
+        wait 1 gpio 27
+bit:    in line, 1
+        add y, 1
+        set x, 33
+        jmp x!=y, more
+        jmp skip                ; 32 bits are in KEEP
+more:   sub x, y
+        shr x, 31
+        jmp !x, keep
+        jmp skip
+keep:   st [KEEP], isr
+skip:   set x, WAIT
+w:      jmp pin, bit
+        jmp x--, w
+        mov isr, y
+        push block
+        ld isr, [KEEP]
+        push block
+        jmp frame

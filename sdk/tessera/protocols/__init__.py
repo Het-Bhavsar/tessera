@@ -1685,6 +1685,43 @@ class EdgeCapture(Driver):
                 return out
 
 
+class EdgeBurst(Driver):
+    """Stamp `n` edges into the engine's memory, then read them: for signals faster than the host link."""
+
+    program = "capture/burst.tas"
+
+    def __init__(self, dev, eng, pin, idle=0, n=192):
+        super().__init__(dev, eng)
+        if n % 2 or not 2 <= n <= 224:
+            raise ValueError("n must be even, 2 to 224")
+        self.first_level, self.n = 1 - idle, n
+        dev.load(eng, self.program, FIRST=self.first_level, N=n)
+        dev.configure(eng, **EdgeCapture.regs(pin))
+        self._start()
+
+    def read(self, tries=100_000):
+        return self.dev.drain(self.eng, self.n, tries=tries)
+
+
+class LineListener(Driver):
+    """Hear whole frames in the line code `code` (a result of tessera.identify). `read` gives lists of bits."""
+
+    program = "line/listen.tas"
+
+    def __init__(self, dev, eng, pin, code, quiet_chips=12):
+        super().__init__(dev, eng)
+        chip = round(code["period"])
+        dev.load(eng, self.program, WAIT=min(65535, max(1, quiet_chips * chip // 4)))
+        dev.configure(eng, pin=pincfg(jmp_pin=27), shift=shiftcfg(in_right=1), lcdiv=LineHands.receiver(code, pin),
+                      lc=lccfg((code["table"], code["k"], code["toggle"]), 31, idle=code["idle"]))
+        self._start()
+
+    def read(self, tries=100_000):
+        """The bits of the next frame, oldest first (the first 32 if there are more)."""
+        n, v = self.dev.drain(self.eng, 2, tries=tries)
+        return [v >> i & 1 for i in range(32 - min(n, 32), 32)]
+
+
 # ---------------- added 22 Dec 2026: programs that need the data memory and links of ISA v1
 
 class I2cEeprom(Driver):
@@ -1991,4 +2028,4 @@ class StandaloneLogger:
 
 from .drawn import (Ac97Controller, AudTrace, CecInitiator, IecController, Microwire, MorseKeyer,  # noqa: E402,F401
                     SpdifTone, UsbPd, UsbPdPort)
-from .twin import SpiHands, SpiRamModel, TwinHunter, UartHands  # noqa: E402,F401
+from .twin import LineHands, SpiHands, SpiRamModel, TwinHunter, UartHands, ask  # noqa: E402,F401

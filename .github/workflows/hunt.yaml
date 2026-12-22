@@ -30,10 +30,10 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y verilator
           pip install -e "sdk[test]"
-      - name: A good unit and a bad one, SPI and UART
+      - name: A good unit and a bad one, and a wire nobody described
         run: |
           blind/build.sh
-          cd hunt && python3 -m pytest test_twin.py -v -s
+          cd hunt && python3 -m pytest test_twin.py test_unknown_wire.py -v -s
       - name: The board script, on the Verilog
         run: |
           python3 fpga/vaaman/parts/twin.py --verilog --report twin.md

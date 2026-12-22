@@ -306,3 +306,85 @@ class UartUnit(Part):
                 self.wake = now + self.bit
             else:
                 self.state = "idle"
+
+
+# ---------------- a wire with a line code of its own ----------------
+# {(previous bit, bit): levels, one character per chip}. Written out by hand here, not taken from the SDK.
+NO_NAME = {(0, 0): "1000", (0, 1): "1100", (1, 0): "1110", (1, 1): "1010"}       # depends on the bit before
+MANCHESTER = {(0, 0): "10", (0, 1): "01", (1, 0): "10", (1, 1): "01"}
+THREE = {(0, 0): "100", (0, 1): "110", (1, 0): "110", (1, 1): "100"}            # high longer = the bit changed
+
+
+def line_levels(code, data):
+    out, prev = "", 0
+    for byte in data:
+        for i in range(8):
+            out += code[prev, byte >> i & 1]
+            prev = byte >> i & 1
+    return out
+
+
+def line_bytes(code, levels):
+    """Whole bytes read from chip levels; stops at the first pattern the code does not have."""
+    k, prev, bits = len(code[0, 0]), 0, []
+    for i in range(0, len(levels) - k + 1, k):
+        bit = next((b for b in (0, 1) if code[prev, b] == levels[i:i + k]), None)
+        if bit is None:
+            break
+        bits.append(bit)
+        prev = bit
+    return bytes(sum(b << j for j, b in enumerate(bits[i:i + 8])) for i in range(0, len(bits) - 7, 8))
+
+
+class LineUnit(Part):
+    """A device behind two wires that idle low. A frame is the sync byte and the command; the answer has the sync
+    byte too. Anything that does not start with the sync byte is ignored. A pulse on `reset` starts it afresh."""
+
+    def __init__(self, unit, rx, tx, reset, code, chip, sync, think=2000):
+        super().__init__()
+        self.unit, self.rx, self.tx, self.reset = unit, rx, tx, reset
+        self.code, self.chip, self.sync, self.think = code, chip, sync, think
+        self.edges, self.out, self.state, self.steps, self.drive[tx] = [], "", "idle", 0, 0
+
+    def change(self, now, lv, old):
+        if (lv & ~old) >> self.reset & 1:
+            self.unit = type(self.unit)()
+            self.edges, self.out, self.state, self.wake, self.drive[self.tx] = [], "", "idle", None, 0
+        elif self.state in ("idle", "rx") and (lv ^ old) >> self.rx & 1:
+            self.edges.append(now)
+            self.state, self.wake = "rx", now + 7 * self.chip
+        elif self.wake is None and self.state == "rx":                       # quiet: the frame is over
+            levels = "".join("10"[i & 1] * round((b - a) / self.chip) for i, (a, b) in
+                             enumerate(zip(self.edges, self.edges[1:] + [now])))
+            start = line_levels(self.code, bytes([self.sync]))       # chips before the first edge look like a quiet wire
+            levels = start[:len(start) - len(start.lstrip("0"))] + levels
+            got, self.edges, self.state = line_bytes(self.code, levels), [], "idle"
+            if got[:1] == bytes([self.sync]):
+                self.steps += 1
+                self.out = line_levels(self.code, bytes([self.sync]) + self.unit.answer(got[1:])) + "0"
+                self.state, self.wake = "tx", now + self.think
+        elif self.wake is None and self.state == "tx":
+            self.drive[self.tx], self.out = int(self.out[0]), self.out[1:]
+            if self.out:
+                self.wake = now + self.chip
+            else:
+                self.state = "idle"
+
+
+class Controller(Part):
+    """The other end of a working system: sends its commands on `tx`, over and over, with a pause after each."""
+
+    def __init__(self, commands, tx, code, chip, sync, pause):
+        super().__init__()
+        self.frames = [line_levels(code, bytes([sync]) + c) + "0" for c in commands]
+        self.tx, self.chip, self.pause, self.k, self.out = tx, chip, pause, 0, ""
+        self.drive[tx], self.wake = 0, pause
+
+    def change(self, now, lv, old):
+        if self.wake is not None:
+            return
+        if not self.out:
+            self.out = self.frames[self.k % len(self.frames)]
+            self.k += 1
+        self.drive[self.tx], self.out = int(self.out[0]), self.out[1:]
+        self.wake = now + (self.chip if self.out else self.pause)
