@@ -54,6 +54,9 @@ Limits: whole 10BASE-T frames need the quad host link (`dev.set_quad()`); on one
 | `emulate/spi_flash.tas` | The chip as a small SPI flash (0x9F, 0x03), contents in the engine's memory, no host | RTL, model |
 | `line/autorate_rx.tas` | Receives a line code at a bit rate it measures and sets itself | RTL, model |
 | `debug/hunt_i2c.tas` | Finds a bug in an I2C memory and shrinks it to the fewest steps, with `i2c/host.tas` in a second engine ([hunt/](../../../hunt/README.md)) | RTL, model |
+| `debug/brain.tas` | Finds the shortest sequence of steps that two units answer differently; knows no protocol ([hunt/](../../../hunt/README.md#a-good-unit-and-a-bad-one)) | RTL |
+| `debug/hands_spi.tas`, `debug/hands_uart.tas` | Do its steps on a unit: one SPI transaction, or 1-3 bytes and the answer on a UART | RTL |
+| `debug/model_spi_ram.tas` | Takes the good unit's place: a model of a serial SPI RAM | RTL |
 | `spdif/tone.tas` | S/PDIF source playing up to 64 stereo samples from memory; parity from the CRC unit | RTL, sigrok |
 | `aud/trace.tas` | Renesas AUD trace output, only the address nibbles that changed | RTL, sigrok |
 | `morse/keyer.tas` | Morse code from text, ITU-R timing | RTL, sigrok |

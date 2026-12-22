@@ -1,0 +1,91 @@
+; Hands for debug/brain.tas: one step = send 1-3 bytes on a UART, then take whatever comes back until the
+; line has been quiet for a while. 8 data bits, no parity.
+; Step: [1:0] number of bytes, then the bytes in [15:8], [23:16], [31:24].
+; Answer: up to three bytes back: their count in [31:24], the bytes in [23:0], last one lowest. More:
+; the CRC-32 of all of them. A stop bit that is low adds 0x80000000.
+; ROLE 0 (unit under test): pushes the step, then the answer.
+; ROLE 1 (known-good unit): pulls a second word, the other unit's answer; pushes it, then its own.
+; Needs: BIT (clocks per bit), WAIT (how long to wait for an answer, and after each byte, in units of 4
+; clocks), ROLE.
+; Config: SET base = OUT base = TX pin (count 1), IN base = JMP_PIN = RX pin, OUT and IN shift right,
+; CRC-32 as for Ethernet.
+
+.define CMD 200
+.define TAIL 201
+.define COUNT 202
+.define BAD 203
+
+        set pins, 1
+        set pindirs, 1
+next:   pull block
+        st [CMD], osr
+        crcinit
+        out y, 8
+        and y, 3
+        jmp !y, sent
+        sub y, 1
+        set t, 1
+byte:   waitt BIT
+        set pins, 0
+        set x, 7
+bit:    waitt BIT
+        out pins, 1
+        jmp x--, bit
+        waitt BIT
+        set pins, 1
+        waitt BIT
+        jmp y--, byte
+sent:   set y, 0
+        st [COUNT], y
+        st [TAIL], y
+        st [BAD], y
+quiet:  set x, WAIT
+look:   jmp pin, idle
+        jmp start
+idle:   jmp x--, look
+        jmp fin
+start:  set t, BIT + BIT / 2
+        set x, 7
+rx:     waitt BIT
+        in pins, 1
+        jmp x--, rx
+        waitt BIT               ; the middle of the stop bit
+        jmp pin, good
+        set x, 0
+        set xhi, 0x8000
+        st [BAD], x
+        wait 1 pin 0
+good:   mov x, isr
+        shr x, 24
+        mov osr, x
+        out crc, 8
+        ld y, [TAIL]
+        shl y, 8
+        or y, x
+        st [TAIL], y
+        ld y, [COUNT]
+        add y, 1
+        st [COUNT], y
+        jmp quiet
+fin:    ld y, [COUNT]
+        mov x, y
+        shr x, 2
+        jmp !x, few
+        mov x, crc
+        jmp sum
+few:    ld x, [TAIL]
+        shl y, 24
+        or x, y
+sum:    ld y, [BAD]
+        xor x, y
+        mov y, x
+        set x, ROLE
+        jmp !x, first
+        pull block
+        mov isr, osr
+        jmp give
+first:  ld isr, [CMD]
+give:   push block
+        mov isr, y
+        push block
+        jmp next

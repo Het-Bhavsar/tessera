@@ -1,0 +1,74 @@
+; Second opinion for debug/brain.tas when there is no known-good unit: a model of a serial SPI RAM
+; (23K256, 23LC512 and the like: write 0x02, read 0x03, 16-bit address), for the steps of debug/hands_spi.tas.
+; It keeps SIZE bytes from address 0; what is written elsewhere is ignored, and reads there, or of a byte
+; never written, agree with whatever the unit said. Pulls the step and the unit's answer; pushes the
+; unit's answer, then what it should have been.
+; Needs: SIZE (bytes, a power of 2 up to 256).
+; Config: none (OUT and IN shift right).
+
+.define UNIT 100
+.define LEFT 101
+.define KNOWN 128               ; one byte per address: 1 = written since power-up
+.define DATA 192
+
+next:   pull block
+        mov x, osr
+        pull block
+        st [UNIT], osr
+        ld isr, [UNIT]
+        push block
+        st [102], x
+        shr x, 24
+        set y, 2
+        jmp x!=y, notw
+        ld x, [102]
+        mov isr, x
+        shl x, 8
+        shr x, 16
+        mov y, x
+        and y, 0xFFFF - (SIZE - 1)
+        jmp !y, keep
+        jmp same
+keep:   stb [x + DATA * 4], isr
+        set y, 1
+        stb [x + KNOWN * 4], y
+        jmp same
+notw:   set y, 3
+        jmp x!=y, same
+        ld x, [102]             ; read: 1 to 4 bytes from the address on
+        mov y, x
+        and y, 3
+        st [LEFT], y
+        shl x, 8
+        shr x, 16
+        set y, 0
+        mov osr, y              ; what it should be, built up from the first byte on
+rd:     st [103], osr
+        mov y, x
+        and y, 0xFFFF - (SIZE - 1)
+        jmp !y, in1
+        jmp same
+in1:    ldb y, [x + KNOWN * 4]
+        jmp !y, same
+        ld y, [103]
+        shl y, 8
+        st [103], y
+        ldb osr, [x + DATA * 4]
+        mov y, osr
+        st [104], x
+        ld x, [103]
+        or x, y
+        mov osr, x
+        ld x, [104]
+        add x, 1
+        ld y, [LEFT]
+        jmp !y, tell
+        sub y, 1
+        st [LEFT], y
+        jmp rd
+same:   ld isr, [UNIT]
+        push block
+        jmp next
+tell:   mov isr, osr
+        push block
+        jmp next

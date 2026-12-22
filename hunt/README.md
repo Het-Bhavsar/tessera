@@ -1,5 +1,7 @@
 # The chip finds bugs in other chips
 
+Two programs do this: one knows I2C memories, the other knows no protocol and [compares two units](#a-good-unit-and-a-bad-one).
+
 Software teams use property-based testing: make up random cases, and when one fails, cut it down to the
 smallest case that still fails. Here the chip does that to an I2C memory on real wires, with no computer in
 the loop. It is firmware only: nothing in `src/` was added for it.
@@ -43,9 +45,56 @@ turn and checks that the failure goes away.
 - Not run on the FPGA yet: [`fpga/vaaman/parts/hunt.py`](../fpga/vaaman/parts/hunt.py) needs two pull-up
   resistors and no other part.
 
+## A good unit and a bad one
+
+Often there is no rule book, only a board that works and one that does not, or last month's firmware and today's.
+[`TwinHunter`](../sdk/tessera/protocols/twin.py) takes both, gives them the same random steps, and cuts the first
+difference down to the fewest steps. The engines pass words to each other in a ring; the host does nothing.
+
+| Engine | Program | Job |
+|---|---|---|
+| 0 | [`debug/brain.tas`](../sdk/tessera/programs/debug/brain.tas), 112 words | makes up steps, compares two answers, shrinks. It sees 32-bit words only and has no idea what they mean |
+| 1 | [`debug/hands_spi.tas`](../sdk/tessera/programs/debug/hands_spi.tas) or [`hands_uart.tas`](../sdk/tessera/programs/debug/hands_uart.tas) | does each step on the unit under test |
+| 2 | the same hands on the good unit, or a model: [`debug/model_spi_ram.tas`](../sdk/tessera/programs/debug/model_spi_ram.tas) | the second opinion |
+
+A new protocol needs new hands, about 70 words, and no change to the brain.
+
+[`test_twin.py`](test_twin.py) runs the chip's Verilog against pairs of devices written in Python
+([`units.py`](units.py)), one of each pair with a single rule broken. Afterwards the test plays the reported steps on
+fresh devices, and leaves out each step in turn. Level: RTL.
+
+| Faulty unit | Shortest case the chip reported (seed 1) | Chip time |
+|---|---|---|
+| SPI RAM: a read wraps inside 8 bytes | read 4 bytes at 13 | 32 ms |
+| SPI RAM: writing 11 also writes 3 | read address 3 | 31 ms |
+| SPI RAM: every third write in a row is lost | write, write 13, read 10-13 | 47 ms |
+| SPI RAM: a byte that is the inverse of the one before is stored wrong | write 56, write A9, read | 47 ms |
+| SPI FRAM: "write disable" is ignored | enable, disable, read status | 32 ms |
+| SPI FRAM: stays open after a write | enable, write, read status | 24 ms |
+| SPI FRAM: two status reads in a row open it | read status, three times | 53 ms |
+| UART device: the write after an unknown command is lost | unknown command, write, status | 51 ms |
+| UART device: never sends the byte 13 | 13 writes, status | 472 ms |
+| UART device: register 5 reads as 4 just after 4 was written | write 4, read 5 | 207 ms |
+| UART device: status sent twice if nothing changed | status, status | 66 ms |
+
+The one with 13 writes was a surprise: we expected "write 13, read it back". The status answer holds the number of
+writes, so after 13 of them it holds the forbidden byte too.
+
+With ten seeds each, 110 hunts: all 110 found the fault, and in 109 no step can be left out. In the other one the
+fault depends on a count inside the memory that goes on from run to run, so the case fails only every second time,
+and 3 steps too many were kept. Switching the memory's supply between runs cures that, and is tested. The four faulty RAMs are also found with the model in place of the good unit. Pairs of good
+units raise no alarm in 100 ms.
+
+Limits: up to 112 steps a case, the fixed ones included. SPI steps are at most 4 bytes out and 4 in, UART steps 3
+bytes out. A unit that remembers things between runs needs a reset wire (the brain has a pin for it) or fixed steps
+that put it in a known state. The two units may differ in speed, not in what they mean to answer. Not run on the FPGA
+yet: [`fpga/vaaman/parts/twin.py`](../fpga/vaaman/parts/twin.py) compares two ESP32 boards with different firmware
+([`meter.ino`](../fpga/vaaman/parts/meter.ino)).
+
 ## Run it
 
 ```
 hunt/build.sh                              # needs Verilator
 python3 hunt/campaign.py report.md         # about 7 minutes on two cores
+blind/build.sh && cd hunt && PYTHONPATH=../sdk python3 -m pytest test_twin.py      # two units
 ```

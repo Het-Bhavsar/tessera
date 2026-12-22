@@ -1,9 +1,9 @@
 name: hunt
 
-# The chip's Verilog finds planted bugs in an I2C memory by itself (hunt/README.md).
+# The chip's Verilog finds planted bugs in other devices by itself (hunt/README.md).
 on:
   push:
-    paths: ["src/**", "sdk/tessera/**", "hunt/**", "linux/chip.h", "linux/writes.py", ".github/workflows/hunt.yaml"]
+    paths: ["src/**", "sdk/tessera/**", "hunt/**", "blind/rtl.*", "blind/build.sh", "fpga/vaaman/parts/twin.py", "linux/chip.h", "linux/writes.py", ".github/workflows/hunt.yaml"]
   workflow_dispatch:
 
 jobs:
@@ -20,3 +20,21 @@ jobs:
           hunt/build.sh
           python3 hunt/campaign.py report.md
           cat report.md >> $GITHUB_STEP_SUMMARY
+
+  twin:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y verilator
+          pip install -e "sdk[test]"
+      - name: A good unit and a bad one, SPI and UART
+        run: |
+          blind/build.sh
+          cd hunt && python3 -m pytest test_twin.py -v -s
+      - name: The board script, on the Verilog
+        run: |
+          python3 fpga/vaaman/parts/twin.py --verilog --report twin.md
+          cat twin.md >> $GITHUB_STEP_SUMMARY
