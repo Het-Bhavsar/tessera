@@ -10,6 +10,7 @@
 //   GP5  -> ui[7] MOSI lane 3          GP9 <- uo[7] MISO lane 3      one-lane use
 //   GP10 -> ui[0] SCK                  GP11 -> ui[1] CS_N
 //   GP20 -> rst_n (optional; driven high since 21 Dec 2026), GND.
+//   GP16 SDA, GP17 SCL: optional, the Pico as another I2C device (i2c_part.c; released until T or C).
 // GP3-5 stay inputs (high impedance) until `Q 1`, so ui[7:5] remain free for protocols.
 // SCK up to clk/8 (7.5 MHz at 60 MHz) in both modes; `S <hz>` lowers it for long wires.
 // Optional: build with -DTESSERA_CLK_OUT=1 to output a 60 MHz chip clock on GP21 (GPOUT0,
@@ -24,6 +25,7 @@
 #include "hardware/clocks.h"
 #include "hardware/gpio.h"
 #include "hardware/pio.h"
+#include "i2c_part.h"
 #include "pico/stdlib.h"
 #include "tessera_spi.pio.h"
 
@@ -110,6 +112,7 @@ int main(void) {
     off1 = pio_add_program(pio, &tessera_spi1_program);
     off4 = pio_add_program(pio, &tessera_spi4_program);
     link_config();
+    i2c_part_init();
 
     static char line[1600], reply[1600];
     size_t len = 0;

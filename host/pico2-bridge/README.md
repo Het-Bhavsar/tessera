@@ -9,8 +9,9 @@ register port (`test_bridge.c`), and the firmware is built for the RP2350 in CI
 (`.github/workflows/pico2-bridge.yaml`, artifact `tessera_bridge.uf2`). Bridge 3 ran the bring-up
 against the Vaaman FPGA on 21 Dec 2026, one lane, SCK up to 6 MHz
 ([report](../../fpga/vaaman/bringup/reports/2026-12-21-48mhz.md)). The GP20 change
-below ran on the board the same day: reset wire connected, 60 of 60 protocol demo runs pass. Not yet
-run on hardware: the quad link and 7.5 MHz.
+below ran on the board the same day: reset wire connected, 60 of 60 protocol demo runs pass. Bridge 3.2
+ran at 7.5 MHz on 22 Dec, its I2C commands too ([report](../../fpga/vaaman/parts/reports/2026-12-22-60mhz-i2c/i2c_report.md)).
+Not yet run on hardware: the quad link.
 
 ## Wiring (3.3 V, bridge 3)
 
@@ -27,6 +28,7 @@ SPI block, so the same pins carry one lane or the quad host link (Tessera VERSIO
 | GP7, GP8, GP9 | uo[5], uo[6], uo[7] (MISO lanes 1-3) | quad only |
 | GP20 (optional) | rst_n (Vaaman: `rst_n_pin`) | driven high since 21 Dec 2026; leave unwired with older builds, which leave it undriven and reset the chip on every frame |
 | GND | GND | |
+| GP16, GP17 (optional) | I2C SDA, SCL (Vaaman: uio[0], uio[1]) | the Pico as another I2C device, for `fpga/vaaman/parts/i2c.py`; 4.7 kOhm to 3.3 V on each; released until `T` or `C` |
 | GP21 (optional) | clk, 60 MHz, when built with `-DTESSERA_CLK_OUT=1` | |
 
 SCK 7.5 MHz in both modes (the chip allows up to clk/8); `S <hz>` sets a lower rate for long wires.
@@ -37,7 +39,7 @@ to stream whole 10BASE-T frames (`EthRx(..., whole=True)`).
 
 | Command | Reply | |
 |---|---|---|
-| `V` | `tessera-bridge 3.1` | version (3.1, 21 Dec 2026: fixes bit 0 sometimes read as 0 when USB traffic interrupted a frame) |
+| `V` | `tessera-bridge 3.2` | version (3.2, 22 Dec 2026: the I2C commands `T`, `M`, `C`; 3.1, 21 Dec 2026: fixes bit 0 sometimes read as 0 when USB traffic interrupted a frame) |
 | `Q 0\|1` | `K` | quad host link off/on: writes HOSTCFG in the current mode, then switches lanes |
 | `S hz` | `hz` | set the SPI clock (hex), returns the rate set |
 | `W aa vvvvvvvv` | `K` | register write |
@@ -45,6 +47,9 @@ to stream whole 10BASE-T frames (`EthRx(..., whole=True)`).
 | `B aa n v1 .. vn` | `K` | n writes to one address (program loading through IMEM_DATA) |
 | `P e n v1 .. vn` | `K` | push n words into engine e's TX FIFO, one frame per try |
 | `D e n [tries]` | `v1 .. vn` | pop n words from engine e's RX FIFO, one frame per try |
+| `T aa` | `K` | the Pico plays a 256-byte I2C memory at address aa (first byte written = pointer); 0 = off |
+| `M off n` | bytes | that memory, read inside the Pico and not over I2C |
+| `C hz aa r [b1 .. bn]` | `K` bytes | the Pico as I2C controller: write n bytes, then read r (10-400 kHz); `E i2c nack`, `E i2c timeout` |
 
 `P` and `D` keep the 2-deep FIFOs fed at SPI speed instead of USB round-trip speed. Each try is a single
 frame: the status byte the chip returns in that frame says whether the push or pop happened (host SPI

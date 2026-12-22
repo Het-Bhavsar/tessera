@@ -28,6 +28,17 @@ uint32_t bridge_set_spi_hz(uint32_t hz) { return hz; }
 static int quad_ok = 1, quad_on;
 int bridge_set_quad(int on) { if (!quad_ok) return 0; quad_on = on; return 1; }
 
+static unsigned i2c_at, i2c_hz;
+void bridge_i2c_target(uint8_t addr) { i2c_at = addr; }
+int bridge_i2c_transfer(uint32_t hz, uint8_t addr, const uint8_t *tx, size_t n, uint8_t *rx, size_t r) {
+    i2c_hz = hz;                                 // a memory at 0x50 whose pointer starts at 0
+    if (addr != 0x50) return addr == 0x51 ? BRIDGE_I2C_TIMEOUT : BRIDGE_I2C_NACK;
+    uint8_t ptr = n ? tx[0] : 0;
+    for (size_t i = 1; i < n; i++) bridge_i2c_mem[ptr++] = tx[i];
+    for (size_t i = 0; i < r; i++) rx[i] = bridge_i2c_mem[ptr++];
+    return BRIDGE_I2C_OK;
+}
+
 static uint8_t status_byte(void) {           // engine 0 only in this model
     return (uint8_t)((ntx < 2) << 7 | (nrx > 0) << 6 | 0x28 | 0x01);   // engines 1, 2 idle
 }
@@ -96,6 +107,18 @@ int main(void) {
     assert(!strcmp(cmd("Q 2"), "E bad command"));
     assert(!strcmp(cmd("X"), "E bad command"));
     assert(!strcmp(cmd("W 03"), "E bad command"));
+    assert(!strcmp(cmd("T 50"), "K") && i2c_at == 0x50);
+    assert(!strcmp(cmd("T 78"), "E bad command") && i2c_at == 0x50);
+    assert(!strcmp(cmd("C 61a80 50 0 fe 1 2 a3"), "K ") && i2c_hz == 400000);
+    assert(bridge_i2c_mem[0xFE] == 1 && bridge_i2c_mem[0xFF] == 2 && bridge_i2c_mem[0] == 0xA3);
+    assert(!strcmp(cmd("C 186a0 50 2 fe"), "K 0102") && i2c_hz == 100000);
+    assert(!strcmp(cmd("C 186a0 50 1"), "K a3"));
+    assert(!strcmp(cmd("M fe 2"), "0102") && !strcmp(cmd("M 0 1"), "a3"));
+    assert(strlen(cmd("M 0 100")) == 512 && strlen(cmd("C 186a0 50 100 0")) == 514);
+    assert(!strcmp(cmd("M ff 2"), "E bad command") && !strcmp(cmd("M 0 ffffffff"), "E bad command"));
+    assert(!strcmp(cmd("C 186a0 22 1"), "E i2c nack") && !strcmp(cmd("C 186a0 51 1"), "E i2c timeout"));
+    assert(!strcmp(cmd("C 186a0 50 0"), "E bad command") && !strcmp(cmd("C 1 50 1"), "E bad command"));
+    assert(!strcmp(cmd("C 186a0 50 101"), "E bad command") && !strcmp(cmd("T 0"), "K") && i2c_at == 0);
     printf("bridge command tests passed (%u SPI frames)\n", frames);
     return 0;
 }

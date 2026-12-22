@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //
 // Commands (one per line, hex numbers, replies end with a newline):
-//   V                    -> tessera-bridge 3.1
+//   V                    -> tessera-bridge 3.2
 //   Q 0|1                -> K                      quad host link off/on (VERSION 5): writes
 //                                                  HOSTCFG in the current mode, then switches
 //   S hz                 -> actual hz (hex)              set the SPI clock (chip limit: clk/8)
@@ -16,6 +16,9 @@
 //                                                  per try, kept when its status byte says the
 //                                                  FIFO had data; gives up after t frames
 //                                                  (default 100000) -> E timeout v1 .. vk
+//   T aa                 -> K                      play a 256-byte I2C memory at address aa (0 = off)
+//   M off n              -> bytes                  that memory, read here and not over I2C
+//   C hz aa r [b1 .. bn] -> K bytes                I2C controller: write n bytes, then read r
 // Errors: E <reason>. Register frame on SPI: byte 0 = {write, addr[6:0]}, bytes 1-4 = data,
 // MSB first; MISO returns the status byte during byte 0 (docs/isa.md, host interface).
 
@@ -26,6 +29,7 @@
 #include <string.h>
 
 uint8_t bridge_last_status;
+volatile uint8_t bridge_i2c_mem[256];
 
 uint32_t bridge_read(uint8_t addr) {
     uint8_t tx[5] = {(uint8_t)(addr & 0x7F), 0, 0, 0, 0}, rx[5] = {0};
@@ -112,6 +116,30 @@ size_t bridge_command(const char *line, char *out, size_t n) {
         size_t len = got < b ? (size_t)snprintf(out, n, "E timeout") : 0;
         for (uint32_t i = 0; i < got && len + 10 < n; i++)
             len += (size_t)snprintf(out + len, n - len, len ? " %08lx" : "%08lx", (unsigned long)vals[i]);
+        return len;
+    }
+    case 'T':
+        if (!parse(&p, &a) || a > 0x77) break;
+        bridge_i2c_target((uint8_t)a);
+        return (size_t)snprintf(out, n, "K");
+    case 'M': {
+        if (!parse(&p, &a) || !parse(&p, &b) || !b || a > 255 || b > 256 - a) break;
+        size_t len = 0;
+        for (uint32_t i = 0; i < b; i++)
+            len += (size_t)snprintf(out + len, n - len, "%02x", bridge_i2c_mem[a + i]);
+        return len;
+    }
+    case 'C': {
+        static uint8_t tx[BRIDGE_I2C_MAX], rx[BRIDGE_I2C_MAX];
+        uint32_t r, k = 0;
+        if (!parse(&p, &a) || !parse(&p, &b) || !parse(&p, &r) || b > 0x77 || r > BRIDGE_I2C_MAX) break;
+        if (a < 10000 || a > 400000) break;
+        while (k < BRIDGE_I2C_MAX && parse(&p, &c)) tx[k++] = (uint8_t)c;
+        if (!k && !r) break;
+        int st = bridge_i2c_transfer(a, (uint8_t)b, tx, k, rx, r);
+        if (st) return (size_t)snprintf(out, n, "E i2c %s", st == BRIDGE_I2C_NACK ? "nack" : "timeout");
+        size_t len = (size_t)snprintf(out, n, "K ");
+        for (uint32_t i = 0; i < r; i++) len += (size_t)snprintf(out + len, n - len, "%02x", rx[i]);
         return len;
     }
     default:

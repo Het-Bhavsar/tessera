@@ -28,7 +28,7 @@ is not changed**: with `TESSERA_FPGA` off, the three touched files preprocess to
 had before. The full test suite passes on both forms, and the every-clock comparison with the
 reference model passes on the FPGA form.
 
-Not run at 60 MHz on the board: I2C with another maker's part, 10BASE-T, the four-lane host link, the jumper checks.
+Not run at 60 MHz on the board: 10BASE-T, the four-lane host link, the jumper checks.
 
 ## Tests, protocol by protocol
 
@@ -47,7 +47,7 @@ with an emulated 24 MS/s analyzer (this runs in CI on every push).
 | Three protocols at once | `capture`: `three_at_once` | pass | pass |
 | Reprogramming while running | `capture`: `live_reprogram`; `bringup/stress.py` | pass | pass |
 | CAN | `parts/can.py` with two transceivers | pass | pass |
-| I2C | `capture`: `i2c_400k` | pass | pass, nobody answering ([report](vaaman/parts/reports/2026-12-22-60mhz-i2c/capture_report.md)); an engine as memory answers another: 200 of 200 at 400 kHz |
+| I2C | `capture`: `i2c_400k`; [`parts/i2c.py`](vaaman/parts/i2c.py): both ways with the Pico 2's own I2C block | pass | pass: Tessera as controller and as memory, 200 of 200 rounds each at 100 and 400 kHz ([report](vaaman/parts/reports/2026-12-22-60mhz-i2c/i2c_report.md)); 400 kHz on the analyzer, nobody answering ([report](vaaman/parts/reports/2026-12-22-60mhz-i2c/capture_report.md)) |
 | Line codes from the atlas: FM0, Miller/MFM, biphase-mark, differential Manchester, pulse width, one with no name | `capture`: `line_fm0`, `line_miller`, `line_biphase_mark`, `line_diff_manchester`, `line_pwm_quarter`, `line_no_name_1537` | pass | not run yet |
 | MIDI | `capture`: `midi` | pass | not run yet |
 | LIN | `capture`: `lin_frame` (break length measured) | pass | not run yet |
