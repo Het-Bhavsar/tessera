@@ -227,6 +227,10 @@ class Lockstep:
         op_ = md.ir >> 27                        # IR's one-hot opcode register must match its opcode
         if md.ir_v:                              # (without one, IR may hold a word loaded by ld)
             got["ir_oh"], want["ir_oh"] = int(e.ir_oh.value), (1 << op_) if op_ < 16 else 0
+            # IR's one-hot source register: IN takes its source from [21:19], the others from [16:14]
+            src_ = (md.ir >> (19 if op_ == 3 else 14)) & 7
+            sel_ = {(6, True): 0, (7, True): 1 << 8}.get((src_, op_ == 3), 1 << src_)
+            got["ir_src"], want["ir_src"] = int(e.ir_src.value), sel_
         got["crc"], want["crc"] = int(e.u_crc.crc.value), md.crc.crc
         got["crc_cnt"], want["crc_cnt"] = int(e.u_crc.cnt.value), md.crc.cnt
         got["lc_line"], want["lc_line"] = int(e.u_lc.line.value), md.lc.line

@@ -307,6 +307,7 @@ module engine #(
   reg  [4:0]  ir_widx;              // WAIT gpio/pin: absolute index into vpins (pin = IN_BASE + idx)
   reg         ir_wzero;             // WAIT pin past pin 23: reads 0
   reg  [15:0] ir_oh;                // opcode one-hot (bit k = opcode k; reserved 16-31 = none)
+  reg  [8:0]  ir_src;               // source one-hot: pins x y isr osr now crc stamp, IN line
   reg  [AW-1:0] ir_pc, fpc;
   reg         ir_v, fv;
   wire [5:0]  n     = ir_n;
@@ -434,19 +435,14 @@ module engine #(
   // An instruction is only one of IN / OUT / ALU, so they share two shifters:
   //   A: right shift (IN, OUT, ALU shl/shr; shift-left = right shift of the bit-reversed value)
   //   B: left shift by 32-n (IN's new bits, OUT's left-mode data)
-  reg  [31:0] src_w;
-  always @(*) begin
-    case (is_in ? f3 : ir[16:14])
-      3'd0:    src_w = {8'd0, pins_view};
-      3'd1:    src_w = x;
-      3'd2:    src_w = y;
-      3'd3:    src_w = isr;
-      3'd4:    src_w = osr;
-      3'd5:    src_w = now;
-      3'd6:    src_w = is_in ? 32'd0 : crc_result;
-      default: src_w = is_in ? rx_buf : stamp;   // IN: decoded line bits
-    endcase
-  end
+  // Source of IN, MOV and ST. The select is one flop per source (ir_src, decoded while IR loads):
+  // decoded from the field in this cycle, it was the start of every failing path at the slow
+  // corner (22 Dec 2026, 52.2 MHz: two weak gates on long wires took 5.4 ns before the mux).
+  wire [31:0] src_w = ({32{ir_src[0]}} & {8'd0, pins_view}) | ({32{ir_src[1]}} & x) |
+                      ({32{ir_src[2]}} & y)          | ({32{ir_src[3]}} & isr) |
+                      ({32{ir_src[4]}} & osr)        | ({32{ir_src[5]}} & now) |
+                      ({32{ir_src[6]}} & crc_result) | ({32{ir_src[7]}} & stamp) |
+                      ({32{ir_src[8]}} & rx_buf);                     // IN line: decoded bits
   assign st_data = m_byte ? {4{src_w[7:0]}} : src_w;    // same source list as MOV (ir[16:14])
   wire [31:0] osr_eff_w  = (pull_due && !tx_empty) ? tx_dout : osr;
   wire [5:0]  osrc_eff_w = (pull_due && !tx_empty) ? 6'd0 : osr_cnt;
@@ -797,6 +793,9 @@ module engine #(
     else      fetch_addr = a_idle;
   end
   wire [5:0] fill_n = (instr[4:0] == 5'd0) ? 6'd32 : {1'b0, instr[4:0]};
+  wire       fill_in  = (instr[31:27] == OH_IN[4:0]);                 // IN: source in f3, others [16:14]
+  wire [2:0] fill_src = fill_in ? instr[21:19] : instr[16:14];
+  wire [7:0] fill_soh = 8'd1 << fill_src;
   wire       fill_pin = (instr[20:18] == 3'd1);                       // WAIT src = pin (IN_BASE-relative)
   wire [5:0] fill_sum = {1'b0, in_base} + {1'b0, instr[4:0]};
 
@@ -823,6 +822,7 @@ module engine #(
       ir_widx   <= 5'd0;
       ir_wzero  <= 1'b0;
       ir_oh     <= 16'd1;                                 // ir = 0 decodes as jmp
+      ir_src    <= 9'd1;
       dcnt      <= 5'd0;
       x         <= 32'd0;
       y         <= 32'd0;
@@ -904,6 +904,8 @@ module engine #(
           ir_v     <= 1'b1;
           ir_widx  <= fill_pin ? fill_sum[4:0] : instr[4:0];
           ir_oh    <= instr[31] ? 16'd0 : (16'd1 << instr[30:27]);
+          ir_src   <= {fill_in & fill_soh[7], ~fill_in & fill_soh[7], ~fill_in & fill_soh[6],
+                       fill_soh[5:0]};
           ir_wzero <= fill_pin & ((instr[4:0] > 5'd23) | (fill_sum > 6'd23));
         end else if (ir_free) begin
           ir_v <= 1'b0;
