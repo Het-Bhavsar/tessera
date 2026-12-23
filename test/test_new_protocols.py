@@ -534,6 +534,18 @@ async def test_10base_t_receive(dut):
     assert got[0]["head"][:60] == small and got[2]["head"] == big[:64]
     assert (got[2]["src"], got[2]["ethertype"]) == (big[6:12], 0x86DD)
     task.cancel()
+    # RD+ and RD- swapped: the line is upside down and rests high; configuration only
+    host = await setup_engine(dut, 0, EthRx.program, EthRx.regs(rd, inverted=True))
+    bench = Bench()
+    bench.net("rd", rd, push_pull=True)
+    phy = bench.add(EthPhy("rd", inverted=True))
+    task = start_bench(dut, host, bench)
+    await host.start(0b0001)
+    for frame, bad in ((small, False), (big, True), (small, False)):
+        phy.send(frame, corrupt=bad)
+        r = EthRx.unpack(await host.drain(0, EthRx.WORDS + 2))
+        assert (r["length"], r["fcs_ok"], r["head"][:60]) == (len(frame) + 4, not bad, frame[:60]), r
+    task.cancel()
     # chip to chip: TD+ (uo 10) looped to RD (ui 3)
     host = await setup_engine(dut, 0, EthRx.program, EthRx.regs(rd))
     bench = Bench()

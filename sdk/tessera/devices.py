@@ -793,13 +793,14 @@ class EthPhy(Device):
     """Sends 10BASE-T frames (IEEE 802.3 clause 14, logic level) on one net, high = positive:
     Manchester (a 1 is low-to-high at mid-bit), `bit` clocks per bit (6 at 60 MHz), 7 bytes of
     preamble + SFD, the frame, its FCS (zlib CRC-32, LSB first), then TP_IDL (positive for
-    2.5 bit times after the last bit cell) and idle (0). `corrupt` flips one FCS bit."""
+    2.5 bit times after the last bit cell) and idle (0). `corrupt` flips one FCS bit.
+    `inverted`: high = negative, and idle is 1."""
 
-    def __init__(self, net, bit=6, gap=96):
+    def __init__(self, net, bit=6, gap=96, inverted=0):
         super().__init__()
-        self.net, self.bit, self.gap = net, bit, gap
+        self.net, self.bit, self.gap, self.inv = net, bit, gap, int(inverted)
         self.queue, self._chips, self._t = [], [], 0
-        self.drive[net] = 0
+        self.drive[net] = self.inv
 
     def send(self, frame, corrupt=False):
         import zlib
@@ -823,11 +824,11 @@ class EthPhy(Device):
                 return
             self._chips, self._t = self.queue.pop(0), 0
         if self._t < len(self._chips):
-            self.drive[self.net] = self._chips[self._t]
+            self.drive[self.net] = self._chips[self._t] ^ self.inv
             self._t += 1
         else:
             self._chips = []
-            self.drive[self.net] = 0
+            self.drive[self.net] = self.inv
 
 
 # ---------------- added 18 Dec 2026 ----------------

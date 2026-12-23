@@ -236,13 +236,14 @@ def test_usb_receive_full_and_low_speed():
             assert (p["name"], p["data"], p["crc_ok"]) == ("DATA1", big, True)
 
 
-def test_10base_t_receive_and_loopback():
+@pytest.mark.parametrize("inverted", (False, True))
+def test_10base_t_receive_and_loopback(inverted):
     from tessera.devices import EthPhy
     from tessera.protocols import EthRx
     dev, b = board()
     b.net("rd", ui(3), push_pull=True)
-    phy = b.add(EthPhy("rd"))
-    rx = EthRx(dev, 0, ui(3))
+    phy = b.add(EthPhy("rd", inverted=inverted))
+    rx = EthRx(dev, 0, ui(3), inverted=inverted)
     frame = EthTx.frame_bytes(b"\x02\x11\x22\x33\x44\x55", b"\x02\x00\x00\x00\x00\x01", 0x0800,
                               b"hello")
     phy.send(frame)

@@ -28,7 +28,7 @@ is not changed**: with `TESSERA_FPGA` off, the three touched files preprocess to
 had before. The full test suite passes on both forms, and the every-clock comparison with the
 reference model passes on the FPGA form.
 
-Not run at 60 MHz on the board: 10BASE-T receive, the four-lane host link, the jumper checks.
+Not run at 60 MHz on the board: the four-lane host link, the jumper checks.
 
 ## Tests, protocol by protocol
 
@@ -62,7 +62,8 @@ with an emulated 24 MS/s analyzer (this runs in CI on every push).
 | **Two firmware versions compared** | [`parts/twin.py`](vaaman/parts/twin.py): two ESP32 boards with [`meter.ino`](vaaman/parts/meter/meter.ino), 7 wires | pass (Verilog) | **not run yet**. The sketch compiles in CI |
 | **A wire nobody described** | [`parts/unknown_wire.py`](vaaman/parts/unknown_wire.py): two ESP32 boards with [`wire_device.ino`](vaaman/parts/wire_device/wire_device.ino), 8 wires. The chip finds the line code and the commands of a made-up device, speaks them and finds its bug | pass (Verilog, with the C++ of the sketch) | **not run yet**. The sketch compiles in CI |
 | **10BASE-T, sending into a real network port** | [`parts/eth_send.py`](vaaman/parts/eth_send.py): an RJ45 jack with a transformer, 2 resistors, 1 capacitor | pass | pass: the link comes up, 200 of 200 frames right, 20 of 20 with a wrong checksum refused ([report](vaaman/parts/reports/2026-12-23-60mhz-ethernet/eth_send_report.md)) |
-| USB full speed, 10BASE-T receive | none yet: a 24 MS/s analyzer cannot resolve them; receive also needs a line receiver | - | - |
+| **10BASE-T, receiving from a real network port** | [`parts/eth_recv.py`](vaaman/parts/eth_recv.py): the same jack and a MAX3485 module, 1 resistor | pass | 12,000 of 12,000 frames right; while also sending 11,949 of 12,000, then 25,000 of 25,000. The 51 bad ones came in one second and were all noticed; probably a touched wire ([report](vaaman/parts/reports/2026-12-23-60mhz-ethernet/eth_recv_report.md)) |
+| USB full speed | none yet: a 24 MS/s analyzer cannot resolve it | - | - |
 
 ## Run it
 
