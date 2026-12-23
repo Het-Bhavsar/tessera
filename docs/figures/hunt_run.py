@@ -1,7 +1,8 @@
 # SPDX-FileCopyrightText: 2026 Tessera authors
 # SPDX-License-Identifier: Apache-2.0
-"""docs/images/hunt_run.png: one real hunt on the chip's Verilog, every run counted from outside by the device
-itself. Needs blind/build.sh. The device never sends the byte 13 (hunt/README.md)."""
+"""docs/images/hunt_run.png and docs/site/hunt.json: one real hunt on the chip's Verilog, every run recorded from
+outside by the device itself. Needs blind/build.sh. The device never sends the byte 13 (hunt/README.md)."""
+import json
 import os
 import sys
 
@@ -14,19 +15,24 @@ sys.path[:0] = [os.path.join(HERE, "..", "..", "hunt"), os.path.join(HERE, "..",
 import test_twin as T  # noqa: E402
 from units import Meter, MeterEatsReturn  # noqa: E402
 
-t, dev, a, b, unit, _ = T.uart_pair(MeterEatsReturn(), Meter())
-runs = []                                           # [ms, steps] of every run, seen by the device
-change, seen = unit.change, [0]
+said = []                                           # [ms, commands] of every run, first letters, seen by the device
+
+
+class Watched(MeterEatsReturn):
+    def answer(self, sent, nread=None):
+        if said:
+            said[-1][1] += chr(sent[0])
+        return super().answer(sent)
+
+
+t, dev, a, b, unit, _ = T.uart_pair(Watched(), Meter())
+change = unit.change
 
 
 def spy(now, lv, old):
     if (lv & ~old) >> T.RESET & 1:
-        runs.append([now / 60e3, 0])
+        said.append([round(now / 60e3, 1), ""])
     change(now, lv, old)
-    if unit.steps != seen[0]:
-        seen[0] = unit.steps
-        if runs:
-            runs[-1][1] += 1
 
 
 unit.change = spy
@@ -34,9 +40,13 @@ h = T.TwinHunter(dev, a, b, trigger=T.TRIGGER, **T.UART_KINDS)
 found = T.until_found(t, h, 100_000_000) / 60e3
 r = h.report()
 steps = [a.show(s) for s in r["steps"]]
-runs = [x for x in runs if x[0] <= found]
+said = [x for x in said if x[0] <= found]
+runs = [(x, len(s)) for x, s in said]
 print(f"{found:.0f} ms, {r['cases']} cases, {r['runs']} runs, {len(steps)} steps: {steps}")
 print([(round(x, 1), n) for x, n in runs][:12], "...", [(round(x, 1), n) for x, n in runs][-8:])
+
+with open(os.path.join(HERE, "..", "site", "hunt.json"), "w") as f:
+    json.dump(dict(ms=round(found), runs=said, final="".join(chr(s[0]) for s in steps)), f, separators=(",", ":"))
 
 plt.rcParams.update({"font.family": "DejaVu Sans", "font.size": 10, "text.color": "#111", "axes.labelcolor": "#333",
                      "xtick.color": "#555", "ytick.color": "#555"})
