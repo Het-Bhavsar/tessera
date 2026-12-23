@@ -10,10 +10,11 @@ speaks them, and finds the bug in one of two units (hunt/README.md).
 NOT YET RUN ON THE BOARD. Needs a bitstream with ISA v1 (VERSION 6).
 
 Parts: two ESP32 boards (the first ESP32, WROOM-32) with wire_device/wire_device.ino, Arduino core 3.x. Board B
-with CONTROLLER 1. Wires (Vaaman outer header), GND of both boards on pin 27:
-  A: pin 5 (uo[1]) - GPIO16, pin 29 (ui[3]) - GPIO17
-  B: pin 6 (uo[2]) - GPIO16, pin 9 (ui[4]) - GPIO17, pin 11 (ui[5]) - GPIO18, the wire to listen to
-  pin 35 (uio[1]), the reset - GPIO4 of both; pin 31 (uio[0]), the trigger - scope, optional
+with CONTROLLER 1. Wires (Vaaman outer header), GND of the boards on pins 21 and 22:
+  A: pin 5 (uo[1]) - GPIO16, pin 12 (ui[6]) - GPIO17
+  B: pin 6 (uo[2]) - GPIO16, pin 14 (ui[7]) - GPIO17, pin 11 (ui[5]) - GPIO18, the wire to listen to
+  pin 34 (uio[7]), the reset - GPIO4 of both; pin 17 (uio[6]), the trigger - scope, optional
+None of these pins is used by the UART, I2C and Ethernet parts, so their wires can stay.
 
 `solve` in hunt/blind/blind.py does the work. It is told the first byte of a frame, 4D, and the pins.
 Writes unknown_wire_report.md."""
@@ -35,9 +36,11 @@ import smoke  # noqa: E402
 from smoke import check, clear  # noqa: E402
 from tessera import Tessera  # noqa: E402
 from tessera.protocols import LineHands  # noqa: E402
+from tessera.regs import ui, uio  # noqa: E402
 
 HEADER = os.path.join(HERE, "wire_device", "wire_device.h")
 SYNC, CHIP_US = 0x4D, 5
+blind.RX, blind.TRIGGER, blind.RESET = (ui(6), ui(7)), uio(6), uio(7)     # free on our board; reset = trigger + 1
 # What the chip has to find out. Written here a second time; the check fails if it differs from the sketch.
 CODE = {(0, 0): "1000", (0, 1): "1100", (1, 0): "1110", (1, 1): "1010"}
 KINDS = {(3, ord("W")), (2, ord("R")), (1, ord("S")), (1, ord("V"))}
