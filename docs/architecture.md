@@ -75,11 +75,11 @@ fillers, taps and decaps excluded; borders between blocks approximate):
 
 **The two blocks that make line coding and integrity programmable cost 11 % of the logic.**
 
-Why three engines and 68.8 % utilization, not four: a four-engine build synthesised to 0.56 mm² of
+Why three engines and 69.4 % utilization, not four: a four-engine build synthesised to 0.56 mm² of
 cells, but Tiny Tapeout tiles route signals on Metal1-4 only and global routing reached 112 % on
 Metal3 with four engines. Three engines with OR-chained read-back and pin buses routed with 0
 violations and left the timing margin that 60 MHz at 1.08 V / 125 °C needed. Measurements of each
-step: [writeup.md §5](writeup.md#5-physical-design) and [decisions.md](decisions.md).
+step: [physical-design.md](physical-design.md) and [decisions.md](decisions.md).
 
 ## Timing budget at 60 MHz (16.67 ns)
 

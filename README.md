@@ -141,7 +141,7 @@ to the chip. The eight marked "random" were **picked by a public random number**
 | Three protocols at once | real systems | UART, SPI and a UART receiver on three engines together | simulation, gate level |
 
 DALI and NEC run 20 times faster in the Verilog tests only to keep the test time short; the programs
-are the same. More detail on every row: [write-up](docs/writeup.md#4-protocols-demonstrated).
+are the same. More detail on every row: [protocols.md](docs/protocols.md).
 
 **How to check the ⭐ claim yourself.** The chip design was finished at commit `a9c56e8` (17 Dec).
 The commits that added the ⭐ protocols (`84d0d69`, `ce72130`, `0c990ba`, `4d7016e`) change no file in

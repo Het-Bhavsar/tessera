@@ -164,6 +164,7 @@ Simulators: Icarus Verilog 12.0, cocotb 2.1.0, Verilator 5.020.
 
 ## Not yet verified
 
+- One open question from the board (PR #15): a 30-minute stress run stopped after about 16 minutes and 860,324 words without an error; the chip was then found reset. Wiring is suspected, not confirmed
 - Receiving 10BASE-T and the quad host link on any hardware (model, RTL and GL only; sending frames of up to 120 bytes runs on the FPGA)
 - The eight protocols of 21 Dec (MIDI, LIN, Modbus RTU, SMBus, I2S, MDIO, Wiegand, DHT22): against device models only, up to gate level. Not on the FPGA, not against real devices. LIN and Modbus need a transceiver; Wiegand and DHT22 are 5 V devices and need level shifting
 - Naming an unknown code: only signals made by our own coder or reference encoders, in simulation. Not tried on a real device's signal, on the FPGA, or with noise beyond edge jitter
