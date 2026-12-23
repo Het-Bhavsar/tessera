@@ -7,7 +7,7 @@
 
 NOT YET RUN ON THE BOARD. Needs a bitstream with ISA v1 (VERSION 6).
 
-Parts: two ESP32 boards with meter.ino from this folder, board A with FIRMWARE 2, board B with FIRMWARE 1.
+Parts: two ESP32 boards with meter/meter.ino from this folder, board A with FIRMWARE 2, board B with FIRMWARE 1.
 Wires (Vaaman outer header), GND of both boards on pin 27:
   A: pin 5 (uo[1]) - GPIO16, pin 29 (ui[3]) - GPIO17
   B: pin 6 (uo[2]) - GPIO16, pin 9 (ui[4]) - GPIO17

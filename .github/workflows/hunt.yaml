@@ -3,7 +3,7 @@ name: hunt
 # The chip's Verilog finds planted bugs in other devices by itself (hunt/README.md).
 on:
   push:
-    paths: ["src/**", "sdk/tessera/**", "hunt/**", "blind/rtl.*", "blind/build.sh", "fpga/vaaman/parts/twin.py", "linux/chip.h", "linux/writes.py", ".github/workflows/hunt.yaml"]
+    paths: ["src/**", "sdk/tessera/**", "hunt/**", "blind/rtl.*", "blind/build.sh", "fpga/vaaman/parts/**", "linux/chip.h", "linux/writes.py", ".github/workflows/hunt.yaml"]
   workflow_dispatch:
 
 jobs:
@@ -38,7 +38,34 @@ jobs:
         run: |
           python3 fpga/vaaman/parts/twin.py --verilog --report twin.md
           cat twin.md >> $GITHUB_STEP_SUMMARY
+      - name: The unknown-wire board script, on the Verilog with the C++ of the ESP32 sketch
+        run: |
+          python3 fpga/vaaman/parts/unknown_wire.py --verilog --report wire.md
+          cat wire.md >> $GITHUB_STEP_SUMMARY
       - name: The blind-test script, on its example
         run: |
           python3 hunt/blind/blind.py run hunt/blind/example.py
           python3 hunt/blind/blind.py run hunt/blind/example.py --same --seconds 0.5
+
+  # The two ESP32 sketches compile, in every variant
+  sketches:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: arduino/setup-arduino-cli@v2
+      - name: Install the ESP32 core
+        env:
+          ARDUINO_BOARD_MANAGER_ADDITIONAL_URLS: https://espressif.github.io/arduino-esp32/package_esp32_index.json
+        run: |
+          pip install pyserial
+          arduino-cli core update-index
+          arduino-cli core install esp32:esp32@3.0.7
+      - name: Compile
+        run: |
+          cd fpga/vaaman/parts
+          for f in 1 2; do for c in 0 1; do
+            sed -i "s/^#define FIRMWARE [12]/#define FIRMWARE $f/" meter/meter.ino wire_device/wire_device.ino
+            sed -i "s/^#define CONTROLLER [01]/#define CONTROLLER $c/" wire_device/wire_device.ino
+            arduino-cli compile --fqbn esp32:esp32:esp32 --warnings all meter
+            arduino-cli compile --fqbn esp32:esp32:esp32 --warnings all wire_device
+          done; done

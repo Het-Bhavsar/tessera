@@ -4,6 +4,7 @@ The competition asks for a description of AI use. Every meaningful use is logged
 
 | Date | Tool | What it did | How we verified it |
 |---|---|---|---|
+| 23 Dec 2026 | Claude (claude.ai) | Wrote the board test for the unknown wire (`fpga/vaaman/parts/unknown_wire.py`, `wire_device/`) | The device's C++ runs against the chip's Verilog in CI; both ESP32 sketches compile with Arduino core 3.0.7. The pins and the RMT unit of the ESP32 are not covered by that, and nothing has run on the board |
 | 23 Dec 2026 | Claude (claude.ai) | Wrote the blind-test script (`hunt/blind/`) and fixed `debug/hands_line.tas` | The first device written for it showed that a frame was coded wrongly when the frame before ended in a 1; the earlier tests only read back a byte that ends in 0. They now use one that ends in 1, and fail without the fix |
 | 23 Dec 2026 | Claude (Claude Code) | Wrote the 10BASE-T board test (`fpga/vaaman/parts/eth_send.py`) and its wiring; fixed `EthTx`, which left the outputs off between frames on uio pins | A real network port judges: link state, frames by tcpdump, checksum errors by the MAC's counter; three runs on the board; the SDK test now runs on uo and uio pins |
 | 22 Dec 2026 | Claude (Claude Code) | Let the Pico 2 play an I2C memory with a planted fault (bridge 3.3) and ran the bug hunter against it on the FPGA (`hunt.py --pico`) | The C faults match the Python ones over 3,000 random transfers each; the Python memories judge every reported case, and that no step can be left out; three runs on the board, 4 of 4 faults, no false alarm |
