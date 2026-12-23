@@ -165,15 +165,16 @@ Simulators: Icarus Verilog 12.0, cocotb 2.1.0, Verilator 5.020.
 ## Not yet verified
 
 - One open question from the board (PR #15): a 30-minute stress run stopped after about 16 minutes and 860,324 words without an error; the chip was then found reset. Wiring is suspected, not confirmed
-- Receiving 10BASE-T and the quad host link on any hardware (model, RTL and GL only; sending frames of up to 120 bytes runs on the FPGA)
+- The quad host link on any hardware, and with it receiving whole 10BASE-T frames (model, RTL and GL only; on the FPGA frames of up to
+  120 bytes are sent, and the first 64 bytes, length and checksum of frames up to 1,518 bytes are received)
 - The eight protocols of 21 Dec (MIDI, LIN, Modbus RTU, SMBus, I2S, MDIO, Wiegand, DHT22): against device models only, up to gate level. Not on the FPGA, not against real devices. LIN and Modbus need a transceiver; Wiegand and DHT22 are 5 V devices and need level shifting
 - Naming an unknown code: only signals made by our own coder or reference encoders, in simulation. Not tried on a real device's signal, on the FPGA, or with noise beyond edge jitter
 - Line Code Atlas: the full sweep is RTL only; the 10 codes of `test_atlas` also pass at gate level, not yet on the FPGA; the any-table formal check is bounded (first 8 bits), not an unbounded proof; clock tolerance is measured at 5 % only
 - FPGA: the bring-up passes on the Vaaman at 48 MHz ([report](../fpga/vaaman/bringup/reports/2026-12-21-48mhz.md));
   13 demos pass on its pins ([report](../fpga/vaaman/capture/reports/2026-12-21-48mhz-bridge31/capture_report.md)).
   The 60 MHz build passes the same demos ([report](../fpga/vaaman/capture/reports/2026-12-21-60mhz/capture_report.md)).
-  I2C runs both ways against the Pico 2's own I2C block, and 10BASE-T sending into a real network port
+  I2C runs both ways against the Pico 2's own I2C block, and 10BASE-T with a real network port
   ([reports](../fpga/vaaman/parts/reports/)).
-  Not run on it: 10BASE-T receive, the quad link, USB on a real computer. The eight randomly drawn protocols have not run on it either
+  Not run on it: the quad link, USB on a real computer. The eight randomly drawn protocols have not run on it either
 - Host SPI v2 pad timing at 7.5 MHz: from the RTL latency (MISO 3-6 clocks after a rising edge) and an
   estimated pad delay, not measured; the bring-up script sweeps SCK up to 7.5 MHz and keeps the fastest clean rate

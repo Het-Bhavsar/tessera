@@ -843,6 +843,8 @@ class EthRx(Driver):
     whole=True (eth/rx_full.tas): every byte of every frame, streamed 3 per word; needs the quad
     host link (`dev.set_quad()`), which carries ~18.5 Mbit/s against the ~13.3 Mbit/s of words a
     10 Mbit/s frame makes. On one lane, frames above ~120 bytes overflow.
+    inverted=True: `pin` is low for positive and may rest high (a line receiver with RD+ and RD-
+    swapped). Configuration only: the program arms inside the first low pulse instead of before it.
 
     `receive` returns dict(dst, src, ethertype, head, length, fcs_ok); head is the first
     min(64, length) bytes (whole=False) or the whole frame, FCS included (whole=True)."""
@@ -850,23 +852,23 @@ class EthRx(Driver):
     WORDS = 16                       # head words per frame (.define WORDS in eth/rx.tas)
     RESIDUE = 0x2144DF1C             # CRC-32/ISO-HDLC over data + a correct FCS
 
-    def __init__(self, dev, eng, pin, whole=False):
+    def __init__(self, dev, eng, pin, whole=False, inverted=False):
         super().__init__(dev, eng)
         self.whole = whole
         need_deep_rx(dev, eng, "EthRx")
         self.program = "eth/rx_full.tas" if whole else "eth/rx.tas"
         dev.load(eng, self.program)
-        dev.configure(eng, **self.regs(pin))
+        dev.configure(eng, **self.regs(pin, inverted))
         self._start()
 
     program = "eth/rx.tas"
     program_whole = "eth/rx_full.tas"
 
     @staticmethod
-    def regs(pin):
+    def regs(pin, inverted=False):
         c = crc_regs("CRC-32/ISO-HDLC")
         return dict(pin=pincfg(in_base=pin, jmp_pin=24), shift=shiftcfg(in_right=0, out_right=1),
-                    lc=lccfg("manchester", 31), lcdiv=3 | rxcfg(pin, align=1, eof_n=4),
+                    lc=lccfg("manchester", 31), lcdiv=3 | rxcfg(pin, align=1, eof_n=4, inv=int(inverted)),
                     cpoly=c["cpoly"], cinit=c["cinit"], ccfg=c["ccfg"], cxor=c["cxor"])
 
     @staticmethod

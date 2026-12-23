@@ -17,7 +17,7 @@ layout), `FPGA` (on the board). The short version is in the [write-up](writeup.m
 | PS/2 device and host at once | keyboard emulation; host sends commands (set LEDs, read ID) | model, RTL, GL |
 | CAN 2.0A | 500 kbit/s frames with CRC-15, stuffing, ACK both ways; arbitration inside full frames | model, RTL, GL |
 | USB low and full speed | tokens, data, handshakes, EOP; send and receive (whole packets up to 64 data bytes) | model, RTL, GL |
-| 10BASE-T | frames with FCS, TP_IDL and link pulses; receive with FCS checked on chip: whole frames up to 1,518 bytes over the quad host link, the first 64 bytes on one lane | model, RTL, GL; sending also FPGA: 200 of 200 frames right in a real network port |
+| 10BASE-T | frames with FCS, TP_IDL and link pulses; receive with FCS checked on chip: whole frames up to 1,518 bytes over the quad host link, the first 64 bytes on one lane | model, RTL, GL; also FPGA with a real network port: sending 200 of 200 right, receiving on one lane 48,949 of 49,000 ([report](../fpga/vaaman/parts/reports/2026-12-23-60mhz-ethernet/eth_recv_report.md)) |
 | WS2812, DMX512, 1-Wire | LED chain, BREAK/MAB/slots, reset/presence/ROM with CRC-8/MAXIM on chip | model, RTL, GL |
 | DALI, NEC infrared | Manchester both ways at 1200 bit/s; 38 kHz carrier made by the engine | model (full scale), RTL and GL (1/20 time scale) |
 | MIDI, LIN, Modbus RTU | 31,250 baud messages both ways; LIN master with a 13-bit break, a slave model answering; Modbus requests with CRC-16 made and checked by the CRC unit and 3.5-character gaps kept by the engine | model, RTL, GL |

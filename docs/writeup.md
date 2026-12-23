@@ -120,7 +120,7 @@ A list we chose ourselves proves little, so we tried four ways to be judged by s
 - **Every line code there is.** The table has 16 bits, so all of it can be tried. All 139,808 distinct codes went through the
   Verilog coder and decoder and were compared with four rules written separately: no differences in 15 million runs
   (`RTL`, [atlas](line-code-atlas.md)).
-- **Real hardware.** At 60 MHz on a Vicharak Vaaman: 200 of 200 Ethernet frames right in a real network port, 200 of 200 I2C
+- **Real hardware.** At 60 MHz on a Vicharak Vaaman: 200 of 200 Ethernet frames right in a real network port, 48,949 of 49,000 right from it (51 bad in one second, all noticed, probably a touched wire), 200 of 200 I2C
   rounds in each direction with a Pico 2. The version before this one passed 13 protocol demos, a USB-serial adapter and two
   CAN transceivers there (`FPGA`, [fpga/](../fpga/README.md)).
 
@@ -169,7 +169,7 @@ done by Krupal, with Claude Code. Entry by entry, with how each was checked: [ai
 
 ## 8. What it cannot do, and what is missing
 
-- No silicon yet. On the board not yet: two units compared, the unknown wire, Ethernet receive, USB on a real computer, the
+- No silicon yet. On the board not yet: two units compared, the unknown wire, USB on a real computer, the
   fast host link.
 - The hunter finds differences in answers. It does not see a fault that never changes an answer, and it can only attack
   with the kinds of commands it was given or has heard.

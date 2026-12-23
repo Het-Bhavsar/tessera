@@ -50,6 +50,8 @@ jobs:
           cat i2c_model.md >> $GITHUB_STEP_SUMMARY
           python3 fpga/vaaman/parts/eth_send.py --model --report eth_send_model.md
           cat eth_send_model.md >> $GITHUB_STEP_SUMMARY
+          python3 fpga/vaaman/parts/eth_recv.py --model --report eth_recv_model.md
+          cat eth_recv_model.md >> $GITHUB_STEP_SUMMARY
           python3 fpga/vaaman/parts/usb_mouse.py --model --report usb_mouse_model.md
           cat usb_mouse_model.md >> $GITHUB_STEP_SUMMARY
 
