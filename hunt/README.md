@@ -91,7 +91,7 @@ Limits: up to 112 steps a case, the fixed ones included. SPI steps are at most 4
 bytes out. A unit that remembers things between runs needs a reset wire (the brain has a pin for it) or fixed steps
 that put it in a known state. The two units may differ in speed, not in what they mean to answer. Not run on the FPGA
 yet: [`fpga/vaaman/parts/twin.py`](../fpga/vaaman/parts/twin.py) compares two ESP32 boards with different firmware
-([`meter.ino`](../fpga/vaaman/parts/meter.ino)).
+([`meter.ino`](../fpga/vaaman/parts/meter/meter.ino)).
 
 ## A wire nobody described
 
@@ -126,6 +126,10 @@ What it cannot do: codes whose first edge comes later than the second chip (the 
 or that stay quiet for 7 chips or more in a message; those were left out of the 400. The invented codes are all
 level codes. Frames of up to 3 bytes after the first one. Without the first byte it is a guess which pattern means 1.
 And two silent devices agree with each other, so step 4 is there to check that a device answers at all.
+
+For the board there is [`fpga/vaaman/parts/unknown_wire.py`](../fpga/vaaman/parts/unknown_wire.py) with a sketch for two ESP32
+boards ([`wire_device/`](../fpga/vaaman/parts/wire_device/wire_device.ino)). Not run on the board yet. With `--verilog` the same C++
+that goes on the ESP32 is the device, and the chip's Verilog finds its coding, its commands and its bug.
 
 ## Run it
 

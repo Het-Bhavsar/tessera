@@ -30,8 +30,9 @@ LISTEN, TX, RX = ui(5), (uo(1), uo(2)), (ui(3), ui(4))
 TRIGGER, RESET = uio(0), uio(1)
 
 
-def solve(dev, sync, clocks, say=print):
-    """Everything the chip and its software find out. `clocks()` lets time pass."""
+def solve(dev, sync, clocks, say=print, quiet_us=None, reset_us=5, recover_us=20):
+    """Everything the chip and its software find out. `clocks()` lets time pass. The times are for real parts: how long
+    to wait for an answer, and how long the reset pulse and the pause after it are."""
     captures = []
     for _ in range(12):
         cap = EdgeBurst(dev, 0, LISTEN)
@@ -59,7 +60,7 @@ def solve(dev, sync, clocks, say=print):
         return dict(code=code)
     for f, m in kinds:
         say(f"command: {LineHands.show(f)}, random bits {LineHands.show(m | f & 3)}")
-    quiet = max(80, 20 * code["period"] * code["k"] / 60 + 60)
+    quiet = quiet_us or max(80, 20 * code["period"] * code["k"] / 60 + 60)
     hands = [LineHands(TX[k], RX[k], code, sync, quiet_us=quiet) for k in (0, 1)]
     out = dict(code=code, heard=heard, kinds=kinds, hands=hands[0])
     for k in (0, 1):
@@ -68,7 +69,7 @@ def solve(dev, sync, clocks, say=print):
         if not any(got):
             say("a device that never answers cannot be compared")
             return out
-    h = TwinHunter(dev, *hands, random=kinds, edits=[0x00FFFFFF, 0xFF00FFFF], trigger=TRIGGER, reset_us=5, recover_us=20)
+    h = TwinHunter(dev, *hands, random=kinds, edits=[0x00FFFFFF, 0xFF00FFFF], trigger=TRIGGER, reset_us=reset_us, recover_us=recover_us)
     while not h.found():
         if not clocks():
             say("no difference between the two devices found in the time given")
