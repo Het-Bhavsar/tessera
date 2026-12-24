@@ -57,6 +57,7 @@ wiring, and the commit of main that the bitstream was built from.
 | `bringup/smoke.py` | first-power-on checks; writes `bringup_report.md` |
 | `parts/uart.py` | UART with a CP2102 adapter, alone and with all three engines busy; writes `uart_report.md` |
 | `parts/can.py` | CAN over two SN65HVD230 transceivers: both directions with ACK, arbitration, CANL decoded from the analyzer; writes `can_report.md` |
+| `hat/` | draft of a HAT that replaces the loose wires of the tests; not built yet ([README](hat/README.md)) |
 | `bringup/stress.py` | FIFO limits, overflow flag, flush, then random programs and data for 30 minutes; writes `stress_report.md` |
 
 ## Pin plan
