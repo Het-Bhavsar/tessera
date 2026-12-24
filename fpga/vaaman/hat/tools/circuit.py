@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2026 Tessera authors
 # SPDX-License-Identifier: Apache-2.0
-"""Tessera HAT: parts and nets only (no coordinates). Pins: tessera-hat/fpga/vaaman/pins.csv + parts/*.py."""
+"""Tessera HAT: parts and nets only (no coordinates). Pins: fpga/vaaman/pins.csv + parts/*.py."""
 R0805=lambda k:{"name":k+"0805_HAND","designator":k,"pads":[[1,-41,0,45,55],[2,41,0,45,55]],"outline":[-70,-35,70,35]}
 hdr=lambda n:{"auto":"HDR%d"%n,"hole":40}
 FPGA={1:"NC",3:"NC",2:"3V3",4:"3V3",39:"3V3",40:"3V3",5:"UO1",6:"UO2",24:"UO3",13:"UO4",15:"UO5",16:"UO6",18:"UO7",
@@ -84,4 +84,4 @@ res(5,"R47","47R","3V3","IR_A"); ic(5,"D9","IR333-A","C264290",{1:"IR_A",2:"IR_K
 ic(5,"U7","TSOP38238","C141632",{1:"IR_OUT",2:"GND",3:"3V3"}); jp(5,"JP40","IR RECEIVER","UI7","IR_OUT"); cap(5,"C9","100nF")
 add(5,id="U8",symbol={"name":"DS18B20","designator":"U","pins":["3:VDD:P:L","2:DQ:P:L","1:GND:P:L"]},footprint={"name":"TO92_WIDE","designator":"U","pads":[[1,-100,0,70,70,40],[2,0,0,70,70,40],[3,100,0,70,70,40]],"outline":[-145,-60,145,100]},name="DS18B20",value="DS18B20",pinoutSource="EasyEDA library C5451632: 1 GND, 2 DQ, 3 VDD",pins={"1":"GND","2":"OW_DQ","3":"3V3"}); jp(5,"JP41","1-WIRE","UIO6","OW_DQ"); res(5,"R48","4.7k","3V3","OW_DQ"); cap(5,"C10","100nF")
 ic(5,"D10","WS2812B-V6","C52917433",{1:"3V3",2:"NC",3:"GND",4:"LED_DIN"}); jp(5,"JP42","RGB LED","UO6","LED_DIN"); cap(5,"C11","100nF")
-for k in range(1,5): add(1,id=f"H{k}",symbol={"name":"SUPPORT_HOLE","designator":"H","pins":["1:NC:P:L"]},footprint={"name":"HOLE_M3","designator":"H","pads":[[1,0,0,236,236,126]],"outline":[-118,-118,118,118]},name="M3 SUPPORT",value="M3",pins={"1":"NC"})
+for k in range(1,5): add(1,id=f"H{k}",symbol={"name":"SUPPORT_HOLE","designator":"H","pins":["1:NC:P:L"]},footprint={"name":"HOLE_M2_5","designator":"H","pads":[[1,0,0,136,136,118]],"outline":[-105,-105,105,105]},name="M2.5 SCREW",value="M2.5",pins={"1":"NC"})

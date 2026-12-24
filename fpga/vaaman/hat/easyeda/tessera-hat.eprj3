@@ -1,10 +1,10 @@
 {
   "name": "tessera-hat",
-  "owner_uuid": "a6824e2ebc1248b73009ef5678fe8570",
-  "creator_uuid": "a6824e2ebc1248b73009ef5678fe8570",
-  "created_at": "2026-12-23 21:55:20",
-  "updated_at": "2026-12-23 21:55:20",
-  "modifier_uuid": "a6824e2ebc1248b73009ef5678fe8570",
+  "owner_uuid": "6c4b1cfc3e04d4e5f2b6565a8b675b05",
+  "creator_uuid": "6c4b1cfc3e04d4e5f2b6565a8b675b05",
+  "created_at": "2026-12-24 14:38:11",
+  "updated_at": "2026-12-24 14:38:11",
+  "modifier_uuid": "6c4b1cfc3e04d4e5f2b6565a8b675b05",
   "content": "",
   "archive": false,
   "cbb_project": 0,
@@ -19,84 +19,84 @@
   "format": "folder",
   "profile": {
     "boards": {
-      "c87e6e2ca4b24d70": {
-        "uuid": "c87e6e2ca4b24d70",
+      "e9ba659b0605c920": {
+        "uuid": "e9ba659b0605c920",
         "title": "Board1",
         "zIndex": 1
       }
     },
     "schematics": {
-      "6c09447f3d99431c": {
-        "uuid": "6c09447f3d99431c",
+      "2577d7a0b559360a": {
+        "uuid": "2577d7a0b559360a",
         "name": "Schematic1",
-        "board": "c87e6e2ca4b24d70",
+        "board": "e9ba659b0605c920",
         "source": "",
-        "version": "1798063061448",
-        "updateTime": 1798063061448
+        "version": "1798103367842",
+        "updateTime": 1798103367842
       }
     },
     "sheets": {
-      "1db1cdcb37742667": {
-        "uuid": "1db1cdcb37742667",
+      "719ed053a2bc0e04": {
+        "uuid": "719ed053a2bc0e04",
         "title": "1 Header",
-        "schematic_uuid": "6c09447f3d99431c",
+        "schematic_uuid": "2577d7a0b559360a",
         "zIndex": 1,
         "source": "",
-        "version": "1798063058052",
-        "updateTime": 1798063058052
+        "version": "1798103365283",
+        "updateTime": 1798103365283
       },
-      "0b26059151da7af2": {
-        "uuid": "0b26059151da7af2",
+      "dba66ee13392f515": {
+        "uuid": "dba66ee13392f515",
         "title": "2 Host",
-        "schematic_uuid": "6c09447f3d99431c",
+        "schematic_uuid": "2577d7a0b559360a",
         "zIndex": 1.2,
         "source": "",
-        "version": "1798063058784",
-        "updateTime": 1798063058784
+        "version": "1798103365916",
+        "updateTime": 1798103365916
       },
-      "0c927c6009cd7278": {
-        "uuid": "0c927c6009cd7278",
+      "950165094b77781e": {
+        "uuid": "950165094b77781e",
         "title": "3 CAN and RS-485",
-        "schematic_uuid": "6c09447f3d99431c",
+        "schematic_uuid": "2577d7a0b559360a",
         "zIndex": 1.4,
         "source": "",
-        "version": "1798063059791",
-        "updateTime": 1798063059791
+        "version": "1798103366551",
+        "updateTime": 1798103366551
       },
-      "1afc345b1eb479b7": {
-        "uuid": "1afc345b1eb479b7",
+      "d37cf56b09d7149c": {
+        "uuid": "d37cf56b09d7149c",
         "title": "4 Ethernet I2C USB Flash",
-        "schematic_uuid": "6c09447f3d99431c",
+        "schematic_uuid": "2577d7a0b559360a",
         "zIndex": 1.6,
         "source": "",
-        "version": "1798063060678",
-        "updateTime": 1798063060678
+        "version": "1798103367194",
+        "updateTime": 1798103367194
       },
-      "0e4e3c5d360ebbc4": {
-        "uuid": "0e4e3c5d360ebbc4",
+      "18de98741f79953e": {
+        "uuid": "18de98741f79953e",
         "title": "5 Expansion IR 1-Wire LED",
-        "schematic_uuid": "6c09447f3d99431c",
+        "schematic_uuid": "2577d7a0b559360a",
         "zIndex": 1.8,
         "source": "",
-        "version": "1798063061448",
-        "updateTime": 1798063061448
+        "version": "1798103367842",
+        "updateTime": 1798103367842
       }
     },
     "pcbs": {
-      "9973f05e91dc9290": {
-        "uuid": "9973f05e91dc9290",
+      "8a6e3afe2173e593": {
+        "uuid": "8a6e3afe2173e593",
         "title": "PCB1",
-        "board": "c87e6e2ca4b24d70",
+        "board": "e9ba659b0605c920",
         "parent_uuid": "",
         "source": "",
-        "version": "1798070718664",
-        "updateTime": 1798070718664
+        "version": "1798103421927",
+        "updateTime": 1798103421927
       }
     },
     "panels": {},
     "blockSymbols": {},
     "owner": {
-      "uuid": "a6824e2ebc1248b73009ef5678fe8570"
+      "uuid": "6c4b1cfc3e04d4e5f2b6565a8b675b05"
     },
     "simSchematics": {},
     "simulations": {}

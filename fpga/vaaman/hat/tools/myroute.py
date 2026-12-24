@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """Routes the board with router and appends tracks and vias to a copy of the placed project. usage: myroute.py [out project]"""
 import json,math,subprocess,sys,collections,shutil,secrets,re
-from circuit import parts; from placement import PL,W,H
+from circuit import parts; from placement import PL,W,H,OUTLINE
 TH={'J5','J6','J7','J8','SW1','D9','U7'}
 NPTH={'J7':[(-225.0,-79.0,65),(225.0,-79.0,65)]}      # unplated pegs, footprint coordinates, radius (checked against the drill file)
 geo={f['ref']:f for f in json.load(open('geometry.json'))['footprints']}
@@ -24,7 +24,7 @@ from shapely.strtree import STRtree
 def opened(g):
     out=[]
     for p in polys(g):
-        for r,n,t in((4.2,2,0),(4.3,3,.02),(4.1,4,.05),(4.25,1,.1),(4.0,2,.3)):
+        for r,n,t in((5.3,2,0),(5.4,3,.02),(5.2,4,.05),(5.35,1,.1),(5.1,2,.3)):
             try: q=(p.simplify(t) if t else p).buffer(0); out.append(q.buffer(-r,n).buffer(r,n)); break
             except shapely.errors.GEOSException: pass
         else: raise SystemExit('ground estimate failed')
@@ -54,7 +54,7 @@ def solve(BOT,VIA,SLOT,ties):
     g=[q for q in P if q[2]=='GND' and q[8] and q[0] in('J1','J2','J3','J4')]   # GNDTREE: tie the header grounds with tracks, so signals cannot cut them off
     N.append(f'GND#TREE 1 0 0 0 0 {len(g)}\n'+'\n'.join(f'{q[3]:.3f} {q[4]:.3f} 2' for q in g))
     for k,(p,q) in enumerate(ties): N.append(f'GND#TIE{k} 1 0 0 0 0 2\n{p[3]:.3f} {p[4]:.3f} {2 if p[8] else 0}\n{q[3]:.3f} {q[4]:.3f} 2')
-    inp=f'{W} {BOT} {VIA} 70\n{len(out)}\n'+'\n'.join(out)+f'\n{len(N)}\n'+'\n'.join(N)+'\n'
+    inp=f'{W} {BOT} {VIA} 32\n{len(OUTLINE)}\n'+'\n'.join(f'{a} {b}' for a,b in OUTLINE)+f'\n{len(out)}\n'+'\n'.join(out)+f'\n{len(N)}\n'+'\n'.join(N)+'\n'
     r=subprocess.run(['./router','200',str(SLOT),*sys.argv[6:8]],input=inp,capture_output=True,text=True); log=r.stderr.strip().split('\n')
     seg=[];via=[];cur=None; term={n:[(q[3],q[4]) for q in T[n]] for n in T}
     for l in r.stdout.split('\n'):
@@ -64,6 +64,7 @@ def solve(BOT,VIA,SLOT,ties):
         elif q[0]=='S': seg.append([net,int(q[5])+1,*map(float,q[1:5])])
         elif q[0]=='V': via.append((net,float(q[1]),float(q[2])))
         elif q[0]=='V0': via.append(('GND',float(q[1]),float(q[2])))
+    via=list(dict.fromkeys(via))      # ground nets may share a via
     # join the grid to the exact pad centres
     ends=collections.defaultdict(set); [ends[s[0]].update({(s[2],s[3],s[1]),(s[4],s[5],s[1])}) for s in seg]
     for p in P:
@@ -79,7 +80,7 @@ def plane(P,seg,via):
         o=[LineString([(a,b),(c,d)]).buffer(width(n)/2+8,4) for n,q,a,b,c,d in seg if q==l and n!='GND']+[Point(x,y).buffer(13.8+8,4) for n,x,y in via if n!='GND']
         for r,n,net,X,Y,m,k,e,th,sh in P:
             if net!='GND' and(th or l==1): h=(m-k)/2; o.append(LineString([(X-e[0]*h,Y-e[1]*h),(X+e[0]*h,Y+e[1]*h)]).buffer(k/2+8,cap_style=1 if sh!='RECT' else 3))
-        g=opened(shapely.set_precision(box(16,16,W-16,H-16).difference(unary_union(o)),.01))
+        g=opened(shapely.set_precision(Polygon(OUTLINE).buffer(-16,join_style=2).difference(unary_union(o)),.01))
         g=unary_union([g]+[LineString([(a,b),(c,d)]).buffer(5) for n,q,a,b,c,d in seg if q==l and n=='GND']); pc+=[(l,p) for p in polys(g)]
     T={l:(STRtree([p for q,p in pc if q==l]),[i for i,(q,_) in enumerate(pc) if q==l]) for l in(1,2)}; par=list(range(len(pc)))
     def f(a):
@@ -112,15 +113,23 @@ if __name__=='__main__':
     import os
     B_,V_,S_=(float(x) for x in sys.argv[2:5]); ties=[]; REUSE=os.environ.get('REUSE')
     if REUSE: d=json.load(open('routing.json')); seg,via=d['seg'],d['via']; print('reusing routing.json')
+    # pads that the fill reached only through slivers in earlier tries: always tied to ground by a track
+    HARD=['D4.2','D5.2','D6.2','D7.2','D8.2','TP3.1','A1.28']
+    if not REUSE:
+        g=[p for p in pads() if p[2]=='GND']
+        ties=[(p,min((q for q in g if q[8] and q[0]!=p[0] and q[0]+'.'+q[1] not in HARD),key=lambda q:math.hypot(p[3]-q[3],p[4]-q[4]))) for p in g if p[0]+'.'+p[1] in HARD]
     for it in range(0 if REUSE else 4):
         P,seg,via,log=solve(B_,V_,S_,ties); loose,bad,U,ok=plane(P,seg,via)
         L=collections.Counter();Bt=collections.Counter();Vn=collections.Counter(v[0] for v in via)
         for n,l,a,b,c,d in seg: L[n]+=math.hypot(a-c,b-d)*.0254; Bt[n]+=math.hypot(a-c,b-d)*.0254*(l==2)
         S=[n for n in L if n!='GND']; tl=sum(L[n] for n in S); print(log[-2],f"| {tl/1000:.2f} m, bottom {100*sum(Bt[n] for n in S)/tl:.0f} %, {sum(Vn[n] for n in S)} signal vias, no ground {100*sum(U[n] for n in S)/tl:.1f} %, fast nets {100*sum(U[n] for n in PRIO)/sum(L[n] for n in PRIO):.1f} %, loose {[p[0]+'.'+p[1] for p in loose]}, stray vias {len(bad)}",flush=True)
-        if not loose: break
+        score=(int(re.search(r'conflicts (\d+)',log[-2])[1])+int(re.search(r'failed (\d+)',log[-2])[1]),len(loose),sum(U[n] for n in S))
+        if it==0 or score<best: best=score; keep=(seg,via,loose,bad,U,L,Vn,S)
+        if not loose and not score[0]: break
         mains=[p for p in P if p[2]=='GND' and p[8] and p not in loose]
         have={(p[0],p[1]) for p,_ in ties}; ties+=[(p,min(mains,key=lambda q:math.hypot(p[3]-q[3],p[4]-q[4]))) for p in loose if(p[0],p[1]) not in have]
     if not REUSE:
+        seg,via,loose,bad,U,L,Vn,S=keep; print('KEPT conflicts %d, loose ground pads %s, no ground %.1f %%'%(best[0],[p[0]+'.'+p[1] for p in loose],100*best[2]/sum(L[n] for n in S)))
         used={(s[2],s[3]) for s in seg if s[0]=='GND'}|{(s[4],s[5]) for s in seg if s[0]=='GND'}
         via=[v for v in via if not(v[0]=='GND' and(v[1],v[2]) in bad and(v[1],v[2]) not in used)]
         print(' '.join(f'{n}:{L[n]:.0f}mm/{Vn[n]}v/{100*U[n]/max(L[n],.1):.0f}%' for n in PRIO)); json.dump(dict(seg=seg,via=via),open(sys.argv[5] if len(sys.argv)>5 else 'routing.json','w'))

@@ -1,14 +1,22 @@
-# HAT for the Vaaman FPGA tests (v0.2, draft)
+# HAT for the Vaaman FPGA tests (v0.3, draft)
 
 One board that replaces the loose wires of `../parts/*.py` and `../capture/`. It plugs onto the Vaaman's **outer**
-40-pin header (J17) and hangs outward past the board edge.
+40-pin header (J17), lies over the Vaaman and is screwed to its four mounting holes.
 
-**Status: designed and checked on the computer only. Not ordered, not built, not tested. Do not order from it yet:** the socket
-height, the heatsinks on the Vaaman and the package of the CAN and RS-485 chips are still to be confirmed.
+**Status: designed and checked on the computer only. Not ordered, not built, not tested. Do not order from it:** v0.4 will replace
+the jumpers by switches that the Pico controls, so that the tests run without any rewiring.
 
-![Board](board.png)
+![HAT on the Vaaman, simplified shapes](assembled.png)
 
-2 layers, 99.06 x 99.06 mm. Schematic: [schematic.pdf](schematic.pdf). EasyEDA Pro project: `easyeda/`.
+![Placement, tracks and labels](board.png)
+
+2 layers, 85 x 85 mm outline with cut-outs beside the Vaaman's USB and Ethernet jacks and at its voltage jumpers.
+Schematic: [schematic.pdf](schematic.pdf) (drawn for v0.2; v0.3 has the same circuit, only the screw holes changed from M3 to M2.5).
+EasyEDA Pro project: `easyeda/`.
+
+**Mounting:** 8.5 mm high 2x20 socket on the underside, four 11 mm spacers, M2.5 screws. `printed/` has the spacers and a tray with
+screw posts for M2.5 x 20 screws; neither has been printed. The hole positions were read off a picture (+-0.2 mm), so the HAT has 3.0 mm
+holes. The heatsinks are on the Vaaman's underside (photo).
 
 ## What is on it
 
@@ -32,17 +40,16 @@ notes the conflicts. Every signal has a series resistor at the header. The heade
 
 | Check | Result |
 |---|---|
-| Schematic rules (EasyEDA), schematic against board | 0 errors; 423 pins match |
-| `tools/check_nets.py`: netlist against `pins.csv`, the wire lists of the parts tests and `capture/wiring.json` | 26 of 26 |
+| EasyEDA schematic rules; schematic against board | 0 errors; 423 pins match |
 | EasyEDA DRC | 0 violations |
-| `tools/exact_drc.py`: spacing and connections, exact geometry | smallest gap 0.18 mm; every net connected |
+| `tools/check_nets.py`: netlist against `pins.csv`, the wire lists of the parts tests and `capture/wiring.json` | 26 of 26 |
+| `tools/exact_drc.py`: spacing and connections, exact geometry | smallest gap 0.187 mm |
 | `tools/gerber_check.py`: Gerbers against JLCPCB's published 2-layer limits (read 24 Dec 2026) | all pass except one: the silkscreen outlines of D9 and SW1 (library parts) cross their own pads |
-| `tools/check_vaaman.py`: position and height against Vicharak's STEP file, with an 8.5 mm socket | pins line up, 2.1 mm clearance |
-| Collisions between the HAT's own parts in 3D | partial: only 22 parts have a 3D model |
+| `tools/placement.py`, `tools/assembly.py`: board, solder tails and parts against the boxes of Vicharak's STEP file | no collision, 2.1 mm clearance |
 
-Known limits: 36 % of the track length has no ground on the other layer (`uo[1]`, `uo[2]` and `uo[3]` about half); noise was not
-simulated or measured. The HAT covers the Vaaman's JTAG header and needs supports under its outer end. The WS2812B-V6 runs at the
-bottom of its supply range (3.3 V).
+Known limits: 45 % of the track length has no ground on the other layer (36 % in v0.2, on a larger board); noise was not simulated or
+measured. The HAT covers the RK3399 header, the JTAG header, the buttons and the DIP switches. Some small parts have no printed name.
+The WS2812B-V6 runs at the bottom of its supply range (3.3 V).
 
 ## Rebuild
 

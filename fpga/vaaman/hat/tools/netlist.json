@@ -1,6 +1,6 @@
 {
   "version": "2.0.0",
-  "projectId": "bb010ad4cc12562376b580ceb2bd9fd9aa182d0b7bdc7fc86c9c77372ac27fd0",
+  "projectId": "211565405c8a5fe0bed3c3dc2d1fd05875e7d93aa089106395e32da49f3b363c",
   "parts": [
     {
       "ref": "A1",
@@ -300,36 +300,36 @@
     },
     {
       "ref": "H1",
-      "name": "M3 SUPPORT",
-      "device": "M3 SUPPORT",
-      "footprint": "HOLE_M3",
+      "name": "M2.5 SCREW",
+      "device": "M2.5 SCREW",
+      "footprint": "HOLE_M2_5",
       "pins": {
         "1": ""
       }
     },
     {
       "ref": "H2",
-      "name": "M3 SUPPORT",
-      "device": "M3 SUPPORT",
-      "footprint": "HOLE_M3",
+      "name": "M2.5 SCREW",
+      "device": "M2.5 SCREW",
+      "footprint": "HOLE_M2_5",
       "pins": {
         "1": ""
       }
     },
     {
       "ref": "H3",
-      "name": "M3 SUPPORT",
-      "device": "M3 SUPPORT",
-      "footprint": "HOLE_M3",
+      "name": "M2.5 SCREW",
+      "device": "M2.5 SCREW",
+      "footprint": "HOLE_M2_5",
       "pins": {
         "1": ""
       }
     },
     {
       "ref": "H4",
-      "name": "M3 SUPPORT",
-      "device": "M3 SUPPORT",
-      "footprint": "HOLE_M3",
+      "name": "M2.5 SCREW",
+      "device": "M2.5 SCREW",
+      "footprint": "HOLE_M2_5",
       "pins": {
         "1": ""
       }

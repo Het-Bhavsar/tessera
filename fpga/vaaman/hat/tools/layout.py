@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Tessera authors
 # SPDX-License-Identifier: Apache-2.0
 import json,math
-from placement import PL
+from placement import PL,SIZE,MM
 from circuit import parts,sheet,SER,SR,sig
 geo={p['ref']:p for p in json.load(open('geometry.json'))['parts']}
 P={p['id']:p for p in parts}; place={}; wires=[]; flags=[]; ports=[]; dirs={}; ported=set()
@@ -126,7 +126,7 @@ B=[("FPGA HEADER","Vaaman OUTER 2x20. 5 V pins 1 and 3 are left open.",1,[30,330
 ("INFRARED 38 kHz","",5,[30,60,560,320],"JP39 R46 Q1 R47 D9 JP40 U7 C9"),("1-WIRE THERMOMETER","",5,[570,60,850,320],"JP41 U8 R48 C10"),("RGB LED (WS2812B-V6)","",5,[860,60,1150,320],"JP42 D10 C11")]
 d={"name":"tessera-hat","sheets":5,"sheetNames":["1 Header","2 Host","3 CAN and RS-485","4 Ethernet I2C USB Flash","5 Expansion IR 1-Wire LED"],"powers":{"3V3":"up","GND":"down"},
 "blocks":[dict(title=t,desc=e,sheet=s,parts=r.split()) for t,e,s,_,r in B],"parts":parts,
-"sch":dict(place=place,wires=wires,flags=flags,ports=ports,frames={str(i+1):b[3] for i,b in enumerate(B)}),"board":{"width":3900,"height":3900,"layers":2},"pcb":{"mode":"placed-only","place":{r:list(v) for r,v in PL.items()},"rules":{"clearance":7,"trackWidth":8}}}
+"sch":dict(place=place,wires=wires,flags=flags,ports=ports,frames={str(i+1):b[3] for i,b in enumerate(B)}),"board":{"width":round(SIZE*MM,1),"height":round(SIZE*MM,1),"layers":2},"pcb":{"mode":"placed-only","place":{r:list(v) for r,v in PL.items()},"rules":{"clearance":7,"trackWidth":8}}}
 inb=[q for b in B for q in b[4].split()]; assert sorted(inb)==sorted(P),set(P)^set(inb)
 for _,_,s,_,r in B:
     for q in r.split(): assert sheet[q]==s,q

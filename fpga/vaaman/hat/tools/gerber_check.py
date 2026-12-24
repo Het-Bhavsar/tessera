@@ -129,7 +129,9 @@ C={k:shapely.set_precision(merge(raw[k]),1e-4) for k in('top','bot')}; via=drill
 th=[h for h in pth if (round(h[0],3),round(h[1],3)) not in vs]; npth=drill('NPTH_Through.DRL')
 import myroute
 S=names(); GP={k:[g for n,l,_,g in S if n=='GND' and l in(0,q)] for k,q in(('top',1),('bot',2))}
-eb=unary_union([g for g,_,_ in raw['edge']]); x0,y0,x1,y1=eb.bounds; w=raw['edge'][0][2] or 0; x0+=w/2;y0+=w/2;x1-=w/2;y1-=w/2; edge=box(x0,y0,x1,y1)
+eb=unary_union([g for g,_,_ in raw['edge']]); x0,y0,x1,y1=eb.bounds; w=raw['edge'][0][2] or 0; x0+=w/2;y0+=w/2;x1-=w/2;y1-=w/2; from placement import OUTLINE
+edge=Polygon([(x*.0254,y*.0254) for x,y in OUTLINE]); lines=eb.buffer(-w/2+.001) if w else eb
+ok(eb.buffer(.02).contains(edge.exterior) and edge.exterior.buffer(w/2+.05).contains(eb),f'outline in the Gerbers equals the design ({len(OUTLINE)} corners)')
 for r_,n_,net_,X_,Y_,m_,k_,e_,th_,_q in myroute.pads():
     if net_=='GND': GP['top'].append(Point(X_*.0254,Y_*.0254)); (GP['bot'].append(Point(X_*.0254,Y_*.0254)) if th_ else None)
 tile={k:Tiles(C[k]) for k in('top','bot')}
