@@ -14,7 +14,7 @@ static float HW[3]={5,10,13.8};
 static short *fix[3][2]; static u16 *occ[3][2]; static u16 *halo[2],*slot[2]; static float *hist[2]; static unsigned char *novia;
 #define ID(x,y) ((y)*N+(x))
 typedef struct {int x,y,lay;float px,py;} Term;      // lay 0 = top only, 2 = both
-typedef struct {char name[40];int net,cls,nt,gnd,prio;float sens;Term t[64];int nseg,cap;int (*seg)[5];int nv,(*via)[2];int bad;float len;} Net; // seg: x1 y1 x2 y2 layer
+typedef struct {char name[40];int net,cls,nt,gnd,prio;float sens;Term t[128];int nseg,cap;int (*seg)[5];int nv,(*via)[2];int bad;float len;} Net; // seg: x1 y1 x2 y2 layer
 static Net nets[MAXN];static int nn;
 static void stamp_fix(int c,int l,float x1,float y1,float x2,float y2,float r,int net){ // capsule
   float R=r+CLR+HW[c]; int a=floor((fmin(x1,x2)-R)/G),b=ceil((fmax(x1,x2)+R)/G),d=floor((fmin(y1,y2)-R)/G),e=ceil((fmax(y1,y2)+R)/G);
@@ -42,7 +42,7 @@ static inline float cellcost(Net*n,int l,int k){short f=fix[n->cls][l][k];if(f&&
 static inline float viacost(Net*n,int k){for(int l=0;l<2;l++){short f=fix[2][l][k];if(f&&f!=n->net)return -1;}if(novia[k]||(n->net==1&&gv[k]))return -1;return VIAC+pf*3*(occ[2][0][k]+occ[2][1][k])*(1+hist[0][k]+hist[1][k]);}
 static int DX[8]={1,1,0,-1,-1,-1,0,1},DY[8]={0,1,1,1,0,-1,-1,-1};
 static int route(Net*n){
-  int M=N*N;n->nseg=n->nv=0;n->len=0;char done[64]={0};static int tree[400000];int tn=0;
+  int M=N*N;n->nseg=n->nv=0;n->len=0;char done[128]={0};static int tree[400000];int tn=0;
   tree[tn++]=ID(n->t[0].x,n->t[0].y); if(n->t[0].lay==2)tree[tn++]=ID(n->t[0].x,n->t[0].y)+M; done[0]=1;int left=n->gnd?1:n->nt-1;
   while(left--){
     sk++;hn=0;for(int i=0;i<tn;i++){int k=tree[i];seen[k]=sk;gs[k]=0;par[k]=-1;closed[k]=0;dirv[k]=8;float h=0;if(!n->gnd){h=1e9;int x=k%M%N,y=k%M/N;for(int t=0;t<n->nt;t++)if(!done[t]){float a=abs(x-n->t[t].x),b=abs(y-n->t[t].y);h=fminf(h,fmaxf(a,b)+.414f*fminf(a,b));}}push(h,k);}

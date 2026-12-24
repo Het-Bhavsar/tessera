@@ -38,6 +38,7 @@ for r,(x,y,a) in PL.items():
         if shape=='RECT':
             f=(-e[1],e[0]); o=k/2-1
             for sg in(1,-1): cx,cy=X+f[0]*o*sg,Y+f[1]*o*sg; d=m/2-1; S.append((cx-e[0]*d,cy-e[1]*d,cx+e[0]*d,cy+e[1]*d,1,lay,net or f'NC:{r}.{n}',f'{r}.{n}'))
+            for sg in(1,-1): cx,cy=X+e[0]*(m/2-1)*sg,Y+e[1]*(m/2-1)*sg; S.append((cx-f[0]*o,cy-f[1]*o,cx+f[0]*o,cy+f[1]*o,1,lay,net or f'NC:{r}.{n}',f'{r}.{n}'))      # short edges
 A=np.array([s[:5] for s in S],float); lay=np.array([s[5] for s in S]); nets=np.array([s[6] for s in S]); names=[s[7] for s in S]
 def pt(px,py,B):
     dx,dy=B[:,2]-B[:,0],B[:,3]-B[:,1]; L=dx*dx+dy*dy; t=np.clip(((px-B[:,0])*dx+(py-B[:,1])*dy)/np.where(L==0,1,L),0,1)

@@ -28,28 +28,19 @@ def around(r,far=(8,45,85,125)):
         for x,y,ax,ay in((cx,b[3]+g,0,1),(cx,b[1]-g,0,-1),(b[0],b[3]+g,1,1),(b[2],b[3]+g,-1,1),(b[0],b[1]-g,1,-1),(b[2],b[1]-g,-1,-1),(b[2]+g,cy,1,0),(b[0]-g,cy,-1,0)): L+=[(x,y,ax,ay,0)]
         for x,y,ax,ay in((cx,b[1]-g,0,-1),(cx,b[3]+g,0,1),(b[2]+g,cy,1,0),(b[0]-g,cy,-1,0)): L+=[(x,y,ax,ay,90)]
     return L
-def tidy(r):                 # lying jumpers: label left, else right; standing jumpers: turned label above, else below
-    b=box(r); cx,cy=(b[0]+b[2])/2,(b[1]+b[3])/2
-    return [q for g in(6,12) for q in(((b[0]-g,cy,-1,0,0),(b[2]+g,cy,1,0,0)) if b[2]-b[0]>b[3]-b[1] else ((cx,b[3]+g,0,1,90),(cx,b[1]-g,0,-1,90)))]
-SH={"JP1":"RST","JP2":"LOOP","JP3":"LOOP","JP4":"D4","JP5":"D6","JP6":"RXD","JP7":"TXD","JP8":"CANA TX","JP9":"CANA RX","JP10":"CANB TX","JP11":"CANB RX","JP12":"RO","JP13":"DI","JP14":"DE","JP15":"RXO","JP16":"RXA","JP17":"RXB","JP18":"TD+","JP19":"TD-","JP20":"SDA","JP21":"SCL","JP22":"ESDA","JP23":"ESCL","JP24":"USB D-","JP25":"USB D+","JP26":"CS","JP27":"CLK","JP28":"DI","JP29":"DO","JP30":"120R","JP31":"120R","JP32":"120R","JP33":"MO1","JP34":"MO2","JP35":"MO3","JP36":"MI1","JP37":"MI2","JP38":"MI3","JP39":"IRT","JP40":"IRR","JP41":"1W","JP42":"RGB"}
 def beside(r,n,t,dirs,size=40):
-    x,y=pad(r,n); put(t,[(x+dx*g,y+dy*g,dx,dy,0) for g in(50,65,90,130,330) for dx,dy in dirs],size)
-for r,t in(('J5','HLG'),('J6','ABG')):
-    for k in(1,2,3): x,y=pad(r,k); put(t[k-1],[(x,box(r)[3]+g,0,1,0) for g in(2,5,9)],45)
-for r,t in(('J5','CAN'),('J6','485')): put(t,[((pad(r,1)[0]+pad(r,2)[0])/2+d,box(r)[3]+g,0,1,0) for g in(2,5,9) for d in(0,200)],40)
-for k in range(8): beside('J3',k+1,f"D{k}",[(-1,0),(1,0)])
-for k in(9,10): beside('J3',k,"G",[(-1,0),(1,0)])
-for k,t in((1,"RXD"),(2,"TXD"),(3,"GND")): beside('J4',k,t,[(0,1),(0,-1)])
-b=box('J2'); put("3.3 V ONLY",[(b[0]-g,(b[1]+b[3])/2,-1,0,90) for g in(4,10)]+[((b[0]+b[2])/2,b[1]-g,0,-1,0) for g in(8,40)]+[(b[2],b[3]+g,-1,1,0) for g in(8,40)],50)
+    x,y=pad(r,n); put(t,[(x+dx*g,y+dy*g,dx,dy,0) for g in(42,50,65,90,130,330) for dx,dy in dirs],size)
+for k in range(8): beside('J3',k+1,f"D{k}",[(0,1)])
+for k in(9,10): beside('J3',k,"G",[(0,1)])
+put("3.3 V ONLY",[(x/.0254,y/.0254,0,0,0) for y in(11.4,11.6,11.2,8.2) for x in(34,30,24,12.5)],50)
 for r in('J1','J2'):
     for k in(1,2): beside(r,k,str(k),[(-1,0),(1,0),(0,-1),(0,1)])
-for r in('JP4','JP5','JP14','JP16','JP17'): beside(r,1,"1",[(-1,0),(1,0),(0,1),(0,-1)],40)
-for r in sorted(SH,key=lambda r:(r not in('JP3','JP41','JP28','JP34'),-len(SH[r]))): put(f"{r[2:]} {SH[r]}",tidy(r)+around(r,(8,25,45,65,85,110,140,170)),40,r)
-rest=[r for r in PL if r not in SH and r[0]!='H']; rest.sort(key=lambda r:(r[0] in 'RC',r))
-for r in rest: put(r,around(r),40,r)
+def name(r,t,size=45): put(t,around(r,(8,25,45,65,85,110,140,170,220,260)),size)
+for r,t in(('U1','CAN A'),('U2','CAN B'),('U3','RS-485'),('U9','RS-485 RX'),('U4','ETH RX'),('U10','SW LOOP IR'),('U11','SW I2C CAN'),('U12','SW USB FL'),('U5','24C02'),('U6','FLASH'),('U8','DS18B20'),('U7','IR RX'),('D9','IR TX'),('D10','RGB'),('SW1','RESET'),('J2','EXPANSION'),('J3','ANALYZER'),('TP1','GND'),('TP2','GND'),('TP3','GND')): name(r,t)
+rest=[r for r in PL if r[0]!='H']; rest.sort(key=lambda r:(r[0] in 'RC',r))
+for r in rest: put(r,around(r,(8,25,45,65,85)),40,r)
 u=1/.0254
-put("TESSERA",[(60.6*u,y*u,0,0,0) for y in(83.2,83)],60); put("HAT v0.3",[(60.6*u,y*u,0,0,0) for y in(81,80.8)],55)
-put("DRAFT",[(60.6*u,79*u,0,0,0)],45)
+put("TESSERA",[(75*u,83*u,0,0,0),(75*u,82.6*u,0,0,0)],70); put("HAT v0.4",[(75*u,80.6*u,0,0,0)],55); put("DRAFT",[(75*u,78.6*u,0,0,0)],45)
 hide=[r for r in PL if not any(o['ref']==r and o['text']==r for o in out)]
 json.dump(dict(texts=[o for o in out if o['text']!=o['ref']],refs=[o for o in out if o['text']==o['ref']],hide=hide),open('silk.json','w'))
 print(len(out),'texts placed; no room for:',lost)

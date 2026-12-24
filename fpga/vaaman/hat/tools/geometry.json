@@ -1171,35 +1171,171 @@
       ]
     },
     {
-      "ref": "JP1",
+      "ref": "R58",
       "sheet": 1,
       "bbox": {
         "x1": -10,
-        "y1": -5,
+        "y1": -4,
         "x2": 10,
-        "y2": 5
+        "y2": 4
       },
       "pins": [
         {
+          "num": "2",
+          "name": "2",
+          "net": "UI3",
+          "at": [
+            20,
+            0
+          ],
+          "rotation": 180,
+          "length": 10
+        },
+        {
           "num": "1",
           "name": "1",
-          "net": "FPGA_RST_N",
+          "net": "3V3",
           "at": [
             -20,
             0
           ],
           "rotation": 0,
           "length": 10
-        },
+        }
+      ]
+    },
+    {
+      "ref": "R59",
+      "sheet": 1,
+      "bbox": {
+        "x1": -10,
+        "y1": -4,
+        "x2": 10,
+        "y2": 4
+      },
+      "pins": [
         {
           "num": "2",
           "name": "2",
-          "net": "RST_J",
+          "net": "UI4",
           "at": [
             20,
             0
           ],
           "rotation": 180,
+          "length": 10
+        },
+        {
+          "num": "1",
+          "name": "1",
+          "net": "3V3",
+          "at": [
+            -20,
+            0
+          ],
+          "rotation": 0,
+          "length": 10
+        }
+      ]
+    },
+    {
+      "ref": "R60",
+      "sheet": 1,
+      "bbox": {
+        "x1": -10,
+        "y1": -4,
+        "x2": 10,
+        "y2": 4
+      },
+      "pins": [
+        {
+          "num": "2",
+          "name": "2",
+          "net": "UI5",
+          "at": [
+            20,
+            0
+          ],
+          "rotation": 180,
+          "length": 10
+        },
+        {
+          "num": "1",
+          "name": "1",
+          "net": "3V3",
+          "at": [
+            -20,
+            0
+          ],
+          "rotation": 0,
+          "length": 10
+        }
+      ]
+    },
+    {
+      "ref": "R61",
+      "sheet": 1,
+      "bbox": {
+        "x1": -10,
+        "y1": -4,
+        "x2": 10,
+        "y2": 4
+      },
+      "pins": [
+        {
+          "num": "2",
+          "name": "2",
+          "net": "UI6",
+          "at": [
+            20,
+            0
+          ],
+          "rotation": 180,
+          "length": 10
+        },
+        {
+          "num": "1",
+          "name": "1",
+          "net": "3V3",
+          "at": [
+            -20,
+            0
+          ],
+          "rotation": 0,
+          "length": 10
+        }
+      ]
+    },
+    {
+      "ref": "R62",
+      "sheet": 1,
+      "bbox": {
+        "x1": -10,
+        "y1": -4,
+        "x2": 10,
+        "y2": 4
+      },
+      "pins": [
+        {
+          "num": "2",
+          "name": "2",
+          "net": "UI7",
+          "at": [
+            20,
+            0
+          ],
+          "rotation": 180,
+          "length": 10
+        },
+        {
+          "num": "1",
+          "name": "1",
+          "net": "3V3",
+          "at": [
+            -20,
+            0
+          ],
+          "rotation": 0,
           "length": 10
         }
       ]
@@ -1228,7 +1364,7 @@
         {
           "num": "1",
           "name": "1",
-          "net": "RST_J",
+          "net": "FPGA_RST_N",
           "at": [
             -20,
             0
@@ -1444,7 +1580,7 @@
         {
           "num": "20",
           "name": "GP15",
-          "net": "NC",
+          "net": "SEL_CAN_N",
           "at": [
             -60,
             -95
@@ -1455,7 +1591,7 @@
         {
           "num": "19",
           "name": "GP14",
-          "net": "NC",
+          "net": "SEL_USB_N",
           "at": [
             -60,
             -85
@@ -1477,7 +1613,7 @@
         {
           "num": "17",
           "name": "GP13",
-          "net": "NC",
+          "net": "UO7",
           "at": [
             -60,
             -65
@@ -1488,7 +1624,7 @@
         {
           "num": "16",
           "name": "GP12",
-          "net": "NC",
+          "net": "P_UART_TX",
           "at": [
             -60,
             -55
@@ -1532,7 +1668,7 @@
         {
           "num": "12",
           "name": "GP9",
-          "net": "Q_MISO3",
+          "net": "UO7",
           "at": [
             -60,
             -15
@@ -1543,7 +1679,7 @@
         {
           "num": "11",
           "name": "GP8",
-          "net": "Q_MISO2",
+          "net": "UO6",
           "at": [
             -60,
             -5
@@ -1554,7 +1690,7 @@
         {
           "num": "10",
           "name": "GP7",
-          "net": "Q_MISO1",
+          "net": "UO5",
           "at": [
             -60,
             5
@@ -1642,7 +1778,7 @@
         {
           "num": "2",
           "name": "GP1",
-          "net": "NC",
+          "net": "SEL_I2C_N",
           "at": [
             -60,
             85
@@ -1653,7 +1789,7 @@
         {
           "num": "1",
           "name": "GP0",
-          "net": "NC",
+          "net": "SEL_LOOP_N",
           "at": [
             -60,
             95
@@ -1697,7 +1833,7 @@
         {
           "num": "24",
           "name": "GP18",
-          "net": "NC",
+          "net": "SEL_FLASH_N",
           "at": [
             60,
             -65
@@ -1708,7 +1844,7 @@
         {
           "num": "25",
           "name": "GP19",
-          "net": "NC",
+          "net": "SEL_IR_N",
           "at": [
             60,
             -55
@@ -1730,7 +1866,7 @@
         {
           "num": "27",
           "name": "GP21",
-          "net": "NC",
+          "net": "RX_485_N",
           "at": [
             60,
             -35
@@ -1752,7 +1888,7 @@
         {
           "num": "29",
           "name": "GP22",
-          "net": "NC",
+          "net": "RX_ETH_N",
           "at": [
             60,
             -15
@@ -1774,7 +1910,7 @@
         {
           "num": "31",
           "name": "GP26",
-          "net": "NC",
+          "net": "RGB_BACK",
           "at": [
             60,
             5
@@ -1807,7 +1943,7 @@
         {
           "num": "34",
           "name": "GP28",
-          "net": "NC",
+          "net": "V_SENSE",
           "at": [
             60,
             35
@@ -1986,26 +2122,15 @@
       ]
     },
     {
-      "ref": "JP33",
+      "ref": "R67",
       "sheet": 1,
       "bbox": {
         "x1": -10,
-        "y1": -5,
+        "y1": -4,
         "x2": 10,
-        "y2": 5
+        "y2": 4
       },
       "pins": [
-        {
-          "num": "1",
-          "name": "1",
-          "net": "UI5",
-          "at": [
-            -20,
-            0
-          ],
-          "rotation": 0,
-          "length": 10
-        },
         {
           "num": "2",
           "name": "2",
@@ -2016,64 +2141,30 @@
           ],
           "rotation": 180,
           "length": 10
-        }
-      ]
-    },
-    {
-      "ref": "JP36",
-      "sheet": 1,
-      "bbox": {
-        "x1": -10,
-        "y1": -5,
-        "x2": 10,
-        "y2": 5
-      },
-      "pins": [
+        },
         {
           "num": "1",
           "name": "1",
-          "net": "UO5",
+          "net": "UI5",
           "at": [
             -20,
             0
           ],
           "rotation": 0,
           "length": 10
-        },
-        {
-          "num": "2",
-          "name": "2",
-          "net": "Q_MISO1",
-          "at": [
-            20,
-            0
-          ],
-          "rotation": 180,
-          "length": 10
         }
       ]
     },
     {
-      "ref": "JP34",
+      "ref": "R68",
       "sheet": 1,
       "bbox": {
         "x1": -10,
-        "y1": -5,
+        "y1": -4,
         "x2": 10,
-        "y2": 5
+        "y2": 4
       },
       "pins": [
-        {
-          "num": "1",
-          "name": "1",
-          "net": "UI6",
-          "at": [
-            -20,
-            0
-          ],
-          "rotation": 0,
-          "length": 10
-        },
         {
           "num": "2",
           "name": "2",
@@ -2084,64 +2175,30 @@
           ],
           "rotation": 180,
           "length": 10
-        }
-      ]
-    },
-    {
-      "ref": "JP37",
-      "sheet": 1,
-      "bbox": {
-        "x1": -10,
-        "y1": -5,
-        "x2": 10,
-        "y2": 5
-      },
-      "pins": [
+        },
         {
           "num": "1",
           "name": "1",
-          "net": "UO6",
+          "net": "UI6",
           "at": [
             -20,
             0
           ],
           "rotation": 0,
           "length": 10
-        },
-        {
-          "num": "2",
-          "name": "2",
-          "net": "Q_MISO2",
-          "at": [
-            20,
-            0
-          ],
-          "rotation": 180,
-          "length": 10
         }
       ]
     },
     {
-      "ref": "JP35",
+      "ref": "R69",
       "sheet": 1,
       "bbox": {
         "x1": -10,
-        "y1": -5,
+        "y1": -4,
         "x2": 10,
-        "y2": 5
+        "y2": 4
       },
       "pins": [
-        {
-          "num": "1",
-          "name": "1",
-          "net": "UI7",
-          "at": [
-            -20,
-            0
-          ],
-          "rotation": 0,
-          "length": 10
-        },
         {
           "num": "2",
           "name": "2",
@@ -2152,23 +2209,408 @@
           ],
           "rotation": 180,
           "length": 10
+        },
+        {
+          "num": "1",
+          "name": "1",
+          "net": "UI7",
+          "at": [
+            -20,
+            0
+          ],
+          "rotation": 0,
+          "length": 10
         }
       ]
     },
     {
-      "ref": "JP38",
+      "ref": "R66",
       "sheet": 1,
       "bbox": {
         "x1": -10,
-        "y1": -5,
+        "y1": -4,
         "x2": 10,
-        "y2": 5
+        "y2": 4
+      },
+      "pins": [
+        {
+          "num": "2",
+          "name": "2",
+          "net": "P_UART_TX",
+          "at": [
+            20,
+            0
+          ],
+          "rotation": 180,
+          "length": 10
+        },
+        {
+          "num": "1",
+          "name": "1",
+          "net": "UI3",
+          "at": [
+            -20,
+            0
+          ],
+          "rotation": 0,
+          "length": 10
+        }
+      ]
+    },
+    {
+      "ref": "R50",
+      "sheet": 1,
+      "bbox": {
+        "x1": -10,
+        "y1": -4,
+        "x2": 10,
+        "y2": 4
+      },
+      "pins": [
+        {
+          "num": "2",
+          "name": "2",
+          "net": "SEL_LOOP_N",
+          "at": [
+            20,
+            0
+          ],
+          "rotation": 180,
+          "length": 10
+        },
+        {
+          "num": "1",
+          "name": "1",
+          "net": "3V3",
+          "at": [
+            -20,
+            0
+          ],
+          "rotation": 0,
+          "length": 10
+        }
+      ]
+    },
+    {
+      "ref": "R51",
+      "sheet": 1,
+      "bbox": {
+        "x1": -10,
+        "y1": -4,
+        "x2": 10,
+        "y2": 4
+      },
+      "pins": [
+        {
+          "num": "2",
+          "name": "2",
+          "net": "SEL_I2C_N",
+          "at": [
+            20,
+            0
+          ],
+          "rotation": 180,
+          "length": 10
+        },
+        {
+          "num": "1",
+          "name": "1",
+          "net": "3V3",
+          "at": [
+            -20,
+            0
+          ],
+          "rotation": 0,
+          "length": 10
+        }
+      ]
+    },
+    {
+      "ref": "R52",
+      "sheet": 1,
+      "bbox": {
+        "x1": -10,
+        "y1": -4,
+        "x2": 10,
+        "y2": 4
+      },
+      "pins": [
+        {
+          "num": "2",
+          "name": "2",
+          "net": "SEL_USB_N",
+          "at": [
+            20,
+            0
+          ],
+          "rotation": 180,
+          "length": 10
+        },
+        {
+          "num": "1",
+          "name": "1",
+          "net": "3V3",
+          "at": [
+            -20,
+            0
+          ],
+          "rotation": 0,
+          "length": 10
+        }
+      ]
+    },
+    {
+      "ref": "R53",
+      "sheet": 1,
+      "bbox": {
+        "x1": -10,
+        "y1": -4,
+        "x2": 10,
+        "y2": 4
+      },
+      "pins": [
+        {
+          "num": "2",
+          "name": "2",
+          "net": "SEL_CAN_N",
+          "at": [
+            20,
+            0
+          ],
+          "rotation": 180,
+          "length": 10
+        },
+        {
+          "num": "1",
+          "name": "1",
+          "net": "3V3",
+          "at": [
+            -20,
+            0
+          ],
+          "rotation": 0,
+          "length": 10
+        }
+      ]
+    },
+    {
+      "ref": "R54",
+      "sheet": 1,
+      "bbox": {
+        "x1": -10,
+        "y1": -4,
+        "x2": 10,
+        "y2": 4
+      },
+      "pins": [
+        {
+          "num": "2",
+          "name": "2",
+          "net": "SEL_FLASH_N",
+          "at": [
+            20,
+            0
+          ],
+          "rotation": 180,
+          "length": 10
+        },
+        {
+          "num": "1",
+          "name": "1",
+          "net": "3V3",
+          "at": [
+            -20,
+            0
+          ],
+          "rotation": 0,
+          "length": 10
+        }
+      ]
+    },
+    {
+      "ref": "R55",
+      "sheet": 1,
+      "bbox": {
+        "x1": -10,
+        "y1": -4,
+        "x2": 10,
+        "y2": 4
+      },
+      "pins": [
+        {
+          "num": "2",
+          "name": "2",
+          "net": "SEL_IR_N",
+          "at": [
+            20,
+            0
+          ],
+          "rotation": 180,
+          "length": 10
+        },
+        {
+          "num": "1",
+          "name": "1",
+          "net": "3V3",
+          "at": [
+            -20,
+            0
+          ],
+          "rotation": 0,
+          "length": 10
+        }
+      ]
+    },
+    {
+      "ref": "R56",
+      "sheet": 1,
+      "bbox": {
+        "x1": -10,
+        "y1": -4,
+        "x2": 10,
+        "y2": 4
+      },
+      "pins": [
+        {
+          "num": "2",
+          "name": "2",
+          "net": "RX_485_N",
+          "at": [
+            20,
+            0
+          ],
+          "rotation": 180,
+          "length": 10
+        },
+        {
+          "num": "1",
+          "name": "1",
+          "net": "3V3",
+          "at": [
+            -20,
+            0
+          ],
+          "rotation": 0,
+          "length": 10
+        }
+      ]
+    },
+    {
+      "ref": "R57",
+      "sheet": 1,
+      "bbox": {
+        "x1": -10,
+        "y1": -4,
+        "x2": 10,
+        "y2": 4
+      },
+      "pins": [
+        {
+          "num": "2",
+          "name": "2",
+          "net": "RX_ETH_N",
+          "at": [
+            20,
+            0
+          ],
+          "rotation": 180,
+          "length": 10
+        },
+        {
+          "num": "1",
+          "name": "1",
+          "net": "3V3",
+          "at": [
+            -20,
+            0
+          ],
+          "rotation": 0,
+          "length": 10
+        }
+      ]
+    },
+    {
+      "ref": "R63",
+      "sheet": 1,
+      "bbox": {
+        "x1": -10,
+        "y1": -4,
+        "x2": 10,
+        "y2": 4
+      },
+      "pins": [
+        {
+          "num": "2",
+          "name": "2",
+          "net": "V_SENSE",
+          "at": [
+            20,
+            0
+          ],
+          "rotation": 180,
+          "length": 10
+        },
+        {
+          "num": "1",
+          "name": "1",
+          "net": "3V3",
+          "at": [
+            -20,
+            0
+          ],
+          "rotation": 0,
+          "length": 10
+        }
+      ]
+    },
+    {
+      "ref": "R64",
+      "sheet": 1,
+      "bbox": {
+        "x1": -10,
+        "y1": -4,
+        "x2": 10,
+        "y2": 4
+      },
+      "pins": [
+        {
+          "num": "2",
+          "name": "2",
+          "net": "GND",
+          "at": [
+            20,
+            0
+          ],
+          "rotation": 180,
+          "length": 10
+        },
+        {
+          "num": "1",
+          "name": "1",
+          "net": "V_SENSE",
+          "at": [
+            -20,
+            0
+          ],
+          "rotation": 0,
+          "length": 10
+        }
+      ]
+    },
+    {
+      "ref": "C13",
+      "sheet": 1,
+      "bbox": {
+        "x1": -10,
+        "y1": -8,
+        "x2": 10,
+        "y2": 8
       },
       "pins": [
         {
           "num": "1",
           "name": "1",
-          "net": "UO7",
+          "net": "V_SENSE",
           "at": [
             -20,
             0
@@ -2179,7 +2621,7 @@
         {
           "num": "2",
           "name": "2",
-          "net": "Q_MISO3",
+          "net": "GND",
           "at": [
             20,
             0
@@ -2256,8 +2698,8 @@
         },
         {
           "num": "5",
-          "name": "LA_D4",
-          "net": "LA_D4",
+          "name": "UO5",
+          "net": "UO5",
           "at": [
             -55,
             5
@@ -2312,133 +2754,276 @@
       ]
     },
     {
-      "ref": "JP4",
+      "ref": "U13",
       "sheet": 1,
       "bbox": {
-        "x1": -10,
-        "y1": -30,
-        "x2": 10,
-        "y2": 30
+        "x1": -30,
+        "y1": -22,
+        "x2": 30,
+        "y2": 22
       },
       "pins": [
         {
-          "num": "2",
-          "name": "2",
-          "net": "LA_D4",
-          "at": [
-            -20,
-            0
-          ],
-          "rotation": 0,
-          "length": 10
-        },
-        {
-          "num": "3",
-          "name": "3",
-          "net": "UO6",
-          "at": [
-            20,
-            -15
-          ],
-          "rotation": 180,
-          "length": 10
-        },
-        {
           "num": "1",
-          "name": "1",
-          "net": "UO5",
-          "at": [
-            20,
-            15
-          ],
-          "rotation": 180,
-          "length": 10
-        }
-      ]
-    },
-    {
-      "ref": "JP5",
-      "sheet": 1,
-      "bbox": {
-        "x1": -10,
-        "y1": -30,
-        "x2": 10,
-        "y2": 30
-      },
-      "pins": [
-        {
-          "num": "2",
-          "name": "2",
-          "net": "LA_D6",
-          "at": [
-            -20,
-            0
-          ],
-          "rotation": 0,
-          "length": 10
-        },
-        {
-          "num": "3",
-          "name": "3",
-          "net": "CANL",
-          "at": [
-            20,
-            -15
-          ],
-          "rotation": 180,
-          "length": 10
-        },
-        {
-          "num": "1",
-          "name": "1",
+          "name": "B2",
           "net": "UIO1",
           "at": [
-            20,
-            15
+            -40,
+            10
           ],
           "rotation": 180,
           "length": 10
-        }
-      ]
-    },
-    {
-      "ref": "J4",
-      "sheet": 1,
-      "bbox": {
-        "x1": -10,
-        "y1": -45,
-        "x2": 10,
-        "y2": 45
-      },
-      "pins": [
+        },
         {
-          "num": "3",
+          "num": "2",
           "name": "GND",
           "net": "GND",
           "at": [
+            -40,
+            0
+          ],
+          "rotation": 180,
+          "length": 10
+        },
+        {
+          "num": "3",
+          "name": "B1",
+          "net": "CANL",
+          "at": [
+            -40,
+            -10
+          ],
+          "rotation": 180,
+          "length": 10
+        },
+        {
+          "num": "4",
+          "name": "A",
+          "net": "LA_D6",
+          "at": [
+            40,
+            -10
+          ],
+          "rotation": 0,
+          "length": 10
+        },
+        {
+          "num": "5",
+          "name": "VCC",
+          "net": "3V3",
+          "at": [
+            40,
+            0
+          ],
+          "rotation": 0,
+          "length": 10
+        },
+        {
+          "num": "6",
+          "name": "S",
+          "net": "SEL_CAN_N",
+          "at": [
+            40,
+            10
+          ],
+          "rotation": 0,
+          "length": 10
+        }
+      ]
+    },
+    {
+      "ref": "C14",
+      "sheet": 1,
+      "bbox": {
+        "x1": -10,
+        "y1": -8,
+        "x2": 10,
+        "y2": 8
+      },
+      "pins": [
+        {
+          "num": "1",
+          "name": "1",
+          "net": "3V3",
+          "at": [
             -20,
+            0
+          ],
+          "rotation": 0,
+          "length": 10
+        },
+        {
+          "num": "2",
+          "name": "2",
+          "net": "GND",
+          "at": [
+            20,
+            0
+          ],
+          "rotation": 180,
+          "length": 10
+        }
+      ]
+    },
+    {
+      "ref": "U10",
+      "sheet": 1,
+      "bbox": {
+        "x1": -35,
+        "y1": -40,
+        "x2": 35,
+        "y2": 40
+      },
+      "pins": [
+        {
+          "num": "1",
+          "name": "1OE#",
+          "net": "SEL_LOOP_N",
+          "at": [
+            -45,
+            30
+          ],
+          "rotation": 180,
+          "length": 10
+        },
+        {
+          "num": "2",
+          "name": "1A",
+          "net": "UO1",
+          "at": [
+            -45,
+            20
+          ],
+          "rotation": 180,
+          "length": 10
+        },
+        {
+          "num": "3",
+          "name": "1B",
+          "net": "UI3",
+          "at": [
+            -45,
+            10
+          ],
+          "rotation": 180,
+          "length": 10
+        },
+        {
+          "num": "4",
+          "name": "2OE#",
+          "net": "SEL_LOOP_N",
+          "at": [
+            -45,
+            0
+          ],
+          "rotation": 180,
+          "length": 10
+        },
+        {
+          "num": "5",
+          "name": "2A",
+          "net": "UO2",
+          "at": [
+            -45,
+            -10
+          ],
+          "rotation": 180,
+          "length": 10
+        },
+        {
+          "num": "6",
+          "name": "2B",
+          "net": "UI4",
+          "at": [
+            -45,
+            -20
+          ],
+          "rotation": 180,
+          "length": 10
+        },
+        {
+          "num": "7",
+          "name": "GND",
+          "net": "GND",
+          "at": [
+            -45,
+            -30
+          ],
+          "rotation": 180,
+          "length": 10
+        },
+        {
+          "num": "8",
+          "name": "3B",
+          "net": "IR_IN",
+          "at": [
+            45,
             -30
           ],
           "rotation": 0,
           "length": 10
         },
         {
-          "num": "2",
-          "name": "CP_TXD",
-          "net": "CP_TXD",
+          "num": "9",
+          "name": "3A",
+          "net": "UO1",
           "at": [
-            -20,
+            45,
+            -20
+          ],
+          "rotation": 0,
+          "length": 10
+        },
+        {
+          "num": "10",
+          "name": "3OE#",
+          "net": "SEL_IR_N",
+          "at": [
+            45,
+            -10
+          ],
+          "rotation": 0,
+          "length": 10
+        },
+        {
+          "num": "11",
+          "name": "4B",
+          "net": "UI7",
+          "at": [
+            45,
             0
           ],
           "rotation": 0,
           "length": 10
         },
         {
-          "num": "1",
-          "name": "CP_RXD",
-          "net": "CP_RXD",
+          "num": "12",
+          "name": "4A",
+          "net": "IR_OUT",
           "at": [
-            -20,
+            45,
+            10
+          ],
+          "rotation": 0,
+          "length": 10
+        },
+        {
+          "num": "13",
+          "name": "4OE#",
+          "net": "SEL_IR_N",
+          "at": [
+            45,
+            20
+          ],
+          "rotation": 0,
+          "length": 10
+        },
+        {
+          "num": "14",
+          "name": "VCC",
+          "net": "3V3",
+          "at": [
+            45,
             30
           ],
           "rotation": 0,
@@ -2447,19 +3032,19 @@
       ]
     },
     {
-      "ref": "JP6",
+      "ref": "C15",
       "sheet": 1,
       "bbox": {
         "x1": -10,
-        "y1": -5,
+        "y1": -8,
         "x2": 10,
-        "y2": 5
+        "y2": 8
       },
       "pins": [
         {
           "num": "1",
           "name": "1",
-          "net": "UO7",
+          "net": "3V3",
           "at": [
             -20,
             0
@@ -2470,7 +3055,7 @@
         {
           "num": "2",
           "name": "2",
-          "net": "CP_RXD",
+          "net": "GND",
           "at": [
             20,
             0
@@ -2481,19 +3066,185 @@
       ]
     },
     {
-      "ref": "JP7",
+      "ref": "U11",
+      "sheet": 1,
+      "bbox": {
+        "x1": -35,
+        "y1": -40,
+        "x2": 35,
+        "y2": 40
+      },
+      "pins": [
+        {
+          "num": "1",
+          "name": "1OE#",
+          "net": "SEL_I2C_N",
+          "at": [
+            -45,
+            30
+          ],
+          "rotation": 180,
+          "length": 10
+        },
+        {
+          "num": "2",
+          "name": "1A",
+          "net": "UIO0",
+          "at": [
+            -45,
+            20
+          ],
+          "rotation": 180,
+          "length": 10
+        },
+        {
+          "num": "3",
+          "name": "1B",
+          "net": "I2C_SDA",
+          "at": [
+            -45,
+            10
+          ],
+          "rotation": 180,
+          "length": 10
+        },
+        {
+          "num": "4",
+          "name": "2OE#",
+          "net": "SEL_I2C_N",
+          "at": [
+            -45,
+            0
+          ],
+          "rotation": 180,
+          "length": 10
+        },
+        {
+          "num": "5",
+          "name": "2A",
+          "net": "UIO1",
+          "at": [
+            -45,
+            -10
+          ],
+          "rotation": 180,
+          "length": 10
+        },
+        {
+          "num": "6",
+          "name": "2B",
+          "net": "I2C_SCL",
+          "at": [
+            -45,
+            -20
+          ],
+          "rotation": 180,
+          "length": 10
+        },
+        {
+          "num": "7",
+          "name": "GND",
+          "net": "GND",
+          "at": [
+            -45,
+            -30
+          ],
+          "rotation": 180,
+          "length": 10
+        },
+        {
+          "num": "8",
+          "name": "3B",
+          "net": "UIO1",
+          "at": [
+            45,
+            -30
+          ],
+          "rotation": 0,
+          "length": 10
+        },
+        {
+          "num": "9",
+          "name": "3A",
+          "net": "CANB_RXD",
+          "at": [
+            45,
+            -20
+          ],
+          "rotation": 0,
+          "length": 10
+        },
+        {
+          "num": "10",
+          "name": "3OE#",
+          "net": "SEL_CAN_N",
+          "at": [
+            45,
+            -10
+          ],
+          "rotation": 0,
+          "length": 10
+        },
+        {
+          "num": "11",
+          "name": "4B",
+          "net": "UIO5",
+          "at": [
+            45,
+            0
+          ],
+          "rotation": 0,
+          "length": 10
+        },
+        {
+          "num": "12",
+          "name": "4A",
+          "net": "CANA_RXD",
+          "at": [
+            45,
+            10
+          ],
+          "rotation": 0,
+          "length": 10
+        },
+        {
+          "num": "13",
+          "name": "4OE#",
+          "net": "SEL_CAN_N",
+          "at": [
+            45,
+            20
+          ],
+          "rotation": 0,
+          "length": 10
+        },
+        {
+          "num": "14",
+          "name": "VCC",
+          "net": "3V3",
+          "at": [
+            45,
+            30
+          ],
+          "rotation": 0,
+          "length": 10
+        }
+      ]
+    },
+    {
+      "ref": "C16",
       "sheet": 1,
       "bbox": {
         "x1": -10,
-        "y1": -5,
+        "y1": -8,
         "x2": 10,
-        "y2": 5
+        "y2": 8
       },
       "pins": [
         {
           "num": "1",
           "name": "1",
-          "net": "UI3",
+          "net": "3V3",
           "at": [
             -20,
             0
@@ -2504,7 +3255,7 @@
         {
           "num": "2",
           "name": "2",
-          "net": "CP_TXD",
+          "net": "GND",
           "at": [
             20,
             0
@@ -2515,53 +3266,185 @@
       ]
     },
     {
-      "ref": "JP2",
+      "ref": "U12",
       "sheet": 1,
       "bbox": {
-        "x1": -10,
-        "y1": -5,
-        "x2": 10,
-        "y2": 5
+        "x1": -35,
+        "y1": -40,
+        "x2": 35,
+        "y2": 40
       },
       "pins": [
         {
           "num": "1",
-          "name": "1",
-          "net": "UO1",
+          "name": "1OE#",
+          "net": "SEL_USB_N",
           "at": [
-            -20,
+            -45,
+            30
+          ],
+          "rotation": 180,
+          "length": 10
+        },
+        {
+          "num": "2",
+          "name": "1A",
+          "net": "UIO0",
+          "at": [
+            -45,
+            20
+          ],
+          "rotation": 180,
+          "length": 10
+        },
+        {
+          "num": "3",
+          "name": "1B",
+          "net": "USB_DM",
+          "at": [
+            -45,
+            10
+          ],
+          "rotation": 180,
+          "length": 10
+        },
+        {
+          "num": "4",
+          "name": "2OE#",
+          "net": "SEL_USB_N",
+          "at": [
+            -45,
+            0
+          ],
+          "rotation": 180,
+          "length": 10
+        },
+        {
+          "num": "5",
+          "name": "2A",
+          "net": "UIO1",
+          "at": [
+            -45,
+            -10
+          ],
+          "rotation": 180,
+          "length": 10
+        },
+        {
+          "num": "6",
+          "name": "2B",
+          "net": "USB_DP",
+          "at": [
+            -45,
+            -20
+          ],
+          "rotation": 180,
+          "length": 10
+        },
+        {
+          "num": "7",
+          "name": "GND",
+          "net": "GND",
+          "at": [
+            -45,
+            -30
+          ],
+          "rotation": 180,
+          "length": 10
+        },
+        {
+          "num": "8",
+          "name": "3B",
+          "net": "USB_DM",
+          "at": [
+            45,
+            -30
+          ],
+          "rotation": 0,
+          "length": 10
+        },
+        {
+          "num": "9",
+          "name": "3A",
+          "net": "USB_PU",
+          "at": [
+            45,
+            -20
+          ],
+          "rotation": 0,
+          "length": 10
+        },
+        {
+          "num": "10",
+          "name": "3OE#",
+          "net": "SEL_USB_N",
+          "at": [
+            45,
+            -10
+          ],
+          "rotation": 0,
+          "length": 10
+        },
+        {
+          "num": "11",
+          "name": "4B",
+          "net": "FL_CS",
+          "at": [
+            45,
             0
           ],
           "rotation": 0,
           "length": 10
         },
         {
-          "num": "2",
-          "name": "2",
-          "net": "UI3",
+          "num": "12",
+          "name": "4A",
+          "net": "UO4",
           "at": [
-            20,
-            0
+            45,
+            10
           ],
-          "rotation": 180,
+          "rotation": 0,
+          "length": 10
+        },
+        {
+          "num": "13",
+          "name": "4OE#",
+          "net": "SEL_FLASH_N",
+          "at": [
+            45,
+            20
+          ],
+          "rotation": 0,
+          "length": 10
+        },
+        {
+          "num": "14",
+          "name": "VCC",
+          "net": "3V3",
+          "at": [
+            45,
+            30
+          ],
+          "rotation": 0,
           "length": 10
         }
       ]
     },
     {
-      "ref": "JP3",
+      "ref": "C17",
       "sheet": 1,
       "bbox": {
         "x1": -10,
-        "y1": -5,
+        "y1": -8,
         "x2": 10,
-        "y2": 5
+        "y2": 8
       },
       "pins": [
         {
           "num": "1",
           "name": "1",
-          "net": "UO2",
+          "net": "3V3",
           "at": [
             -20,
             0
@@ -2572,7 +3455,7 @@
         {
           "num": "2",
           "name": "2",
-          "net": "UI4",
+          "net": "GND",
           "at": [
             20,
             0
@@ -2595,7 +3478,7 @@
         {
           "num": "1",
           "name": "D",
-          "net": "CANA_TXD",
+          "net": "UIO7",
           "at": [
             -40,
             15
@@ -2672,112 +3555,10 @@
         {
           "num": "8",
           "name": "RS",
-          "net": "CANA_RS",
+          "net": "GND",
           "at": [
             40,
             15
-          ],
-          "rotation": 0,
-          "length": 10
-        }
-      ]
-    },
-    {
-      "ref": "JP8",
-      "sheet": 1,
-      "bbox": {
-        "x1": -10,
-        "y1": -5,
-        "x2": 10,
-        "y2": 5
-      },
-      "pins": [
-        {
-          "num": "1",
-          "name": "1",
-          "net": "UIO7",
-          "at": [
-            -20,
-            0
-          ],
-          "rotation": 0,
-          "length": 10
-        },
-        {
-          "num": "2",
-          "name": "2",
-          "net": "CANA_TXD",
-          "at": [
-            20,
-            0
-          ],
-          "rotation": 180,
-          "length": 10
-        }
-      ]
-    },
-    {
-      "ref": "JP9",
-      "sheet": 1,
-      "bbox": {
-        "x1": -10,
-        "y1": -5,
-        "x2": 10,
-        "y2": 5
-      },
-      "pins": [
-        {
-          "num": "1",
-          "name": "1",
-          "net": "UIO5",
-          "at": [
-            -20,
-            0
-          ],
-          "rotation": 0,
-          "length": 10
-        },
-        {
-          "num": "2",
-          "name": "2",
-          "net": "CANA_RXD",
-          "at": [
-            20,
-            0
-          ],
-          "rotation": 180,
-          "length": 10
-        }
-      ]
-    },
-    {
-      "ref": "R2",
-      "sheet": 1,
-      "bbox": {
-        "x1": -10,
-        "y1": -4,
-        "x2": 10,
-        "y2": 4
-      },
-      "pins": [
-        {
-          "num": "2",
-          "name": "2",
-          "net": "GND",
-          "at": [
-            20,
-            0
-          ],
-          "rotation": 180,
-          "length": 10
-        },
-        {
-          "num": "1",
-          "name": "1",
-          "net": "CANA_RS",
-          "at": [
-            -20,
-            0
           ],
           "rotation": 0,
           "length": 10
@@ -2831,7 +3612,7 @@
         {
           "num": "2",
           "name": "2",
-          "net": "CANA_TERM",
+          "net": "CANL",
           "at": [
             20,
             0
@@ -2853,40 +3634,6 @@
       ]
     },
     {
-      "ref": "JP30",
-      "sheet": 1,
-      "bbox": {
-        "x1": -10,
-        "y1": -5,
-        "x2": 10,
-        "y2": 5
-      },
-      "pins": [
-        {
-          "num": "1",
-          "name": "1",
-          "net": "CANA_TERM",
-          "at": [
-            -20,
-            0
-          ],
-          "rotation": 0,
-          "length": 10
-        },
-        {
-          "num": "2",
-          "name": "2",
-          "net": "CANL",
-          "at": [
-            20,
-            0
-          ],
-          "rotation": 180,
-          "length": 10
-        }
-      ]
-    },
-    {
       "ref": "U2",
       "sheet": 1,
       "bbox": {
@@ -2899,7 +3646,7 @@
         {
           "num": "1",
           "name": "D",
-          "net": "CANB_TXD",
+          "net": "UIO2",
           "at": [
             -40,
             15
@@ -2976,112 +3723,10 @@
         {
           "num": "8",
           "name": "RS",
-          "net": "CANB_RS",
+          "net": "GND",
           "at": [
             40,
             15
-          ],
-          "rotation": 0,
-          "length": 10
-        }
-      ]
-    },
-    {
-      "ref": "JP10",
-      "sheet": 1,
-      "bbox": {
-        "x1": -10,
-        "y1": -5,
-        "x2": 10,
-        "y2": 5
-      },
-      "pins": [
-        {
-          "num": "1",
-          "name": "1",
-          "net": "UIO2",
-          "at": [
-            -20,
-            0
-          ],
-          "rotation": 0,
-          "length": 10
-        },
-        {
-          "num": "2",
-          "name": "2",
-          "net": "CANB_TXD",
-          "at": [
-            20,
-            0
-          ],
-          "rotation": 180,
-          "length": 10
-        }
-      ]
-    },
-    {
-      "ref": "JP11",
-      "sheet": 1,
-      "bbox": {
-        "x1": -10,
-        "y1": -5,
-        "x2": 10,
-        "y2": 5
-      },
-      "pins": [
-        {
-          "num": "1",
-          "name": "1",
-          "net": "UIO1",
-          "at": [
-            -20,
-            0
-          ],
-          "rotation": 0,
-          "length": 10
-        },
-        {
-          "num": "2",
-          "name": "2",
-          "net": "CANB_RXD",
-          "at": [
-            20,
-            0
-          ],
-          "rotation": 180,
-          "length": 10
-        }
-      ]
-    },
-    {
-      "ref": "R4",
-      "sheet": 1,
-      "bbox": {
-        "x1": -10,
-        "y1": -4,
-        "x2": 10,
-        "y2": 4
-      },
-      "pins": [
-        {
-          "num": "2",
-          "name": "2",
-          "net": "GND",
-          "at": [
-            20,
-            0
-          ],
-          "rotation": 180,
-          "length": 10
-        },
-        {
-          "num": "1",
-          "name": "1",
-          "net": "CANB_RS",
-          "at": [
-            -20,
-            0
           ],
           "rotation": 0,
           "length": 10
@@ -3135,7 +3780,7 @@
         {
           "num": "2",
           "name": "2",
-          "net": "CANB_TERM",
+          "net": "CANL",
           "at": [
             20,
             0
@@ -3152,85 +3797,6 @@
             0
           ],
           "rotation": 0,
-          "length": 10
-        }
-      ]
-    },
-    {
-      "ref": "JP31",
-      "sheet": 1,
-      "bbox": {
-        "x1": -10,
-        "y1": -5,
-        "x2": 10,
-        "y2": 5
-      },
-      "pins": [
-        {
-          "num": "1",
-          "name": "1",
-          "net": "CANB_TERM",
-          "at": [
-            -20,
-            0
-          ],
-          "rotation": 0,
-          "length": 10
-        },
-        {
-          "num": "2",
-          "name": "2",
-          "net": "CANL",
-          "at": [
-            20,
-            0
-          ],
-          "rotation": 180,
-          "length": 10
-        }
-      ]
-    },
-    {
-      "ref": "J5",
-      "sheet": 1,
-      "bbox": {
-        "x1": -10,
-        "y1": -20,
-        "x2": 10,
-        "y2": 20
-      },
-      "pins": [
-        {
-          "num": "1",
-          "name": "1",
-          "net": "CANH",
-          "at": [
-            -20,
-            10
-          ],
-          "rotation": 180,
-          "length": 10
-        },
-        {
-          "num": "2",
-          "name": "2",
-          "net": "CANL",
-          "at": [
-            -20,
-            0
-          ],
-          "rotation": 180,
-          "length": 10
-        },
-        {
-          "num": "3",
-          "name": "3",
-          "net": "GND",
-          "at": [
-            -20,
-            -10
-          ],
-          "rotation": 180,
           "length": 10
         }
       ]
@@ -3248,7 +3814,7 @@
         {
           "num": "1",
           "name": "RO",
-          "net": "RS_RO",
+          "net": "UI5",
           "at": [
             -40,
             15
@@ -3259,7 +3825,7 @@
         {
           "num": "2",
           "name": "RE#",
-          "net": "RS_DE",
+          "net": "RX_485_N",
           "at": [
             -40,
             5
@@ -3270,7 +3836,7 @@
         {
           "num": "3",
           "name": "DE",
-          "net": "RS_DE",
+          "net": "UIO3",
           "at": [
             -40,
             -5
@@ -3281,7 +3847,7 @@
         {
           "num": "4",
           "name": "DI",
-          "net": "RS_DI",
+          "net": "UO1",
           "at": [
             -40,
             -15
@@ -3336,153 +3902,6 @@
       ]
     },
     {
-      "ref": "JP12",
-      "sheet": 1,
-      "bbox": {
-        "x1": -10,
-        "y1": -5,
-        "x2": 10,
-        "y2": 5
-      },
-      "pins": [
-        {
-          "num": "1",
-          "name": "1",
-          "net": "UI5",
-          "at": [
-            -20,
-            0
-          ],
-          "rotation": 0,
-          "length": 10
-        },
-        {
-          "num": "2",
-          "name": "2",
-          "net": "RS_RO",
-          "at": [
-            20,
-            0
-          ],
-          "rotation": 180,
-          "length": 10
-        }
-      ]
-    },
-    {
-      "ref": "JP14",
-      "sheet": 1,
-      "bbox": {
-        "x1": -10,
-        "y1": -30,
-        "x2": 10,
-        "y2": 30
-      },
-      "pins": [
-        {
-          "num": "2",
-          "name": "2",
-          "net": "RS_DE",
-          "at": [
-            -20,
-            0
-          ],
-          "rotation": 0,
-          "length": 10
-        },
-        {
-          "num": "3",
-          "name": "3",
-          "net": "UIO3",
-          "at": [
-            20,
-            -15
-          ],
-          "rotation": 180,
-          "length": 10
-        },
-        {
-          "num": "1",
-          "name": "1",
-          "net": "3V3",
-          "at": [
-            20,
-            15
-          ],
-          "rotation": 180,
-          "length": 10
-        }
-      ]
-    },
-    {
-      "ref": "JP13",
-      "sheet": 1,
-      "bbox": {
-        "x1": -10,
-        "y1": -5,
-        "x2": 10,
-        "y2": 5
-      },
-      "pins": [
-        {
-          "num": "1",
-          "name": "1",
-          "net": "UO1",
-          "at": [
-            -20,
-            0
-          ],
-          "rotation": 0,
-          "length": 10
-        },
-        {
-          "num": "2",
-          "name": "2",
-          "net": "RS_DI",
-          "at": [
-            20,
-            0
-          ],
-          "rotation": 180,
-          "length": 10
-        }
-      ]
-    },
-    {
-      "ref": "R5",
-      "sheet": 1,
-      "bbox": {
-        "x1": -10,
-        "y1": -4,
-        "x2": 10,
-        "y2": 4
-      },
-      "pins": [
-        {
-          "num": "2",
-          "name": "2",
-          "net": "GND",
-          "at": [
-            20,
-            0
-          ],
-          "rotation": 180,
-          "length": 10
-        },
-        {
-          "num": "1",
-          "name": "1",
-          "net": "RS_DE",
-          "at": [
-            -20,
-            0
-          ],
-          "rotation": 0,
-          "length": 10
-        }
-      ]
-    },
-    {
       "ref": "C3",
       "sheet": 1,
       "bbox": {
@@ -3517,6 +3936,40 @@
       ]
     },
     {
+      "ref": "R5",
+      "sheet": 1,
+      "bbox": {
+        "x1": -10,
+        "y1": -4,
+        "x2": 10,
+        "y2": 4
+      },
+      "pins": [
+        {
+          "num": "2",
+          "name": "2",
+          "net": "GND",
+          "at": [
+            20,
+            0
+          ],
+          "rotation": 180,
+          "length": 10
+        },
+        {
+          "num": "1",
+          "name": "1",
+          "net": "UIO3",
+          "at": [
+            -20,
+            0
+          ],
+          "rotation": 0,
+          "length": 10
+        }
+      ]
+    },
+    {
       "ref": "R6",
       "sheet": 1,
       "bbox": {
@@ -3529,7 +3982,7 @@
         {
           "num": "2",
           "name": "2",
-          "net": "RS_TERM",
+          "net": "RS485_B",
           "at": [
             20,
             0
@@ -3546,40 +3999,6 @@
             0
           ],
           "rotation": 0,
-          "length": 10
-        }
-      ]
-    },
-    {
-      "ref": "JP32",
-      "sheet": 1,
-      "bbox": {
-        "x1": -10,
-        "y1": -5,
-        "x2": 10,
-        "y2": 5
-      },
-      "pins": [
-        {
-          "num": "1",
-          "name": "1",
-          "net": "RS_TERM",
-          "at": [
-            -20,
-            0
-          ],
-          "rotation": 0,
-          "length": 10
-        },
-        {
-          "num": "2",
-          "name": "2",
-          "net": "RS485_B",
-          "at": [
-            20,
-            0
-          ],
-          "rotation": 180,
           "length": 10
         }
       ]
@@ -3653,52 +4072,7 @@
       ]
     },
     {
-      "ref": "J6",
-      "sheet": 1,
-      "bbox": {
-        "x1": -10,
-        "y1": -20,
-        "x2": 10,
-        "y2": 20
-      },
-      "pins": [
-        {
-          "num": "1",
-          "name": "1",
-          "net": "RS485_A",
-          "at": [
-            -20,
-            10
-          ],
-          "rotation": 180,
-          "length": 10
-        },
-        {
-          "num": "2",
-          "name": "2",
-          "net": "RS485_B",
-          "at": [
-            -20,
-            0
-          ],
-          "rotation": 180,
-          "length": 10
-        },
-        {
-          "num": "3",
-          "name": "3",
-          "net": "GND",
-          "at": [
-            -20,
-            -10
-          ],
-          "rotation": 180,
-          "length": 10
-        }
-      ]
-    },
-    {
-      "ref": "U4",
+      "ref": "U9",
       "sheet": 1,
       "bbox": {
         "x1": -30,
@@ -3710,7 +4084,7 @@
         {
           "num": "1",
           "name": "RO",
-          "net": "RCV_RO",
+          "net": "UI4",
           "at": [
             -40,
             15
@@ -3721,7 +4095,7 @@
         {
           "num": "2",
           "name": "RE#",
-          "net": "GND",
+          "net": "RX_485_N",
           "at": [
             -40,
             5
@@ -3765,7 +4139,7 @@
         {
           "num": "6",
           "name": "A",
-          "net": "RCV_A",
+          "net": "RS485_A",
           "at": [
             40,
             -5
@@ -3776,7 +4150,7 @@
         {
           "num": "7",
           "name": "B",
-          "net": "RCV_B",
+          "net": "RS485_B",
           "at": [
             40,
             5
@@ -3798,41 +4172,7 @@
       ]
     },
     {
-      "ref": "JP15",
-      "sheet": 1,
-      "bbox": {
-        "x1": -10,
-        "y1": -5,
-        "x2": 10,
-        "y2": 5
-      },
-      "pins": [
-        {
-          "num": "1",
-          "name": "1",
-          "net": "UI4",
-          "at": [
-            -20,
-            0
-          ],
-          "rotation": 0,
-          "length": 10
-        },
-        {
-          "num": "2",
-          "name": "2",
-          "net": "RCV_RO",
-          "at": [
-            20,
-            0
-          ],
-          "rotation": 180,
-          "length": 10
-        }
-      ]
-    },
-    {
-      "ref": "C4",
+      "ref": "C18",
       "sheet": 1,
       "bbox": {
         "x1": -10,
@@ -3866,96 +4206,6 @@
       ]
     },
     {
-      "ref": "JP16",
-      "sheet": 1,
-      "bbox": {
-        "x1": -10,
-        "y1": -30,
-        "x2": 10,
-        "y2": 30
-      },
-      "pins": [
-        {
-          "num": "2",
-          "name": "2",
-          "net": "RCV_A",
-          "at": [
-            -20,
-            0
-          ],
-          "rotation": 0,
-          "length": 10
-        },
-        {
-          "num": "3",
-          "name": "3",
-          "net": "ETH_P1",
-          "at": [
-            20,
-            -15
-          ],
-          "rotation": 180,
-          "length": 10
-        },
-        {
-          "num": "1",
-          "name": "1",
-          "net": "RS485_A",
-          "at": [
-            20,
-            15
-          ],
-          "rotation": 180,
-          "length": 10
-        }
-      ]
-    },
-    {
-      "ref": "JP17",
-      "sheet": 1,
-      "bbox": {
-        "x1": -10,
-        "y1": -30,
-        "x2": 10,
-        "y2": 30
-      },
-      "pins": [
-        {
-          "num": "2",
-          "name": "2",
-          "net": "RCV_B",
-          "at": [
-            -20,
-            0
-          ],
-          "rotation": 0,
-          "length": 10
-        },
-        {
-          "num": "3",
-          "name": "3",
-          "net": "ETH_P2",
-          "at": [
-            20,
-            -15
-          ],
-          "rotation": 180,
-          "length": 10
-        },
-        {
-          "num": "1",
-          "name": "1",
-          "net": "RS485_B",
-          "at": [
-            20,
-            15
-          ],
-          "rotation": 180,
-          "length": 10
-        }
-      ]
-    },
-    {
       "ref": "J7",
       "sheet": 1,
       "bbox": {
@@ -3968,7 +4218,7 @@
         {
           "num": "6",
           "name": "RD-",
-          "net": "ETH_P6",
+          "net": "UIO5",
           "at": [
             -110,
             70
@@ -4122,74 +4372,6 @@
       ]
     },
     {
-      "ref": "JP18",
-      "sheet": 1,
-      "bbox": {
-        "x1": -10,
-        "y1": -5,
-        "x2": 10,
-        "y2": 5
-      },
-      "pins": [
-        {
-          "num": "1",
-          "name": "1",
-          "net": "UIO4",
-          "at": [
-            -20,
-            0
-          ],
-          "rotation": 0,
-          "length": 10
-        },
-        {
-          "num": "2",
-          "name": "2",
-          "net": "ETH_TC",
-          "at": [
-            20,
-            0
-          ],
-          "rotation": 180,
-          "length": 10
-        }
-      ]
-    },
-    {
-      "ref": "JP19",
-      "sheet": 1,
-      "bbox": {
-        "x1": -10,
-        "y1": -5,
-        "x2": 10,
-        "y2": 5
-      },
-      "pins": [
-        {
-          "num": "1",
-          "name": "1",
-          "net": "UIO5",
-          "at": [
-            -20,
-            0
-          ],
-          "rotation": 0,
-          "length": 10
-        },
-        {
-          "num": "2",
-          "name": "2",
-          "net": "ETH_P6",
-          "at": [
-            20,
-            0
-          ],
-          "rotation": 180,
-          "length": 10
-        }
-      ]
-    },
-    {
       "ref": "C5",
       "sheet": 1,
       "bbox": {
@@ -4202,7 +4384,7 @@
         {
           "num": "1",
           "name": "1",
-          "net": "ETH_TC",
+          "net": "UIO4",
           "at": [
             -20,
             0
@@ -4253,6 +4435,140 @@
             0
           ],
           "rotation": 0,
+          "length": 10
+        }
+      ]
+    },
+    {
+      "ref": "U4",
+      "sheet": 1,
+      "bbox": {
+        "x1": -30,
+        "y1": -27,
+        "x2": 30,
+        "y2": 27
+      },
+      "pins": [
+        {
+          "num": "1",
+          "name": "RO",
+          "net": "UI4",
+          "at": [
+            -40,
+            15
+          ],
+          "rotation": 180,
+          "length": 10
+        },
+        {
+          "num": "2",
+          "name": "RE#",
+          "net": "RX_ETH_N",
+          "at": [
+            -40,
+            5
+          ],
+          "rotation": 180,
+          "length": 10
+        },
+        {
+          "num": "3",
+          "name": "DE",
+          "net": "GND",
+          "at": [
+            -40,
+            -5
+          ],
+          "rotation": 180,
+          "length": 10
+        },
+        {
+          "num": "4",
+          "name": "DI",
+          "net": "GND",
+          "at": [
+            -40,
+            -15
+          ],
+          "rotation": 180,
+          "length": 10
+        },
+        {
+          "num": "5",
+          "name": "GND",
+          "net": "GND",
+          "at": [
+            40,
+            -15
+          ],
+          "rotation": 0,
+          "length": 10
+        },
+        {
+          "num": "6",
+          "name": "A",
+          "net": "ETH_P1",
+          "at": [
+            40,
+            -5
+          ],
+          "rotation": 0,
+          "length": 10
+        },
+        {
+          "num": "7",
+          "name": "B",
+          "net": "ETH_P2",
+          "at": [
+            40,
+            5
+          ],
+          "rotation": 0,
+          "length": 10
+        },
+        {
+          "num": "8",
+          "name": "VCC",
+          "net": "3V3",
+          "at": [
+            40,
+            15
+          ],
+          "rotation": 0,
+          "length": 10
+        }
+      ]
+    },
+    {
+      "ref": "C4",
+      "sheet": 1,
+      "bbox": {
+        "x1": -10,
+        "y1": -8,
+        "x2": 10,
+        "y2": 8
+      },
+      "pins": [
+        {
+          "num": "1",
+          "name": "1",
+          "net": "3V3",
+          "at": [
+            -20,
+            0
+          ],
+          "rotation": 0,
+          "length": 10
+        },
+        {
+          "num": "2",
+          "name": "2",
+          "net": "GND",
+          "at": [
+            20,
+            0
+          ],
+          "rotation": 180,
           "length": 10
         }
       ]
@@ -4326,7 +4642,7 @@
         {
           "num": "2",
           "name": "2",
-          "net": "ETH_P6",
+          "net": "UIO5",
           "at": [
             30,
             20
@@ -4352,234 +4668,98 @@
       "sheet": 1,
       "bbox": {
         "x1": -30,
-        "y1": -30,
-        "x2": 20,
-        "y2": 20
+        "y1": -25,
+        "x2": 30,
+        "y2": 25
       },
       "pins": [
         {
-          "num": "8",
-          "name": "VCC",
+          "num": "1",
+          "name": "A0",
           "net": "3V3",
           "at": [
-            30,
-            20
+            -50,
+            15
           ],
-          "rotation": 0,
-          "length": 10
+          "rotation": 180,
+          "length": 20
         },
         {
-          "num": "7",
-          "name": "WP",
-          "net": "GND",
+          "num": "2",
+          "name": "A1",
+          "net": "3V3",
           "at": [
-            30,
-            10
+            -50,
+            5
           ],
-          "rotation": 0,
-          "length": 10
+          "rotation": 180,
+          "length": 20
         },
         {
-          "num": "6",
-          "name": "SCL",
-          "net": "EE_SCL",
+          "num": "3",
+          "name": "A2",
+          "net": "3V3",
           "at": [
-            30,
-            0
+            -50,
+            -5
           ],
-          "rotation": 0,
-          "length": 10
-        },
-        {
-          "num": "5",
-          "name": "SDA",
-          "net": "EE_SDA",
-          "at": [
-            30,
-            -10
-          ],
-          "rotation": 0,
-          "length": 10
+          "rotation": 180,
+          "length": 20
         },
         {
           "num": "4",
           "name": "GND",
           "net": "GND",
           "at": [
-            -40,
-            -10
+            -50,
+            -15
           ],
           "rotation": 180,
-          "length": 10
+          "length": 20
         },
         {
-          "num": "3",
-          "name": "A2",
-          "net": "GND",
-          "at": [
-            -40,
-            0
-          ],
-          "rotation": 180,
-          "length": 10
-        },
-        {
-          "num": "2",
-          "name": "A1",
-          "net": "GND",
-          "at": [
-            -40,
-            10
-          ],
-          "rotation": 180,
-          "length": 10
-        },
-        {
-          "num": "1",
-          "name": "A0",
-          "net": "GND",
-          "at": [
-            -40,
-            20
-          ],
-          "rotation": 180,
-          "length": 10
-        }
-      ]
-    },
-    {
-      "ref": "JP20",
-      "sheet": 1,
-      "bbox": {
-        "x1": -10,
-        "y1": -5,
-        "x2": 10,
-        "y2": 5
-      },
-      "pins": [
-        {
-          "num": "1",
-          "name": "1",
-          "net": "UIO0",
-          "at": [
-            -20,
-            0
-          ],
-          "rotation": 0,
-          "length": 10
-        },
-        {
-          "num": "2",
-          "name": "2",
+          "num": "5",
+          "name": "SDA",
           "net": "I2C_SDA",
           "at": [
-            20,
-            0
-          ],
-          "rotation": 180,
-          "length": 10
-        }
-      ]
-    },
-    {
-      "ref": "JP21",
-      "sheet": 1,
-      "bbox": {
-        "x1": -10,
-        "y1": -5,
-        "x2": 10,
-        "y2": 5
-      },
-      "pins": [
-        {
-          "num": "1",
-          "name": "1",
-          "net": "UIO1",
-          "at": [
-            -20,
-            0
+            50,
+            -15
           ],
           "rotation": 0,
-          "length": 10
+          "length": 20
         },
         {
-          "num": "2",
-          "name": "2",
+          "num": "6",
+          "name": "SCL",
           "net": "I2C_SCL",
           "at": [
-            20,
-            0
-          ],
-          "rotation": 180,
-          "length": 10
-        }
-      ]
-    },
-    {
-      "ref": "JP22",
-      "sheet": 1,
-      "bbox": {
-        "x1": -10,
-        "y1": -5,
-        "x2": 10,
-        "y2": 5
-      },
-      "pins": [
-        {
-          "num": "1",
-          "name": "1",
-          "net": "I2C_SDA",
-          "at": [
-            -20,
-            0
+            50,
+            -5
           ],
           "rotation": 0,
-          "length": 10
+          "length": 20
         },
         {
-          "num": "2",
-          "name": "2",
-          "net": "EE_SDA",
+          "num": "7",
+          "name": "WP",
+          "net": "GND",
           "at": [
-            20,
-            0
-          ],
-          "rotation": 180,
-          "length": 10
-        }
-      ]
-    },
-    {
-      "ref": "JP23",
-      "sheet": 1,
-      "bbox": {
-        "x1": -10,
-        "y1": -5,
-        "x2": 10,
-        "y2": 5
-      },
-      "pins": [
-        {
-          "num": "1",
-          "name": "1",
-          "net": "I2C_SCL",
-          "at": [
-            -20,
-            0
+            50,
+            5
           ],
           "rotation": 0,
-          "length": 10
+          "length": 20
         },
         {
-          "num": "2",
-          "name": "2",
-          "net": "EE_SCL",
+          "num": "8",
+          "name": "VCC",
+          "net": "3V3",
           "at": [
-            20,
-            0
+            50,
+            15
           ],
-          "rotation": 180,
-          "length": 10
+          "rotation": 0,
+          "length": 20
         }
       ]
     },
@@ -4764,74 +4944,6 @@
       ]
     },
     {
-      "ref": "JP24",
-      "sheet": 1,
-      "bbox": {
-        "x1": -10,
-        "y1": -5,
-        "x2": 10,
-        "y2": 5
-      },
-      "pins": [
-        {
-          "num": "1",
-          "name": "1",
-          "net": "UIO0",
-          "at": [
-            -20,
-            0
-          ],
-          "rotation": 0,
-          "length": 10
-        },
-        {
-          "num": "2",
-          "name": "2",
-          "net": "USB_DM",
-          "at": [
-            20,
-            0
-          ],
-          "rotation": 180,
-          "length": 10
-        }
-      ]
-    },
-    {
-      "ref": "JP25",
-      "sheet": 1,
-      "bbox": {
-        "x1": -10,
-        "y1": -5,
-        "x2": 10,
-        "y2": 5
-      },
-      "pins": [
-        {
-          "num": "1",
-          "name": "1",
-          "net": "UIO1",
-          "at": [
-            -20,
-            0
-          ],
-          "rotation": 0,
-          "length": 10
-        },
-        {
-          "num": "2",
-          "name": "2",
-          "net": "USB_DP",
-          "at": [
-            20,
-            0
-          ],
-          "rotation": 180,
-          "length": 10
-        }
-      ]
-    },
-    {
       "ref": "R16",
       "sheet": 1,
       "bbox": {
@@ -4844,7 +4956,7 @@
         {
           "num": "2",
           "name": "2",
-          "net": "USB_DM",
+          "net": "USB_PU",
           "at": [
             20,
             0
@@ -4903,10 +5015,10 @@
       "ref": "D1",
       "sheet": 1,
       "bbox": {
-        "x1": -50,
-        "y1": -40.5,
-        "x2": 50,
-        "y2": 40.5
+        "x1": -45.5,
+        "y1": -50,
+        "x2": 45.5,
+        "y2": 50
       },
       "pins": [
         {
@@ -4914,10 +5026,10 @@
           "name": "1",
           "net": "USB_DM",
           "at": [
-            -30,
-            -60
+            -65,
+            30
           ],
-          "rotation": 270,
+          "rotation": 180,
           "length": 20
         },
         {
@@ -4925,10 +5037,10 @@
           "name": "2",
           "net": "GND",
           "at": [
-            0,
-            -60
+            -65,
+            0
           ],
-          "rotation": 270,
+          "rotation": 180,
           "length": 20
         },
         {
@@ -4936,10 +5048,10 @@
           "name": "3",
           "net": "USB_DP",
           "at": [
-            30,
-            -60
+            -65,
+            -30
           ],
-          "rotation": 270,
+          "rotation": 180,
           "length": 20
         },
         {
@@ -4947,10 +5059,10 @@
           "name": "4",
           "net": "USB_DP",
           "at": [
-            30,
-            60
+            65,
+            -30
           ],
-          "rotation": 90,
+          "rotation": 0,
           "length": 20
         },
         {
@@ -4958,10 +5070,10 @@
           "name": "5",
           "net": "3V3",
           "at": [
-            0,
-            60
+            65,
+            0
           ],
-          "rotation": 90,
+          "rotation": 0,
           "length": 20
         },
         {
@@ -4969,10 +5081,10 @@
           "name": "6",
           "net": "USB_DM",
           "at": [
-            -30,
-            60
+            65,
+            30
           ],
-          "rotation": 90,
+          "rotation": 0,
           "length": 20
         }
       ]
@@ -4981,10 +5093,10 @@
       "ref": "U6",
       "sheet": 1,
       "bbox": {
-        "x1": -95,
-        "y1": -25,
-        "x2": 95,
-        "y2": 25
+        "x1": -40,
+        "y1": -27,
+        "x2": 40,
+        "y2": 27
       },
       "pins": [
         {
@@ -4992,7 +5104,7 @@
           "name": "CS#",
           "net": "FL_CS",
           "at": [
-            -105,
+            -50,
             15
           ],
           "rotation": 180,
@@ -5000,10 +5112,10 @@
         },
         {
           "num": "2",
-          "name": "DO(IO1)",
-          "net": "FL_DO",
+          "name": "DO",
+          "net": "UI6",
           "at": [
-            -105,
+            -50,
             5
           ],
           "rotation": 180,
@@ -5011,10 +5123,10 @@
         },
         {
           "num": "3",
-          "name": "WP#(IO2)",
+          "name": "IO2",
           "net": "3V3",
           "at": [
-            -105,
+            -50,
             -5
           ],
           "rotation": 180,
@@ -5025,7 +5137,7 @@
           "name": "GND",
           "net": "GND",
           "at": [
-            -105,
+            -50,
             -15
           ],
           "rotation": 180,
@@ -5033,10 +5145,10 @@
         },
         {
           "num": "5",
-          "name": "DI(IO0)",
-          "net": "FL_DI",
+          "name": "DI",
+          "net": "UO2",
           "at": [
-            105,
+            50,
             -15
           ],
           "rotation": 0,
@@ -5045,9 +5157,9 @@
         {
           "num": "6",
           "name": "CLK",
-          "net": "FL_CLK",
+          "net": "UO3",
           "at": [
-            105,
+            50,
             -5
           ],
           "rotation": 0,
@@ -5055,10 +5167,10 @@
         },
         {
           "num": "7",
-          "name": "HOLD# or RESET#(IO3)",
+          "name": "IO3",
           "net": "3V3",
           "at": [
-            105,
+            50,
             5
           ],
           "rotation": 0,
@@ -5069,146 +5181,10 @@
           "name": "VCC",
           "net": "3V3",
           "at": [
-            105,
+            50,
             15
           ],
           "rotation": 0,
-          "length": 10
-        }
-      ]
-    },
-    {
-      "ref": "JP26",
-      "sheet": 1,
-      "bbox": {
-        "x1": -10,
-        "y1": -5,
-        "x2": 10,
-        "y2": 5
-      },
-      "pins": [
-        {
-          "num": "1",
-          "name": "1",
-          "net": "UO4",
-          "at": [
-            -20,
-            0
-          ],
-          "rotation": 0,
-          "length": 10
-        },
-        {
-          "num": "2",
-          "name": "2",
-          "net": "FL_CS",
-          "at": [
-            20,
-            0
-          ],
-          "rotation": 180,
-          "length": 10
-        }
-      ]
-    },
-    {
-      "ref": "JP27",
-      "sheet": 1,
-      "bbox": {
-        "x1": -10,
-        "y1": -5,
-        "x2": 10,
-        "y2": 5
-      },
-      "pins": [
-        {
-          "num": "1",
-          "name": "1",
-          "net": "UO3",
-          "at": [
-            -20,
-            0
-          ],
-          "rotation": 0,
-          "length": 10
-        },
-        {
-          "num": "2",
-          "name": "2",
-          "net": "FL_CLK",
-          "at": [
-            20,
-            0
-          ],
-          "rotation": 180,
-          "length": 10
-        }
-      ]
-    },
-    {
-      "ref": "JP28",
-      "sheet": 1,
-      "bbox": {
-        "x1": -10,
-        "y1": -5,
-        "x2": 10,
-        "y2": 5
-      },
-      "pins": [
-        {
-          "num": "1",
-          "name": "1",
-          "net": "UO2",
-          "at": [
-            -20,
-            0
-          ],
-          "rotation": 0,
-          "length": 10
-        },
-        {
-          "num": "2",
-          "name": "2",
-          "net": "FL_DI",
-          "at": [
-            20,
-            0
-          ],
-          "rotation": 180,
-          "length": 10
-        }
-      ]
-    },
-    {
-      "ref": "JP29",
-      "sheet": 1,
-      "bbox": {
-        "x1": -10,
-        "y1": -5,
-        "x2": 10,
-        "y2": 5
-      },
-      "pins": [
-        {
-          "num": "1",
-          "name": "1",
-          "net": "UI6",
-          "at": [
-            -20,
-            0
-          ],
-          "rotation": 0,
-          "length": 10
-        },
-        {
-          "num": "2",
-          "name": "2",
-          "net": "FL_DO",
-          "at": [
-            20,
-            0
-          ],
-          "rotation": 180,
           "length": 10
         }
       ]
@@ -5649,10 +5625,10 @@
       "ref": "D4",
       "sheet": 1,
       "bbox": {
-        "x1": -30.5,
-        "y1": -40,
-        "x2": 30.5,
-        "y2": 40
+        "x1": -40.5,
+        "y1": -75,
+        "x2": 40.5,
+        "y2": 70
       },
       "pins": [
         {
@@ -5660,8 +5636,8 @@
           "name": "1",
           "net": "UO1",
           "at": [
-            -50,
-            20
+            -60,
+            45
           ],
           "rotation": 180,
           "length": 20
@@ -5671,8 +5647,8 @@
           "name": "2",
           "net": "GND",
           "at": [
-            -50,
-            0
+            -60,
+            5
           ],
           "rotation": 180,
           "length": 20
@@ -5682,8 +5658,8 @@
           "name": "3",
           "net": "UO2",
           "at": [
-            -50,
-            -20
+            -60,
+            -60
           ],
           "rotation": 180,
           "length": 20
@@ -5693,8 +5669,8 @@
           "name": "4",
           "net": "UI5",
           "at": [
-            50,
-            -20
+            60,
+            -60
           ],
           "rotation": 0,
           "length": 20
@@ -5704,8 +5680,8 @@
           "name": "5",
           "net": "3V3",
           "at": [
-            50,
-            0
+            60,
+            5
           ],
           "rotation": 0,
           "length": 20
@@ -5715,8 +5691,8 @@
           "name": "6",
           "net": "UI4",
           "at": [
-            50,
-            20
+            60,
+            45
           ],
           "rotation": 0,
           "length": 20
@@ -5727,10 +5703,10 @@
       "ref": "D5",
       "sheet": 1,
       "bbox": {
-        "x1": -30.5,
-        "y1": -40,
-        "x2": 30.5,
-        "y2": 40
+        "x1": -40.5,
+        "y1": -75,
+        "x2": 40.5,
+        "y2": 70
       },
       "pins": [
         {
@@ -5738,8 +5714,8 @@
           "name": "1",
           "net": "UO4",
           "at": [
-            -50,
-            20
+            -60,
+            45
           ],
           "rotation": 180,
           "length": 20
@@ -5749,8 +5725,8 @@
           "name": "2",
           "net": "GND",
           "at": [
-            -50,
-            0
+            -60,
+            5
           ],
           "rotation": 180,
           "length": 20
@@ -5760,8 +5736,8 @@
           "name": "3",
           "net": "UI6",
           "at": [
-            -50,
-            -20
+            -60,
+            -60
           ],
           "rotation": 180,
           "length": 20
@@ -5771,8 +5747,8 @@
           "name": "4",
           "net": "UI7",
           "at": [
-            50,
-            -20
+            60,
+            -60
           ],
           "rotation": 0,
           "length": 20
@@ -5782,8 +5758,8 @@
           "name": "5",
           "net": "3V3",
           "at": [
-            50,
-            0
+            60,
+            5
           ],
           "rotation": 0,
           "length": 20
@@ -5793,8 +5769,8 @@
           "name": "6",
           "net": "UO5",
           "at": [
-            50,
-            20
+            60,
+            45
           ],
           "rotation": 0,
           "length": 20
@@ -5805,10 +5781,10 @@
       "ref": "D6",
       "sheet": 1,
       "bbox": {
-        "x1": -30.5,
-        "y1": -40,
-        "x2": 30.5,
-        "y2": 40
+        "x1": -40.5,
+        "y1": -75,
+        "x2": 40.5,
+        "y2": 70
       },
       "pins": [
         {
@@ -5816,8 +5792,8 @@
           "name": "1",
           "net": "UO6",
           "at": [
-            -50,
-            20
+            -60,
+            45
           ],
           "rotation": 180,
           "length": 20
@@ -5827,8 +5803,8 @@
           "name": "2",
           "net": "GND",
           "at": [
-            -50,
-            0
+            -60,
+            5
           ],
           "rotation": 180,
           "length": 20
@@ -5838,8 +5814,8 @@
           "name": "3",
           "net": "UIO6",
           "at": [
-            -50,
-            -20
+            -60,
+            -60
           ],
           "rotation": 180,
           "length": 20
@@ -5849,8 +5825,8 @@
           "name": "4",
           "net": "UO3",
           "at": [
-            50,
-            -20
+            60,
+            -60
           ],
           "rotation": 0,
           "length": 20
@@ -5860,8 +5836,8 @@
           "name": "5",
           "net": "3V3",
           "at": [
-            50,
-            0
+            60,
+            5
           ],
           "rotation": 0,
           "length": 20
@@ -5871,8 +5847,8 @@
           "name": "6",
           "net": "UO7",
           "at": [
-            50,
-            20
+            60,
+            45
           ],
           "rotation": 0,
           "length": 20
@@ -5883,10 +5859,10 @@
       "ref": "D7",
       "sheet": 1,
       "bbox": {
-        "x1": -30.5,
-        "y1": -40,
-        "x2": 30.5,
-        "y2": 40
+        "x1": -40.5,
+        "y1": -75,
+        "x2": 40.5,
+        "y2": 70
       },
       "pins": [
         {
@@ -5894,8 +5870,8 @@
           "name": "1",
           "net": "UIO3",
           "at": [
-            -50,
-            20
+            -60,
+            45
           ],
           "rotation": 180,
           "length": 20
@@ -5905,8 +5881,8 @@
           "name": "2",
           "net": "GND",
           "at": [
-            -50,
-            0
+            -60,
+            5
           ],
           "rotation": 180,
           "length": 20
@@ -5916,8 +5892,8 @@
           "name": "3",
           "net": "UI3",
           "at": [
-            -50,
-            -20
+            -60,
+            -60
           ],
           "rotation": 180,
           "length": 20
@@ -5927,8 +5903,8 @@
           "name": "4",
           "net": "UIO4",
           "at": [
-            50,
-            -20
+            60,
+            -60
           ],
           "rotation": 0,
           "length": 20
@@ -5938,8 +5914,8 @@
           "name": "5",
           "net": "3V3",
           "at": [
-            50,
-            0
+            60,
+            5
           ],
           "rotation": 0,
           "length": 20
@@ -5949,8 +5925,8 @@
           "name": "6",
           "net": "UIO0",
           "at": [
-            50,
-            20
+            60,
+            45
           ],
           "rotation": 0,
           "length": 20
@@ -5961,10 +5937,10 @@
       "ref": "D8",
       "sheet": 1,
       "bbox": {
-        "x1": -30.5,
-        "y1": -40,
-        "x2": 30.5,
-        "y2": 40
+        "x1": -40.5,
+        "y1": -75,
+        "x2": 40.5,
+        "y2": 70
       },
       "pins": [
         {
@@ -5972,8 +5948,8 @@
           "name": "1",
           "net": "UIO2",
           "at": [
-            -50,
-            20
+            -60,
+            45
           ],
           "rotation": 180,
           "length": 20
@@ -5983,8 +5959,8 @@
           "name": "2",
           "net": "GND",
           "at": [
-            -50,
-            0
+            -60,
+            5
           ],
           "rotation": 180,
           "length": 20
@@ -5994,8 +5970,8 @@
           "name": "3",
           "net": "UIO7",
           "at": [
-            -50,
-            -20
+            -60,
+            -60
           ],
           "rotation": 180,
           "length": 20
@@ -6005,8 +5981,8 @@
           "name": "4",
           "net": "UIO5",
           "at": [
-            50,
-            -20
+            60,
+            -60
           ],
           "rotation": 0,
           "length": 20
@@ -6016,8 +5992,8 @@
           "name": "5",
           "net": "3V3",
           "at": [
-            50,
-            0
+            60,
+            5
           ],
           "rotation": 0,
           "length": 20
@@ -6027,45 +6003,11 @@
           "name": "6",
           "net": "UIO1",
           "at": [
-            50,
-            20
+            60,
+            45
           ],
           "rotation": 0,
           "length": 20
-        }
-      ]
-    },
-    {
-      "ref": "JP39",
-      "sheet": 1,
-      "bbox": {
-        "x1": -10,
-        "y1": -5,
-        "x2": 10,
-        "y2": 5
-      },
-      "pins": [
-        {
-          "num": "1",
-          "name": "1",
-          "net": "UO1",
-          "at": [
-            -20,
-            0
-          ],
-          "rotation": 0,
-          "length": 10
-        },
-        {
-          "num": "2",
-          "name": "2",
-          "net": "IR_IN",
-          "at": [
-            20,
-            0
-          ],
-          "rotation": 180,
-          "length": 10
         }
       ]
     },
@@ -6094,6 +6036,40 @@
           "num": "1",
           "name": "1",
           "net": "IR_IN",
+          "at": [
+            -20,
+            0
+          ],
+          "rotation": 0,
+          "length": 10
+        }
+      ]
+    },
+    {
+      "ref": "R70",
+      "sheet": 1,
+      "bbox": {
+        "x1": -10,
+        "y1": -4,
+        "x2": 10,
+        "y2": 4
+      },
+      "pins": [
+        {
+          "num": "2",
+          "name": "2",
+          "net": "GND",
+          "at": [
+            20,
+            0
+          ],
+          "rotation": 180,
+          "length": 10
+        },
+        {
+          "num": "1",
+          "name": "1",
+          "net": "IR_B",
           "at": [
             -20,
             0
@@ -6262,40 +6238,6 @@
       ]
     },
     {
-      "ref": "JP40",
-      "sheet": 1,
-      "bbox": {
-        "x1": -10,
-        "y1": -5,
-        "x2": 10,
-        "y2": 5
-      },
-      "pins": [
-        {
-          "num": "1",
-          "name": "1",
-          "net": "UI7",
-          "at": [
-            -20,
-            0
-          ],
-          "rotation": 0,
-          "length": 10
-        },
-        {
-          "num": "2",
-          "name": "2",
-          "net": "IR_OUT",
-          "at": [
-            20,
-            0
-          ],
-          "rotation": 180,
-          "length": 10
-        }
-      ]
-    },
-    {
       "ref": "C9",
       "sheet": 1,
       "bbox": {
@@ -6353,7 +6295,7 @@
         {
           "num": "2",
           "name": "DQ",
-          "net": "OW_DQ",
+          "net": "UIO6",
           "at": [
             -20,
             0
@@ -6375,40 +6317,6 @@
       ]
     },
     {
-      "ref": "JP41",
-      "sheet": 1,
-      "bbox": {
-        "x1": -10,
-        "y1": -5,
-        "x2": 10,
-        "y2": 5
-      },
-      "pins": [
-        {
-          "num": "1",
-          "name": "1",
-          "net": "UIO6",
-          "at": [
-            -20,
-            0
-          ],
-          "rotation": 0,
-          "length": 10
-        },
-        {
-          "num": "2",
-          "name": "2",
-          "net": "OW_DQ",
-          "at": [
-            20,
-            0
-          ],
-          "rotation": 180,
-          "length": 10
-        }
-      ]
-    },
-    {
       "ref": "R48",
       "sheet": 1,
       "bbox": {
@@ -6421,7 +6329,7 @@
         {
           "num": "2",
           "name": "2",
-          "net": "OW_DQ",
+          "net": "UIO6",
           "at": [
             20,
             0
@@ -6500,7 +6408,7 @@
         {
           "num": "2",
           "name": "DOUT",
-          "net": "NC",
+          "net": "RGB_OUT",
           "at": [
             -40,
             -5
@@ -6522,7 +6430,7 @@
         {
           "num": "4",
           "name": "DIN",
-          "net": "LED_DIN",
+          "net": "UO6",
           "at": [
             40,
             5
@@ -6533,35 +6441,35 @@
       ]
     },
     {
-      "ref": "JP42",
+      "ref": "R65",
       "sheet": 1,
       "bbox": {
         "x1": -10,
-        "y1": -5,
+        "y1": -4,
         "x2": 10,
-        "y2": 5
+        "y2": 4
       },
       "pins": [
         {
-          "num": "1",
-          "name": "1",
-          "net": "UO6",
-          "at": [
-            -20,
-            0
-          ],
-          "rotation": 0,
-          "length": 10
-        },
-        {
           "num": "2",
           "name": "2",
-          "net": "LED_DIN",
+          "net": "RGB_BACK",
           "at": [
             20,
             0
           ],
           "rotation": 180,
+          "length": 10
+        },
+        {
+          "num": "1",
+          "name": "1",
+          "net": "RGB_OUT",
+          "at": [
+            -20,
+            0
+          ],
+          "rotation": 0,
           "length": 10
         }
       ]
@@ -8153,49 +8061,197 @@
       ]
     },
     {
-      "ref": "JP1",
+      "ref": "R58",
       "bbox": {
-        "x1": -45,
-        "y1": -95,
-        "x2": 45,
-        "y2": 95
+        "x1": -70,
+        "y1": -35,
+        "x2": 70,
+        "y2": 35
       },
       "pads": [
         {
           "num": "1",
-          "net": "FPGA_RST_N",
+          "net": "3V3",
           "at": [
-            0,
-            -50
+            -41,
+            0
           ],
-          "width": 60,
-          "height": 60,
-          "hole": {
-            "holeType": "ROUND",
-            "width": 40,
-            "height": 40
-          },
-          "layer": 12,
+          "width": 45,
+          "height": 55,
+          "hole": null,
+          "layer": 1,
           "angle": 0,
-          "shape": "ELLIPSE"
+          "shape": "RECT"
         },
         {
           "num": "2",
-          "net": "RST_J",
+          "net": "UI3",
           "at": [
-            0,
-            50
+            41,
+            0
           ],
-          "width": 60,
-          "height": 60,
-          "hole": {
-            "holeType": "ROUND",
-            "width": 40,
-            "height": 40
-          },
-          "layer": 12,
+          "width": 45,
+          "height": 55,
+          "hole": null,
+          "layer": 1,
           "angle": 0,
-          "shape": "ELLIPSE"
+          "shape": "RECT"
+        }
+      ]
+    },
+    {
+      "ref": "R59",
+      "bbox": {
+        "x1": -70,
+        "y1": -35,
+        "x2": 70,
+        "y2": 35
+      },
+      "pads": [
+        {
+          "num": "1",
+          "net": "3V3",
+          "at": [
+            -41,
+            0
+          ],
+          "width": 45,
+          "height": 55,
+          "hole": null,
+          "layer": 1,
+          "angle": 0,
+          "shape": "RECT"
+        },
+        {
+          "num": "2",
+          "net": "UI4",
+          "at": [
+            41,
+            0
+          ],
+          "width": 45,
+          "height": 55,
+          "hole": null,
+          "layer": 1,
+          "angle": 0,
+          "shape": "RECT"
+        }
+      ]
+    },
+    {
+      "ref": "R60",
+      "bbox": {
+        "x1": -70,
+        "y1": -35,
+        "x2": 70,
+        "y2": 35
+      },
+      "pads": [
+        {
+          "num": "1",
+          "net": "3V3",
+          "at": [
+            -41,
+            0
+          ],
+          "width": 45,
+          "height": 55,
+          "hole": null,
+          "layer": 1,
+          "angle": 0,
+          "shape": "RECT"
+        },
+        {
+          "num": "2",
+          "net": "UI5",
+          "at": [
+            41,
+            0
+          ],
+          "width": 45,
+          "height": 55,
+          "hole": null,
+          "layer": 1,
+          "angle": 0,
+          "shape": "RECT"
+        }
+      ]
+    },
+    {
+      "ref": "R61",
+      "bbox": {
+        "x1": -70,
+        "y1": -35,
+        "x2": 70,
+        "y2": 35
+      },
+      "pads": [
+        {
+          "num": "1",
+          "net": "3V3",
+          "at": [
+            -41,
+            0
+          ],
+          "width": 45,
+          "height": 55,
+          "hole": null,
+          "layer": 1,
+          "angle": 0,
+          "shape": "RECT"
+        },
+        {
+          "num": "2",
+          "net": "UI6",
+          "at": [
+            41,
+            0
+          ],
+          "width": 45,
+          "height": 55,
+          "hole": null,
+          "layer": 1,
+          "angle": 0,
+          "shape": "RECT"
+        }
+      ]
+    },
+    {
+      "ref": "R62",
+      "bbox": {
+        "x1": -70,
+        "y1": -35,
+        "x2": 70,
+        "y2": 35
+      },
+      "pads": [
+        {
+          "num": "1",
+          "net": "3V3",
+          "at": [
+            -41,
+            0
+          ],
+          "width": 45,
+          "height": 55,
+          "hole": null,
+          "layer": 1,
+          "angle": 0,
+          "shape": "RECT"
+        },
+        {
+          "num": "2",
+          "net": "UI7",
+          "at": [
+            41,
+            0
+          ],
+          "width": 45,
+          "height": 55,
+          "hole": null,
+          "layer": 1,
+          "angle": 0,
+          "shape": "RECT"
         }
       ]
     },
@@ -8210,7 +8266,7 @@
       "pads": [
         {
           "num": "1",
-          "net": "RST_J",
+          "net": "FPGA_RST_N",
           "at": [
             -41,
             0
@@ -8477,7 +8533,7 @@
       "pads": [
         {
           "num": "1",
-          "net": "NC",
+          "net": "SEL_LOOP_N",
           "at": [
             -350,
             950
@@ -8495,7 +8551,7 @@
         },
         {
           "num": "2",
-          "net": "NC",
+          "net": "SEL_I2C_N",
           "at": [
             -350,
             850
@@ -8639,7 +8695,7 @@
         },
         {
           "num": "10",
-          "net": "Q_MISO1",
+          "net": "UO5",
           "at": [
             -350,
             50
@@ -8657,7 +8713,7 @@
         },
         {
           "num": "11",
-          "net": "Q_MISO2",
+          "net": "UO6",
           "at": [
             -350,
             -50
@@ -8675,7 +8731,7 @@
         },
         {
           "num": "12",
-          "net": "Q_MISO3",
+          "net": "UO7",
           "at": [
             -350,
             -150
@@ -8747,7 +8803,7 @@
         },
         {
           "num": "16",
-          "net": "NC",
+          "net": "P_UART_TX",
           "at": [
             -350,
             -550
@@ -8765,7 +8821,7 @@
         },
         {
           "num": "17",
-          "net": "NC",
+          "net": "UO7",
           "at": [
             -350,
             -650
@@ -8801,7 +8857,7 @@
         },
         {
           "num": "19",
-          "net": "NC",
+          "net": "SEL_USB_N",
           "at": [
             -350,
             -850
@@ -8819,7 +8875,7 @@
         },
         {
           "num": "20",
-          "net": "NC",
+          "net": "SEL_CAN_N",
           "at": [
             -350,
             -950
@@ -8891,7 +8947,7 @@
         },
         {
           "num": "24",
-          "net": "NC",
+          "net": "SEL_FLASH_N",
           "at": [
             350,
             -650
@@ -8909,7 +8965,7 @@
         },
         {
           "num": "25",
-          "net": "NC",
+          "net": "SEL_IR_N",
           "at": [
             350,
             -550
@@ -8945,7 +9001,7 @@
         },
         {
           "num": "27",
-          "net": "NC",
+          "net": "RX_485_N",
           "at": [
             350,
             -350
@@ -8981,7 +9037,7 @@
         },
         {
           "num": "29",
-          "net": "NC",
+          "net": "RX_ETH_N",
           "at": [
             350,
             -150
@@ -9017,7 +9073,7 @@
         },
         {
           "num": "31",
-          "net": "NC",
+          "net": "RGB_BACK",
           "at": [
             350,
             50
@@ -9071,7 +9127,7 @@
         },
         {
           "num": "34",
-          "net": "NC",
+          "net": "V_SENSE",
           "at": [
             350,
             350
@@ -9315,284 +9371,587 @@
       ]
     },
     {
-      "ref": "JP33",
+      "ref": "R67",
       "bbox": {
-        "x1": -45,
-        "y1": -95,
-        "x2": 45,
-        "y2": 95
+        "x1": -70,
+        "y1": -35,
+        "x2": 70,
+        "y2": 35
       },
       "pads": [
         {
           "num": "1",
           "net": "UI5",
           "at": [
-            0,
-            -50
+            -41,
+            0
           ],
-          "width": 60,
-          "height": 60,
-          "hole": {
-            "holeType": "ROUND",
-            "width": 40,
-            "height": 40
-          },
-          "layer": 12,
+          "width": 45,
+          "height": 55,
+          "hole": null,
+          "layer": 1,
           "angle": 0,
-          "shape": "ELLIPSE"
+          "shape": "RECT"
         },
         {
           "num": "2",
           "net": "Q_MOSI1",
           "at": [
-            0,
-            50
+            41,
+            0
           ],
-          "width": 60,
-          "height": 60,
-          "hole": {
-            "holeType": "ROUND",
-            "width": 40,
-            "height": 40
-          },
-          "layer": 12,
+          "width": 45,
+          "height": 55,
+          "hole": null,
+          "layer": 1,
           "angle": 0,
-          "shape": "ELLIPSE"
+          "shape": "RECT"
         }
       ]
     },
     {
-      "ref": "JP36",
+      "ref": "R68",
       "bbox": {
-        "x1": -45,
-        "y1": -95,
-        "x2": 45,
-        "y2": 95
-      },
-      "pads": [
-        {
-          "num": "1",
-          "net": "UO5",
-          "at": [
-            0,
-            -50
-          ],
-          "width": 60,
-          "height": 60,
-          "hole": {
-            "holeType": "ROUND",
-            "width": 40,
-            "height": 40
-          },
-          "layer": 12,
-          "angle": 0,
-          "shape": "ELLIPSE"
-        },
-        {
-          "num": "2",
-          "net": "Q_MISO1",
-          "at": [
-            0,
-            50
-          ],
-          "width": 60,
-          "height": 60,
-          "hole": {
-            "holeType": "ROUND",
-            "width": 40,
-            "height": 40
-          },
-          "layer": 12,
-          "angle": 0,
-          "shape": "ELLIPSE"
-        }
-      ]
-    },
-    {
-      "ref": "JP34",
-      "bbox": {
-        "x1": -45,
-        "y1": -95,
-        "x2": 45,
-        "y2": 95
+        "x1": -70,
+        "y1": -35,
+        "x2": 70,
+        "y2": 35
       },
       "pads": [
         {
           "num": "1",
           "net": "UI6",
           "at": [
-            0,
-            -50
+            -41,
+            0
           ],
-          "width": 60,
-          "height": 60,
-          "hole": {
-            "holeType": "ROUND",
-            "width": 40,
-            "height": 40
-          },
-          "layer": 12,
+          "width": 45,
+          "height": 55,
+          "hole": null,
+          "layer": 1,
           "angle": 0,
-          "shape": "ELLIPSE"
+          "shape": "RECT"
         },
         {
           "num": "2",
           "net": "Q_MOSI2",
           "at": [
-            0,
-            50
+            41,
+            0
           ],
-          "width": 60,
-          "height": 60,
-          "hole": {
-            "holeType": "ROUND",
-            "width": 40,
-            "height": 40
-          },
-          "layer": 12,
+          "width": 45,
+          "height": 55,
+          "hole": null,
+          "layer": 1,
           "angle": 0,
-          "shape": "ELLIPSE"
+          "shape": "RECT"
         }
       ]
     },
     {
-      "ref": "JP37",
+      "ref": "R69",
       "bbox": {
-        "x1": -45,
-        "y1": -95,
-        "x2": 45,
-        "y2": 95
-      },
-      "pads": [
-        {
-          "num": "1",
-          "net": "UO6",
-          "at": [
-            0,
-            -50
-          ],
-          "width": 60,
-          "height": 60,
-          "hole": {
-            "holeType": "ROUND",
-            "width": 40,
-            "height": 40
-          },
-          "layer": 12,
-          "angle": 0,
-          "shape": "ELLIPSE"
-        },
-        {
-          "num": "2",
-          "net": "Q_MISO2",
-          "at": [
-            0,
-            50
-          ],
-          "width": 60,
-          "height": 60,
-          "hole": {
-            "holeType": "ROUND",
-            "width": 40,
-            "height": 40
-          },
-          "layer": 12,
-          "angle": 0,
-          "shape": "ELLIPSE"
-        }
-      ]
-    },
-    {
-      "ref": "JP35",
-      "bbox": {
-        "x1": -45,
-        "y1": -95,
-        "x2": 45,
-        "y2": 95
+        "x1": -70,
+        "y1": -35,
+        "x2": 70,
+        "y2": 35
       },
       "pads": [
         {
           "num": "1",
           "net": "UI7",
           "at": [
-            0,
-            -50
+            -41,
+            0
           ],
-          "width": 60,
-          "height": 60,
-          "hole": {
-            "holeType": "ROUND",
-            "width": 40,
-            "height": 40
-          },
-          "layer": 12,
+          "width": 45,
+          "height": 55,
+          "hole": null,
+          "layer": 1,
           "angle": 0,
-          "shape": "ELLIPSE"
+          "shape": "RECT"
         },
         {
           "num": "2",
           "net": "Q_MOSI3",
           "at": [
-            0,
-            50
+            41,
+            0
           ],
-          "width": 60,
-          "height": 60,
-          "hole": {
-            "holeType": "ROUND",
-            "width": 40,
-            "height": 40
-          },
-          "layer": 12,
+          "width": 45,
+          "height": 55,
+          "hole": null,
+          "layer": 1,
           "angle": 0,
-          "shape": "ELLIPSE"
+          "shape": "RECT"
         }
       ]
     },
     {
-      "ref": "JP38",
+      "ref": "R66",
       "bbox": {
-        "x1": -45,
-        "y1": -95,
-        "x2": 45,
-        "y2": 95
+        "x1": -70,
+        "y1": -35,
+        "x2": 70,
+        "y2": 35
       },
       "pads": [
         {
           "num": "1",
-          "net": "UO7",
+          "net": "UI3",
           "at": [
-            0,
-            -50
+            -41,
+            0
           ],
-          "width": 60,
-          "height": 60,
-          "hole": {
-            "holeType": "ROUND",
-            "width": 40,
-            "height": 40
-          },
-          "layer": 12,
+          "width": 45,
+          "height": 55,
+          "hole": null,
+          "layer": 1,
           "angle": 0,
-          "shape": "ELLIPSE"
+          "shape": "RECT"
         },
         {
           "num": "2",
-          "net": "Q_MISO3",
+          "net": "P_UART_TX",
           "at": [
-            0,
-            50
+            41,
+            0
           ],
-          "width": 60,
-          "height": 60,
-          "hole": {
-            "holeType": "ROUND",
-            "width": 40,
-            "height": 40
-          },
-          "layer": 12,
+          "width": 45,
+          "height": 55,
+          "hole": null,
+          "layer": 1,
           "angle": 0,
-          "shape": "ELLIPSE"
+          "shape": "RECT"
+        }
+      ]
+    },
+    {
+      "ref": "R50",
+      "bbox": {
+        "x1": -70,
+        "y1": -35,
+        "x2": 70,
+        "y2": 35
+      },
+      "pads": [
+        {
+          "num": "1",
+          "net": "3V3",
+          "at": [
+            -41,
+            0
+          ],
+          "width": 45,
+          "height": 55,
+          "hole": null,
+          "layer": 1,
+          "angle": 0,
+          "shape": "RECT"
+        },
+        {
+          "num": "2",
+          "net": "SEL_LOOP_N",
+          "at": [
+            41,
+            0
+          ],
+          "width": 45,
+          "height": 55,
+          "hole": null,
+          "layer": 1,
+          "angle": 0,
+          "shape": "RECT"
+        }
+      ]
+    },
+    {
+      "ref": "R51",
+      "bbox": {
+        "x1": -70,
+        "y1": -35,
+        "x2": 70,
+        "y2": 35
+      },
+      "pads": [
+        {
+          "num": "1",
+          "net": "3V3",
+          "at": [
+            -41,
+            0
+          ],
+          "width": 45,
+          "height": 55,
+          "hole": null,
+          "layer": 1,
+          "angle": 0,
+          "shape": "RECT"
+        },
+        {
+          "num": "2",
+          "net": "SEL_I2C_N",
+          "at": [
+            41,
+            0
+          ],
+          "width": 45,
+          "height": 55,
+          "hole": null,
+          "layer": 1,
+          "angle": 0,
+          "shape": "RECT"
+        }
+      ]
+    },
+    {
+      "ref": "R52",
+      "bbox": {
+        "x1": -70,
+        "y1": -35,
+        "x2": 70,
+        "y2": 35
+      },
+      "pads": [
+        {
+          "num": "1",
+          "net": "3V3",
+          "at": [
+            -41,
+            0
+          ],
+          "width": 45,
+          "height": 55,
+          "hole": null,
+          "layer": 1,
+          "angle": 0,
+          "shape": "RECT"
+        },
+        {
+          "num": "2",
+          "net": "SEL_USB_N",
+          "at": [
+            41,
+            0
+          ],
+          "width": 45,
+          "height": 55,
+          "hole": null,
+          "layer": 1,
+          "angle": 0,
+          "shape": "RECT"
+        }
+      ]
+    },
+    {
+      "ref": "R53",
+      "bbox": {
+        "x1": -70,
+        "y1": -35,
+        "x2": 70,
+        "y2": 35
+      },
+      "pads": [
+        {
+          "num": "1",
+          "net": "3V3",
+          "at": [
+            -41,
+            0
+          ],
+          "width": 45,
+          "height": 55,
+          "hole": null,
+          "layer": 1,
+          "angle": 0,
+          "shape": "RECT"
+        },
+        {
+          "num": "2",
+          "net": "SEL_CAN_N",
+          "at": [
+            41,
+            0
+          ],
+          "width": 45,
+          "height": 55,
+          "hole": null,
+          "layer": 1,
+          "angle": 0,
+          "shape": "RECT"
+        }
+      ]
+    },
+    {
+      "ref": "R54",
+      "bbox": {
+        "x1": -70,
+        "y1": -35,
+        "x2": 70,
+        "y2": 35
+      },
+      "pads": [
+        {
+          "num": "1",
+          "net": "3V3",
+          "at": [
+            -41,
+            0
+          ],
+          "width": 45,
+          "height": 55,
+          "hole": null,
+          "layer": 1,
+          "angle": 0,
+          "shape": "RECT"
+        },
+        {
+          "num": "2",
+          "net": "SEL_FLASH_N",
+          "at": [
+            41,
+            0
+          ],
+          "width": 45,
+          "height": 55,
+          "hole": null,
+          "layer": 1,
+          "angle": 0,
+          "shape": "RECT"
+        }
+      ]
+    },
+    {
+      "ref": "R55",
+      "bbox": {
+        "x1": -70,
+        "y1": -35,
+        "x2": 70,
+        "y2": 35
+      },
+      "pads": [
+        {
+          "num": "1",
+          "net": "3V3",
+          "at": [
+            -41,
+            0
+          ],
+          "width": 45,
+          "height": 55,
+          "hole": null,
+          "layer": 1,
+          "angle": 0,
+          "shape": "RECT"
+        },
+        {
+          "num": "2",
+          "net": "SEL_IR_N",
+          "at": [
+            41,
+            0
+          ],
+          "width": 45,
+          "height": 55,
+          "hole": null,
+          "layer": 1,
+          "angle": 0,
+          "shape": "RECT"
+        }
+      ]
+    },
+    {
+      "ref": "R56",
+      "bbox": {
+        "x1": -70,
+        "y1": -35,
+        "x2": 70,
+        "y2": 35
+      },
+      "pads": [
+        {
+          "num": "1",
+          "net": "3V3",
+          "at": [
+            -41,
+            0
+          ],
+          "width": 45,
+          "height": 55,
+          "hole": null,
+          "layer": 1,
+          "angle": 0,
+          "shape": "RECT"
+        },
+        {
+          "num": "2",
+          "net": "RX_485_N",
+          "at": [
+            41,
+            0
+          ],
+          "width": 45,
+          "height": 55,
+          "hole": null,
+          "layer": 1,
+          "angle": 0,
+          "shape": "RECT"
+        }
+      ]
+    },
+    {
+      "ref": "R57",
+      "bbox": {
+        "x1": -70,
+        "y1": -35,
+        "x2": 70,
+        "y2": 35
+      },
+      "pads": [
+        {
+          "num": "1",
+          "net": "3V3",
+          "at": [
+            -41,
+            0
+          ],
+          "width": 45,
+          "height": 55,
+          "hole": null,
+          "layer": 1,
+          "angle": 0,
+          "shape": "RECT"
+        },
+        {
+          "num": "2",
+          "net": "RX_ETH_N",
+          "at": [
+            41,
+            0
+          ],
+          "width": 45,
+          "height": 55,
+          "hole": null,
+          "layer": 1,
+          "angle": 0,
+          "shape": "RECT"
+        }
+      ]
+    },
+    {
+      "ref": "R63",
+      "bbox": {
+        "x1": -70,
+        "y1": -35,
+        "x2": 70,
+        "y2": 35
+      },
+      "pads": [
+        {
+          "num": "1",
+          "net": "3V3",
+          "at": [
+            -41,
+            0
+          ],
+          "width": 45,
+          "height": 55,
+          "hole": null,
+          "layer": 1,
+          "angle": 0,
+          "shape": "RECT"
+        },
+        {
+          "num": "2",
+          "net": "V_SENSE",
+          "at": [
+            41,
+            0
+          ],
+          "width": 45,
+          "height": 55,
+          "hole": null,
+          "layer": 1,
+          "angle": 0,
+          "shape": "RECT"
+        }
+      ]
+    },
+    {
+      "ref": "R64",
+      "bbox": {
+        "x1": -70,
+        "y1": -35,
+        "x2": 70,
+        "y2": 35
+      },
+      "pads": [
+        {
+          "num": "1",
+          "net": "V_SENSE",
+          "at": [
+            -41,
+            0
+          ],
+          "width": 45,
+          "height": 55,
+          "hole": null,
+          "layer": 1,
+          "angle": 0,
+          "shape": "RECT"
+        },
+        {
+          "num": "2",
+          "net": "GND",
+          "at": [
+            41,
+            0
+          ],
+          "width": 45,
+          "height": 55,
+          "hole": null,
+          "layer": 1,
+          "angle": 0,
+          "shape": "RECT"
+        }
+      ]
+    },
+    {
+      "ref": "C13",
+      "bbox": {
+        "x1": -70,
+        "y1": -35,
+        "x2": 70,
+        "y2": 35
+      },
+      "pads": [
+        {
+          "num": "1",
+          "net": "V_SENSE",
+          "at": [
+            -41,
+            0
+          ],
+          "width": 45,
+          "height": 55,
+          "hole": null,
+          "layer": 1,
+          "angle": 0,
+          "shape": "RECT"
+        },
+        {
+          "num": "2",
+          "net": "GND",
+          "at": [
+            41,
+            0
+          ],
+          "width": 45,
+          "height": 55,
+          "hole": null,
+          "layer": 1,
+          "angle": 0,
+          "shape": "RECT"
         }
       ]
     },
@@ -9679,7 +10038,7 @@
         },
         {
           "num": "5",
-          "net": "LA_D4",
+          "net": "UO5",
           "at": [
             0,
             -50
@@ -9788,385 +10147,826 @@
       ]
     },
     {
-      "ref": "JP4",
+      "ref": "U13",
       "bbox": {
-        "x1": -45,
-        "y1": -145,
-        "x2": 45,
-        "y2": 145
+        "x1": -74.8035,
+        "y1": -75,
+        "x2": 74.8035,
+        "y2": 66.02000000000001
       },
       "pads": [
-        {
-          "num": "1",
-          "net": "UO5",
-          "at": [
-            0,
-            -100
-          ],
-          "width": 60,
-          "height": 60,
-          "hole": {
-            "holeType": "ROUND",
-            "width": 40,
-            "height": 40
-          },
-          "layer": 12,
-          "angle": 0,
-          "shape": "ELLIPSE"
-        },
-        {
-          "num": "2",
-          "net": "LA_D4",
-          "at": [
-            0,
-            0
-          ],
-          "width": 60,
-          "height": 60,
-          "hole": {
-            "holeType": "ROUND",
-            "width": 40,
-            "height": 40
-          },
-          "layer": 12,
-          "angle": 0,
-          "shape": "ELLIPSE"
-        },
-        {
-          "num": "3",
-          "net": "UO6",
-          "at": [
-            0,
-            100
-          ],
-          "width": 60,
-          "height": 60,
-          "hole": {
-            "holeType": "ROUND",
-            "width": 40,
-            "height": 40
-          },
-          "layer": 12,
-          "angle": 0,
-          "shape": "ELLIPSE"
-        }
-      ]
-    },
-    {
-      "ref": "JP5",
-      "bbox": {
-        "x1": -45,
-        "y1": -145,
-        "x2": 45,
-        "y2": 145
-      },
-      "pads": [
-        {
-          "num": "1",
-          "net": "UIO1",
-          "at": [
-            0,
-            -100
-          ],
-          "width": 60,
-          "height": 60,
-          "hole": {
-            "holeType": "ROUND",
-            "width": 40,
-            "height": 40
-          },
-          "layer": 12,
-          "angle": 0,
-          "shape": "ELLIPSE"
-        },
-        {
-          "num": "2",
-          "net": "LA_D6",
-          "at": [
-            0,
-            0
-          ],
-          "width": 60,
-          "height": 60,
-          "hole": {
-            "holeType": "ROUND",
-            "width": 40,
-            "height": 40
-          },
-          "layer": 12,
-          "angle": 0,
-          "shape": "ELLIPSE"
-        },
         {
           "num": "3",
           "net": "CANL",
           "at": [
-            0,
-            100
+            53.15,
+            37.4
           ],
-          "width": 60,
-          "height": 60,
-          "hole": {
-            "holeType": "ROUND",
-            "width": 40,
-            "height": 40
-          },
-          "layer": 12,
+          "width": 43.307,
+          "height": 23.622,
+          "layer": 1,
           "angle": 0,
-          "shape": "ELLIPSE"
+          "shape": "RECT"
+        },
+        {
+          "num": "2",
+          "net": "GND",
+          "at": [
+            53.15,
+            0
+          ],
+          "width": 43.307,
+          "height": 23.622,
+          "layer": 1,
+          "angle": 0,
+          "shape": "RECT"
+        },
+        {
+          "num": "1",
+          "net": "UIO1",
+          "at": [
+            53.15,
+            -37.4
+          ],
+          "width": 43.307,
+          "height": 23.622,
+          "layer": 1,
+          "angle": 0,
+          "shape": "RECT"
+        },
+        {
+          "num": "6",
+          "net": "SEL_CAN_N",
+          "at": [
+            -53.15,
+            -37.4
+          ],
+          "width": 43.307,
+          "height": 23.622,
+          "layer": 1,
+          "angle": 0,
+          "shape": "RECT"
+        },
+        {
+          "num": "5",
+          "net": "3V3",
+          "at": [
+            -53.15,
+            0
+          ],
+          "width": 43.307,
+          "height": 23.622,
+          "layer": 1,
+          "angle": 0,
+          "shape": "RECT"
+        },
+        {
+          "num": "4",
+          "net": "LA_D6",
+          "at": [
+            -53.15,
+            37.4
+          ],
+          "width": 43.307,
+          "height": 23.622,
+          "layer": 1,
+          "angle": 0,
+          "shape": "RECT"
         }
       ]
     },
     {
-      "ref": "J4",
+      "ref": "C14",
       "bbox": {
-        "x1": -45,
-        "y1": -145,
-        "x2": 45,
-        "y2": 145
+        "x1": -70,
+        "y1": -35,
+        "x2": 70,
+        "y2": 35
       },
       "pads": [
         {
           "num": "1",
-          "net": "CP_RXD",
+          "net": "3V3",
           "at": [
-            0,
-            -100
+            -41,
+            0
           ],
-          "width": 60,
-          "height": 60,
-          "hole": {
-            "holeType": "ROUND",
-            "width": 40,
-            "height": 40
-          },
-          "layer": 12,
+          "width": 45,
+          "height": 55,
+          "hole": null,
+          "layer": 1,
           "angle": 0,
-          "shape": "ELLIPSE"
+          "shape": "RECT"
         },
         {
           "num": "2",
-          "net": "CP_TXD",
+          "net": "GND",
           "at": [
-            0,
+            41,
             0
           ],
-          "width": 60,
-          "height": 60,
-          "hole": {
-            "holeType": "ROUND",
-            "width": 40,
-            "height": 40
-          },
-          "layer": 12,
+          "width": 45,
+          "height": 55,
+          "hole": null,
+          "layer": 1,
           "angle": 0,
-          "shape": "ELLIPSE"
+          "shape": "RECT"
+        }
+      ]
+    },
+    {
+      "ref": "U10",
+      "bbox": {
+        "x1": -104,
+        "y1": -155.97549999999998,
+        "x2": 103.425,
+        "y2": 143.7045
+      },
+      "pads": [
+        {
+          "num": "1",
+          "net": "SEL_LOOP_N",
+          "at": [
+            -76.77,
+            -110.24
+          ],
+          "width": 15.748,
+          "height": 66.929,
+          "layer": 1,
+          "angle": 0,
+          "shape": "RECT"
+        },
+        {
+          "num": "2",
+          "net": "UO1",
+          "at": [
+            -51.18,
+            -110.24
+          ],
+          "width": 15.748,
+          "height": 66.929,
+          "layer": 1,
+          "angle": 0,
+          "shape": "RECT"
         },
         {
           "num": "3",
-          "net": "GND",
-          "at": [
-            0,
-            100
-          ],
-          "width": 60,
-          "height": 60,
-          "hole": {
-            "holeType": "ROUND",
-            "width": 40,
-            "height": 40
-          },
-          "layer": 12,
-          "angle": 0,
-          "shape": "ELLIPSE"
-        }
-      ]
-    },
-    {
-      "ref": "JP6",
-      "bbox": {
-        "x1": -45,
-        "y1": -95,
-        "x2": 45,
-        "y2": 95
-      },
-      "pads": [
-        {
-          "num": "1",
-          "net": "UO7",
-          "at": [
-            0,
-            -50
-          ],
-          "width": 60,
-          "height": 60,
-          "hole": {
-            "holeType": "ROUND",
-            "width": 40,
-            "height": 40
-          },
-          "layer": 12,
-          "angle": 0,
-          "shape": "ELLIPSE"
-        },
-        {
-          "num": "2",
-          "net": "CP_RXD",
-          "at": [
-            0,
-            50
-          ],
-          "width": 60,
-          "height": 60,
-          "hole": {
-            "holeType": "ROUND",
-            "width": 40,
-            "height": 40
-          },
-          "layer": 12,
-          "angle": 0,
-          "shape": "ELLIPSE"
-        }
-      ]
-    },
-    {
-      "ref": "JP7",
-      "bbox": {
-        "x1": -45,
-        "y1": -95,
-        "x2": 45,
-        "y2": 95
-      },
-      "pads": [
-        {
-          "num": "1",
           "net": "UI3",
           "at": [
-            0,
-            -50
+            -25.59,
+            -110.24
           ],
-          "width": 60,
-          "height": 60,
-          "hole": {
-            "holeType": "ROUND",
-            "width": 40,
-            "height": 40
-          },
-          "layer": 12,
+          "width": 15.748,
+          "height": 66.929,
+          "layer": 1,
           "angle": 0,
-          "shape": "ELLIPSE"
+          "shape": "RECT"
         },
         {
-          "num": "2",
-          "net": "CP_TXD",
+          "num": "4",
+          "net": "SEL_LOOP_N",
           "at": [
             0,
-            50
+            -110.24
           ],
-          "width": 60,
-          "height": 60,
-          "hole": {
-            "holeType": "ROUND",
-            "width": 40,
-            "height": 40
-          },
-          "layer": 12,
+          "width": 15.748,
+          "height": 66.929,
+          "layer": 1,
           "angle": 0,
-          "shape": "ELLIPSE"
-        }
-      ]
-    },
-    {
-      "ref": "JP2",
-      "bbox": {
-        "x1": -45,
-        "y1": -95,
-        "x2": 45,
-        "y2": 95
-      },
-      "pads": [
-        {
-          "num": "1",
-          "net": "UO1",
-          "at": [
-            0,
-            -50
-          ],
-          "width": 60,
-          "height": 60,
-          "hole": {
-            "holeType": "ROUND",
-            "width": 40,
-            "height": 40
-          },
-          "layer": 12,
-          "angle": 0,
-          "shape": "ELLIPSE"
+          "shape": "RECT"
         },
         {
-          "num": "2",
-          "net": "UI3",
-          "at": [
-            0,
-            50
-          ],
-          "width": 60,
-          "height": 60,
-          "hole": {
-            "holeType": "ROUND",
-            "width": 40,
-            "height": 40
-          },
-          "layer": 12,
-          "angle": 0,
-          "shape": "ELLIPSE"
-        }
-      ]
-    },
-    {
-      "ref": "JP3",
-      "bbox": {
-        "x1": -45,
-        "y1": -95,
-        "x2": 45,
-        "y2": 95
-      },
-      "pads": [
-        {
-          "num": "1",
+          "num": "5",
           "net": "UO2",
           "at": [
-            0,
-            -50
+            25.59,
+            -110.24
           ],
-          "width": 60,
-          "height": 60,
-          "hole": {
-            "holeType": "ROUND",
-            "width": 40,
-            "height": 40
-          },
-          "layer": 12,
+          "width": 15.748,
+          "height": 66.929,
+          "layer": 1,
           "angle": 0,
-          "shape": "ELLIPSE"
+          "shape": "RECT"
+        },
+        {
+          "num": "6",
+          "net": "UI4",
+          "at": [
+            51.18,
+            -110.24
+          ],
+          "width": 15.748,
+          "height": 66.929,
+          "layer": 1,
+          "angle": 0,
+          "shape": "RECT"
+        },
+        {
+          "num": "7",
+          "net": "GND",
+          "at": [
+            76.77,
+            -110.24
+          ],
+          "width": 15.748,
+          "height": 66.929,
+          "layer": 1,
+          "angle": 0,
+          "shape": "RECT"
+        },
+        {
+          "num": "8",
+          "net": "IR_IN",
+          "at": [
+            76.77,
+            110.24
+          ],
+          "width": 15.748,
+          "height": 66.929,
+          "layer": 1,
+          "angle": 0,
+          "shape": "RECT"
+        },
+        {
+          "num": "9",
+          "net": "UO1",
+          "at": [
+            51.18,
+            110.24
+          ],
+          "width": 15.748,
+          "height": 66.929,
+          "layer": 1,
+          "angle": 0,
+          "shape": "RECT"
+        },
+        {
+          "num": "10",
+          "net": "SEL_IR_N",
+          "at": [
+            25.59,
+            110.24
+          ],
+          "width": 15.748,
+          "height": 66.929,
+          "layer": 1,
+          "angle": 0,
+          "shape": "RECT"
+        },
+        {
+          "num": "11",
+          "net": "UI7",
+          "at": [
+            0,
+            110.24
+          ],
+          "width": 15.748,
+          "height": 66.929,
+          "layer": 1,
+          "angle": 0,
+          "shape": "RECT"
+        },
+        {
+          "num": "12",
+          "net": "IR_OUT",
+          "at": [
+            -25.59,
+            110.24
+          ],
+          "width": 15.748,
+          "height": 66.929,
+          "layer": 1,
+          "angle": 0,
+          "shape": "RECT"
+        },
+        {
+          "num": "13",
+          "net": "SEL_IR_N",
+          "at": [
+            -51.18,
+            110.24
+          ],
+          "width": 15.748,
+          "height": 66.929,
+          "layer": 1,
+          "angle": 0,
+          "shape": "RECT"
+        },
+        {
+          "num": "14",
+          "net": "3V3",
+          "at": [
+            -76.77,
+            110.24
+          ],
+          "width": 15.748,
+          "height": 66.929,
+          "layer": 1,
+          "angle": 0,
+          "shape": "RECT"
+        }
+      ]
+    },
+    {
+      "ref": "C15",
+      "bbox": {
+        "x1": -70,
+        "y1": -35,
+        "x2": 70,
+        "y2": 35
+      },
+      "pads": [
+        {
+          "num": "1",
+          "net": "3V3",
+          "at": [
+            -41,
+            0
+          ],
+          "width": 45,
+          "height": 55,
+          "hole": null,
+          "layer": 1,
+          "angle": 0,
+          "shape": "RECT"
         },
         {
           "num": "2",
-          "net": "UI4",
+          "net": "GND",
+          "at": [
+            41,
+            0
+          ],
+          "width": 45,
+          "height": 55,
+          "hole": null,
+          "layer": 1,
+          "angle": 0,
+          "shape": "RECT"
+        }
+      ]
+    },
+    {
+      "ref": "U11",
+      "bbox": {
+        "x1": -104,
+        "y1": -155.97549999999998,
+        "x2": 103.425,
+        "y2": 143.7045
+      },
+      "pads": [
+        {
+          "num": "1",
+          "net": "SEL_I2C_N",
+          "at": [
+            -76.77,
+            -110.24
+          ],
+          "width": 15.748,
+          "height": 66.929,
+          "layer": 1,
+          "angle": 0,
+          "shape": "RECT"
+        },
+        {
+          "num": "2",
+          "net": "UIO0",
+          "at": [
+            -51.18,
+            -110.24
+          ],
+          "width": 15.748,
+          "height": 66.929,
+          "layer": 1,
+          "angle": 0,
+          "shape": "RECT"
+        },
+        {
+          "num": "3",
+          "net": "I2C_SDA",
+          "at": [
+            -25.59,
+            -110.24
+          ],
+          "width": 15.748,
+          "height": 66.929,
+          "layer": 1,
+          "angle": 0,
+          "shape": "RECT"
+        },
+        {
+          "num": "4",
+          "net": "SEL_I2C_N",
           "at": [
             0,
-            50
+            -110.24
           ],
-          "width": 60,
-          "height": 60,
-          "hole": {
-            "holeType": "ROUND",
-            "width": 40,
-            "height": 40
-          },
-          "layer": 12,
+          "width": 15.748,
+          "height": 66.929,
+          "layer": 1,
           "angle": 0,
-          "shape": "ELLIPSE"
+          "shape": "RECT"
+        },
+        {
+          "num": "5",
+          "net": "UIO1",
+          "at": [
+            25.59,
+            -110.24
+          ],
+          "width": 15.748,
+          "height": 66.929,
+          "layer": 1,
+          "angle": 0,
+          "shape": "RECT"
+        },
+        {
+          "num": "6",
+          "net": "I2C_SCL",
+          "at": [
+            51.18,
+            -110.24
+          ],
+          "width": 15.748,
+          "height": 66.929,
+          "layer": 1,
+          "angle": 0,
+          "shape": "RECT"
+        },
+        {
+          "num": "7",
+          "net": "GND",
+          "at": [
+            76.77,
+            -110.24
+          ],
+          "width": 15.748,
+          "height": 66.929,
+          "layer": 1,
+          "angle": 0,
+          "shape": "RECT"
+        },
+        {
+          "num": "8",
+          "net": "UIO1",
+          "at": [
+            76.77,
+            110.24
+          ],
+          "width": 15.748,
+          "height": 66.929,
+          "layer": 1,
+          "angle": 0,
+          "shape": "RECT"
+        },
+        {
+          "num": "9",
+          "net": "CANB_RXD",
+          "at": [
+            51.18,
+            110.24
+          ],
+          "width": 15.748,
+          "height": 66.929,
+          "layer": 1,
+          "angle": 0,
+          "shape": "RECT"
+        },
+        {
+          "num": "10",
+          "net": "SEL_CAN_N",
+          "at": [
+            25.59,
+            110.24
+          ],
+          "width": 15.748,
+          "height": 66.929,
+          "layer": 1,
+          "angle": 0,
+          "shape": "RECT"
+        },
+        {
+          "num": "11",
+          "net": "UIO5",
+          "at": [
+            0,
+            110.24
+          ],
+          "width": 15.748,
+          "height": 66.929,
+          "layer": 1,
+          "angle": 0,
+          "shape": "RECT"
+        },
+        {
+          "num": "12",
+          "net": "CANA_RXD",
+          "at": [
+            -25.59,
+            110.24
+          ],
+          "width": 15.748,
+          "height": 66.929,
+          "layer": 1,
+          "angle": 0,
+          "shape": "RECT"
+        },
+        {
+          "num": "13",
+          "net": "SEL_CAN_N",
+          "at": [
+            -51.18,
+            110.24
+          ],
+          "width": 15.748,
+          "height": 66.929,
+          "layer": 1,
+          "angle": 0,
+          "shape": "RECT"
+        },
+        {
+          "num": "14",
+          "net": "3V3",
+          "at": [
+            -76.77,
+            110.24
+          ],
+          "width": 15.748,
+          "height": 66.929,
+          "layer": 1,
+          "angle": 0,
+          "shape": "RECT"
+        }
+      ]
+    },
+    {
+      "ref": "C16",
+      "bbox": {
+        "x1": -70,
+        "y1": -35,
+        "x2": 70,
+        "y2": 35
+      },
+      "pads": [
+        {
+          "num": "1",
+          "net": "3V3",
+          "at": [
+            -41,
+            0
+          ],
+          "width": 45,
+          "height": 55,
+          "hole": null,
+          "layer": 1,
+          "angle": 0,
+          "shape": "RECT"
+        },
+        {
+          "num": "2",
+          "net": "GND",
+          "at": [
+            41,
+            0
+          ],
+          "width": 45,
+          "height": 55,
+          "hole": null,
+          "layer": 1,
+          "angle": 0,
+          "shape": "RECT"
+        }
+      ]
+    },
+    {
+      "ref": "U12",
+      "bbox": {
+        "x1": -104,
+        "y1": -155.97549999999998,
+        "x2": 103.425,
+        "y2": 143.7045
+      },
+      "pads": [
+        {
+          "num": "1",
+          "net": "SEL_USB_N",
+          "at": [
+            -76.77,
+            -110.24
+          ],
+          "width": 15.748,
+          "height": 66.929,
+          "layer": 1,
+          "angle": 0,
+          "shape": "RECT"
+        },
+        {
+          "num": "2",
+          "net": "UIO0",
+          "at": [
+            -51.18,
+            -110.24
+          ],
+          "width": 15.748,
+          "height": 66.929,
+          "layer": 1,
+          "angle": 0,
+          "shape": "RECT"
+        },
+        {
+          "num": "3",
+          "net": "USB_DM",
+          "at": [
+            -25.59,
+            -110.24
+          ],
+          "width": 15.748,
+          "height": 66.929,
+          "layer": 1,
+          "angle": 0,
+          "shape": "RECT"
+        },
+        {
+          "num": "4",
+          "net": "SEL_USB_N",
+          "at": [
+            0,
+            -110.24
+          ],
+          "width": 15.748,
+          "height": 66.929,
+          "layer": 1,
+          "angle": 0,
+          "shape": "RECT"
+        },
+        {
+          "num": "5",
+          "net": "UIO1",
+          "at": [
+            25.59,
+            -110.24
+          ],
+          "width": 15.748,
+          "height": 66.929,
+          "layer": 1,
+          "angle": 0,
+          "shape": "RECT"
+        },
+        {
+          "num": "6",
+          "net": "USB_DP",
+          "at": [
+            51.18,
+            -110.24
+          ],
+          "width": 15.748,
+          "height": 66.929,
+          "layer": 1,
+          "angle": 0,
+          "shape": "RECT"
+        },
+        {
+          "num": "7",
+          "net": "GND",
+          "at": [
+            76.77,
+            -110.24
+          ],
+          "width": 15.748,
+          "height": 66.929,
+          "layer": 1,
+          "angle": 0,
+          "shape": "RECT"
+        },
+        {
+          "num": "8",
+          "net": "USB_DM",
+          "at": [
+            76.77,
+            110.24
+          ],
+          "width": 15.748,
+          "height": 66.929,
+          "layer": 1,
+          "angle": 0,
+          "shape": "RECT"
+        },
+        {
+          "num": "9",
+          "net": "USB_PU",
+          "at": [
+            51.18,
+            110.24
+          ],
+          "width": 15.748,
+          "height": 66.929,
+          "layer": 1,
+          "angle": 0,
+          "shape": "RECT"
+        },
+        {
+          "num": "10",
+          "net": "SEL_USB_N",
+          "at": [
+            25.59,
+            110.24
+          ],
+          "width": 15.748,
+          "height": 66.929,
+          "layer": 1,
+          "angle": 0,
+          "shape": "RECT"
+        },
+        {
+          "num": "11",
+          "net": "FL_CS",
+          "at": [
+            0,
+            110.24
+          ],
+          "width": 15.748,
+          "height": 66.929,
+          "layer": 1,
+          "angle": 0,
+          "shape": "RECT"
+        },
+        {
+          "num": "12",
+          "net": "UO4",
+          "at": [
+            -25.59,
+            110.24
+          ],
+          "width": 15.748,
+          "height": 66.929,
+          "layer": 1,
+          "angle": 0,
+          "shape": "RECT"
+        },
+        {
+          "num": "13",
+          "net": "SEL_FLASH_N",
+          "at": [
+            -51.18,
+            110.24
+          ],
+          "width": 15.748,
+          "height": 66.929,
+          "layer": 1,
+          "angle": 0,
+          "shape": "RECT"
+        },
+        {
+          "num": "14",
+          "net": "3V3",
+          "at": [
+            -76.77,
+            110.24
+          ],
+          "width": 15.748,
+          "height": 66.929,
+          "layer": 1,
+          "angle": 0,
+          "shape": "RECT"
+        }
+      ]
+    },
+    {
+      "ref": "C17",
+      "bbox": {
+        "x1": -70,
+        "y1": -35,
+        "x2": 70,
+        "y2": 35
+      },
+      "pads": [
+        {
+          "num": "1",
+          "net": "3V3",
+          "at": [
+            -41,
+            0
+          ],
+          "width": 45,
+          "height": 55,
+          "hole": null,
+          "layer": 1,
+          "angle": 0,
+          "shape": "RECT"
+        },
+        {
+          "num": "2",
+          "net": "GND",
+          "at": [
+            41,
+            0
+          ],
+          "width": 45,
+          "height": 55,
+          "hole": null,
+          "layer": 1,
+          "angle": 0,
+          "shape": "RECT"
         }
       ]
     },
@@ -10220,7 +11020,7 @@
         },
         {
           "num": "8",
-          "net": "CANA_RS",
+          "net": "GND",
           "at": [
             -75,
             102.36
@@ -10272,7 +11072,7 @@
         },
         {
           "num": "1",
-          "net": "CANA_TXD",
+          "net": "UIO7",
           "at": [
             -75,
             -102.36
@@ -10282,139 +11082,6 @@
           "layer": 1,
           "angle": 0,
           "shape": "OVAL"
-        }
-      ]
-    },
-    {
-      "ref": "JP8",
-      "bbox": {
-        "x1": -45,
-        "y1": -95,
-        "x2": 45,
-        "y2": 95
-      },
-      "pads": [
-        {
-          "num": "1",
-          "net": "UIO7",
-          "at": [
-            0,
-            -50
-          ],
-          "width": 60,
-          "height": 60,
-          "hole": {
-            "holeType": "ROUND",
-            "width": 40,
-            "height": 40
-          },
-          "layer": 12,
-          "angle": 0,
-          "shape": "ELLIPSE"
-        },
-        {
-          "num": "2",
-          "net": "CANA_TXD",
-          "at": [
-            0,
-            50
-          ],
-          "width": 60,
-          "height": 60,
-          "hole": {
-            "holeType": "ROUND",
-            "width": 40,
-            "height": 40
-          },
-          "layer": 12,
-          "angle": 0,
-          "shape": "ELLIPSE"
-        }
-      ]
-    },
-    {
-      "ref": "JP9",
-      "bbox": {
-        "x1": -45,
-        "y1": -95,
-        "x2": 45,
-        "y2": 95
-      },
-      "pads": [
-        {
-          "num": "1",
-          "net": "UIO5",
-          "at": [
-            0,
-            -50
-          ],
-          "width": 60,
-          "height": 60,
-          "hole": {
-            "holeType": "ROUND",
-            "width": 40,
-            "height": 40
-          },
-          "layer": 12,
-          "angle": 0,
-          "shape": "ELLIPSE"
-        },
-        {
-          "num": "2",
-          "net": "CANA_RXD",
-          "at": [
-            0,
-            50
-          ],
-          "width": 60,
-          "height": 60,
-          "hole": {
-            "holeType": "ROUND",
-            "width": 40,
-            "height": 40
-          },
-          "layer": 12,
-          "angle": 0,
-          "shape": "ELLIPSE"
-        }
-      ]
-    },
-    {
-      "ref": "R2",
-      "bbox": {
-        "x1": -70,
-        "y1": -35,
-        "x2": 70,
-        "y2": 35
-      },
-      "pads": [
-        {
-          "num": "1",
-          "net": "CANA_RS",
-          "at": [
-            -41,
-            0
-          ],
-          "width": 45,
-          "height": 55,
-          "hole": null,
-          "layer": 1,
-          "angle": 0,
-          "shape": "RECT"
-        },
-        {
-          "num": "2",
-          "net": "GND",
-          "at": [
-            41,
-            0
-          ],
-          "width": 45,
-          "height": 55,
-          "hole": null,
-          "layer": 1,
-          "angle": 0,
-          "shape": "RECT"
         }
       ]
     },
@@ -10482,7 +11149,7 @@
         },
         {
           "num": "2",
-          "net": "CANA_TERM",
+          "net": "CANL",
           "at": [
             41,
             0
@@ -10493,53 +11160,6 @@
           "layer": 1,
           "angle": 0,
           "shape": "RECT"
-        }
-      ]
-    },
-    {
-      "ref": "JP30",
-      "bbox": {
-        "x1": -45,
-        "y1": -95,
-        "x2": 45,
-        "y2": 95
-      },
-      "pads": [
-        {
-          "num": "1",
-          "net": "CANA_TERM",
-          "at": [
-            0,
-            -50
-          ],
-          "width": 60,
-          "height": 60,
-          "hole": {
-            "holeType": "ROUND",
-            "width": 40,
-            "height": 40
-          },
-          "layer": 12,
-          "angle": 0,
-          "shape": "ELLIPSE"
-        },
-        {
-          "num": "2",
-          "net": "CANL",
-          "at": [
-            0,
-            50
-          ],
-          "width": 60,
-          "height": 60,
-          "hole": {
-            "holeType": "ROUND",
-            "width": 40,
-            "height": 40
-          },
-          "layer": 12,
-          "angle": 0,
-          "shape": "ELLIPSE"
         }
       ]
     },
@@ -10593,7 +11213,7 @@
         },
         {
           "num": "8",
-          "net": "CANB_RS",
+          "net": "GND",
           "at": [
             -75,
             102.36
@@ -10645,7 +11265,7 @@
         },
         {
           "num": "1",
-          "net": "CANB_TXD",
+          "net": "UIO2",
           "at": [
             -75,
             -102.36
@@ -10655,139 +11275,6 @@
           "layer": 1,
           "angle": 0,
           "shape": "OVAL"
-        }
-      ]
-    },
-    {
-      "ref": "JP10",
-      "bbox": {
-        "x1": -45,
-        "y1": -95,
-        "x2": 45,
-        "y2": 95
-      },
-      "pads": [
-        {
-          "num": "1",
-          "net": "UIO2",
-          "at": [
-            0,
-            -50
-          ],
-          "width": 60,
-          "height": 60,
-          "hole": {
-            "holeType": "ROUND",
-            "width": 40,
-            "height": 40
-          },
-          "layer": 12,
-          "angle": 0,
-          "shape": "ELLIPSE"
-        },
-        {
-          "num": "2",
-          "net": "CANB_TXD",
-          "at": [
-            0,
-            50
-          ],
-          "width": 60,
-          "height": 60,
-          "hole": {
-            "holeType": "ROUND",
-            "width": 40,
-            "height": 40
-          },
-          "layer": 12,
-          "angle": 0,
-          "shape": "ELLIPSE"
-        }
-      ]
-    },
-    {
-      "ref": "JP11",
-      "bbox": {
-        "x1": -45,
-        "y1": -95,
-        "x2": 45,
-        "y2": 95
-      },
-      "pads": [
-        {
-          "num": "1",
-          "net": "UIO1",
-          "at": [
-            0,
-            -50
-          ],
-          "width": 60,
-          "height": 60,
-          "hole": {
-            "holeType": "ROUND",
-            "width": 40,
-            "height": 40
-          },
-          "layer": 12,
-          "angle": 0,
-          "shape": "ELLIPSE"
-        },
-        {
-          "num": "2",
-          "net": "CANB_RXD",
-          "at": [
-            0,
-            50
-          ],
-          "width": 60,
-          "height": 60,
-          "hole": {
-            "holeType": "ROUND",
-            "width": 40,
-            "height": 40
-          },
-          "layer": 12,
-          "angle": 0,
-          "shape": "ELLIPSE"
-        }
-      ]
-    },
-    {
-      "ref": "R4",
-      "bbox": {
-        "x1": -70,
-        "y1": -35,
-        "x2": 70,
-        "y2": 35
-      },
-      "pads": [
-        {
-          "num": "1",
-          "net": "CANB_RS",
-          "at": [
-            -41,
-            0
-          ],
-          "width": 45,
-          "height": 55,
-          "hole": null,
-          "layer": 1,
-          "angle": 0,
-          "shape": "RECT"
-        },
-        {
-          "num": "2",
-          "net": "GND",
-          "at": [
-            41,
-            0
-          ],
-          "width": 45,
-          "height": 55,
-          "hole": null,
-          "layer": 1,
-          "angle": 0,
-          "shape": "RECT"
         }
       ]
     },
@@ -10855,7 +11342,7 @@
         },
         {
           "num": "2",
-          "net": "CANB_TERM",
+          "net": "CANL",
           "at": [
             41,
             0
@@ -10866,103 +11353,6 @@
           "layer": 1,
           "angle": 0,
           "shape": "RECT"
-        }
-      ]
-    },
-    {
-      "ref": "JP31",
-      "bbox": {
-        "x1": -45,
-        "y1": -95,
-        "x2": 45,
-        "y2": 95
-      },
-      "pads": [
-        {
-          "num": "1",
-          "net": "CANB_TERM",
-          "at": [
-            0,
-            -50
-          ],
-          "width": 60,
-          "height": 60,
-          "hole": {
-            "holeType": "ROUND",
-            "width": 40,
-            "height": 40
-          },
-          "layer": 12,
-          "angle": 0,
-          "shape": "ELLIPSE"
-        },
-        {
-          "num": "2",
-          "net": "CANL",
-          "at": [
-            0,
-            50
-          ],
-          "width": 60,
-          "height": 60,
-          "hole": {
-            "holeType": "ROUND",
-            "width": 40,
-            "height": 40
-          },
-          "layer": 12,
-          "angle": 0,
-          "shape": "ELLIPSE"
-        }
-      ]
-    },
-    {
-      "ref": "J5",
-      "bbox": {
-        "x1": -305,
-        "y1": -213.762,
-        "x2": 335.003,
-        "y2": 217.598
-      },
-      "pads": [
-        {
-          "num": "1",
-          "net": "CANH",
-          "at": [
-            -200,
-            0
-          ],
-          "width": 94.488,
-          "height": 94.488,
-          "layer": 1,
-          "angle": 0,
-          "shape": "ELLIPSE"
-        },
-        {
-          "num": "2",
-          "net": "CANL",
-          "at": [
-            0,
-            0
-          ],
-          "width": 94.488,
-          "height": 94.488,
-          "layer": 1,
-          "angle": 0,
-          "shape": "ELLIPSE"
-        },
-        {
-          "num": "3",
-          "net": "GND",
-          "at": [
-            200,
-            0
-          ],
-          "width": 94.488,
-          "height": 94.488,
-          "layer": 1,
-          "angle": 0,
-          "shape": "ELLIPSE"
         }
       ]
     },
@@ -11029,7 +11419,7 @@
         },
         {
           "num": "4",
-          "net": "RS_DI",
+          "net": "UO1",
           "at": [
             75,
             -102.36
@@ -11042,7 +11432,7 @@
         },
         {
           "num": "3",
-          "net": "RS_DE",
+          "net": "UIO3",
           "at": [
             25,
             -102.36
@@ -11055,7 +11445,7 @@
         },
         {
           "num": "2",
-          "net": "RS_DE",
+          "net": "RX_485_N",
           "at": [
             -25,
             -102.36
@@ -11068,7 +11458,7 @@
         },
         {
           "num": "1",
-          "net": "RS_RO",
+          "net": "UI5",
           "at": [
             -75,
             -102.36
@@ -11082,166 +11472,7 @@
       ]
     },
     {
-      "ref": "JP12",
-      "bbox": {
-        "x1": -45,
-        "y1": -95,
-        "x2": 45,
-        "y2": 95
-      },
-      "pads": [
-        {
-          "num": "1",
-          "net": "UI5",
-          "at": [
-            0,
-            -50
-          ],
-          "width": 60,
-          "height": 60,
-          "hole": {
-            "holeType": "ROUND",
-            "width": 40,
-            "height": 40
-          },
-          "layer": 12,
-          "angle": 0,
-          "shape": "ELLIPSE"
-        },
-        {
-          "num": "2",
-          "net": "RS_RO",
-          "at": [
-            0,
-            50
-          ],
-          "width": 60,
-          "height": 60,
-          "hole": {
-            "holeType": "ROUND",
-            "width": 40,
-            "height": 40
-          },
-          "layer": 12,
-          "angle": 0,
-          "shape": "ELLIPSE"
-        }
-      ]
-    },
-    {
-      "ref": "JP14",
-      "bbox": {
-        "x1": -45,
-        "y1": -145,
-        "x2": 45,
-        "y2": 145
-      },
-      "pads": [
-        {
-          "num": "1",
-          "net": "3V3",
-          "at": [
-            0,
-            -100
-          ],
-          "width": 60,
-          "height": 60,
-          "hole": {
-            "holeType": "ROUND",
-            "width": 40,
-            "height": 40
-          },
-          "layer": 12,
-          "angle": 0,
-          "shape": "ELLIPSE"
-        },
-        {
-          "num": "2",
-          "net": "RS_DE",
-          "at": [
-            0,
-            0
-          ],
-          "width": 60,
-          "height": 60,
-          "hole": {
-            "holeType": "ROUND",
-            "width": 40,
-            "height": 40
-          },
-          "layer": 12,
-          "angle": 0,
-          "shape": "ELLIPSE"
-        },
-        {
-          "num": "3",
-          "net": "UIO3",
-          "at": [
-            0,
-            100
-          ],
-          "width": 60,
-          "height": 60,
-          "hole": {
-            "holeType": "ROUND",
-            "width": 40,
-            "height": 40
-          },
-          "layer": 12,
-          "angle": 0,
-          "shape": "ELLIPSE"
-        }
-      ]
-    },
-    {
-      "ref": "JP13",
-      "bbox": {
-        "x1": -45,
-        "y1": -95,
-        "x2": 45,
-        "y2": 95
-      },
-      "pads": [
-        {
-          "num": "1",
-          "net": "UO1",
-          "at": [
-            0,
-            -50
-          ],
-          "width": 60,
-          "height": 60,
-          "hole": {
-            "holeType": "ROUND",
-            "width": 40,
-            "height": 40
-          },
-          "layer": 12,
-          "angle": 0,
-          "shape": "ELLIPSE"
-        },
-        {
-          "num": "2",
-          "net": "RS_DI",
-          "at": [
-            0,
-            50
-          ],
-          "width": 60,
-          "height": 60,
-          "hole": {
-            "holeType": "ROUND",
-            "width": 40,
-            "height": 40
-          },
-          "layer": 12,
-          "angle": 0,
-          "shape": "ELLIPSE"
-        }
-      ]
-    },
-    {
-      "ref": "R5",
+      "ref": "C3",
       "bbox": {
         "x1": -70,
         "y1": -35,
@@ -11251,7 +11482,7 @@
       "pads": [
         {
           "num": "1",
-          "net": "RS_DE",
+          "net": "3V3",
           "at": [
             -41,
             0
@@ -11280,7 +11511,7 @@
       ]
     },
     {
-      "ref": "C3",
+      "ref": "R5",
       "bbox": {
         "x1": -70,
         "y1": -35,
@@ -11290,7 +11521,7 @@
       "pads": [
         {
           "num": "1",
-          "net": "3V3",
+          "net": "UIO3",
           "at": [
             -41,
             0
@@ -11343,7 +11574,7 @@
         },
         {
           "num": "2",
-          "net": "RS_TERM",
+          "net": "RS485_B",
           "at": [
             41,
             0
@@ -11354,53 +11585,6 @@
           "layer": 1,
           "angle": 0,
           "shape": "RECT"
-        }
-      ]
-    },
-    {
-      "ref": "JP32",
-      "bbox": {
-        "x1": -45,
-        "y1": -95,
-        "x2": 45,
-        "y2": 95
-      },
-      "pads": [
-        {
-          "num": "1",
-          "net": "RS_TERM",
-          "at": [
-            0,
-            -50
-          ],
-          "width": 60,
-          "height": 60,
-          "hole": {
-            "holeType": "ROUND",
-            "width": 40,
-            "height": 40
-          },
-          "layer": 12,
-          "angle": 0,
-          "shape": "ELLIPSE"
-        },
-        {
-          "num": "2",
-          "net": "RS485_B",
-          "at": [
-            0,
-            50
-          ],
-          "width": 60,
-          "height": 60,
-          "hole": {
-            "holeType": "ROUND",
-            "width": 40,
-            "height": 40
-          },
-          "layer": 12,
-          "angle": 0,
-          "shape": "ELLIPSE"
         }
       ]
     },
@@ -11483,57 +11667,7 @@
       ]
     },
     {
-      "ref": "J6",
-      "bbox": {
-        "x1": -305,
-        "y1": -213.762,
-        "x2": 335.003,
-        "y2": 217.598
-      },
-      "pads": [
-        {
-          "num": "1",
-          "net": "RS485_A",
-          "at": [
-            -200,
-            0
-          ],
-          "width": 94.488,
-          "height": 94.488,
-          "layer": 1,
-          "angle": 0,
-          "shape": "ELLIPSE"
-        },
-        {
-          "num": "2",
-          "net": "RS485_B",
-          "at": [
-            0,
-            0
-          ],
-          "width": 94.488,
-          "height": 94.488,
-          "layer": 1,
-          "angle": 0,
-          "shape": "ELLIPSE"
-        },
-        {
-          "num": "3",
-          "net": "GND",
-          "at": [
-            200,
-            0
-          ],
-          "width": 94.488,
-          "height": 94.488,
-          "layer": 1,
-          "angle": 0,
-          "shape": "ELLIPSE"
-        }
-      ]
-    },
-    {
-      "ref": "U4",
+      "ref": "U9",
       "bbox": {
         "x1": -102.41,
         "y1": -145.6755,
@@ -11556,7 +11690,7 @@
         },
         {
           "num": "6",
-          "net": "RCV_A",
+          "net": "RS485_A",
           "at": [
             25,
             102.36
@@ -11569,7 +11703,7 @@
         },
         {
           "num": "7",
-          "net": "RCV_B",
+          "net": "RS485_B",
           "at": [
             -25,
             102.36
@@ -11621,7 +11755,7 @@
         },
         {
           "num": "2",
-          "net": "GND",
+          "net": "RX_485_N",
           "at": [
             -25,
             -102.36
@@ -11634,7 +11768,7 @@
         },
         {
           "num": "1",
-          "net": "RCV_RO",
+          "net": "UI4",
           "at": [
             -75,
             -102.36
@@ -11648,54 +11782,7 @@
       ]
     },
     {
-      "ref": "JP15",
-      "bbox": {
-        "x1": -45,
-        "y1": -95,
-        "x2": 45,
-        "y2": 95
-      },
-      "pads": [
-        {
-          "num": "1",
-          "net": "UI4",
-          "at": [
-            0,
-            -50
-          ],
-          "width": 60,
-          "height": 60,
-          "hole": {
-            "holeType": "ROUND",
-            "width": 40,
-            "height": 40
-          },
-          "layer": 12,
-          "angle": 0,
-          "shape": "ELLIPSE"
-        },
-        {
-          "num": "2",
-          "net": "RCV_RO",
-          "at": [
-            0,
-            50
-          ],
-          "width": 60,
-          "height": 60,
-          "hole": {
-            "holeType": "ROUND",
-            "width": 40,
-            "height": 40
-          },
-          "layer": 12,
-          "angle": 0,
-          "shape": "ELLIPSE"
-        }
-      ]
-    },
-    {
-      "ref": "C4",
+      "ref": "C18",
       "bbox": {
         "x1": -70,
         "y1": -35,
@@ -11730,136 +11817,6 @@
           "layer": 1,
           "angle": 0,
           "shape": "RECT"
-        }
-      ]
-    },
-    {
-      "ref": "JP16",
-      "bbox": {
-        "x1": -45,
-        "y1": -145,
-        "x2": 45,
-        "y2": 145
-      },
-      "pads": [
-        {
-          "num": "1",
-          "net": "RS485_A",
-          "at": [
-            0,
-            -100
-          ],
-          "width": 60,
-          "height": 60,
-          "hole": {
-            "holeType": "ROUND",
-            "width": 40,
-            "height": 40
-          },
-          "layer": 12,
-          "angle": 0,
-          "shape": "ELLIPSE"
-        },
-        {
-          "num": "2",
-          "net": "RCV_A",
-          "at": [
-            0,
-            0
-          ],
-          "width": 60,
-          "height": 60,
-          "hole": {
-            "holeType": "ROUND",
-            "width": 40,
-            "height": 40
-          },
-          "layer": 12,
-          "angle": 0,
-          "shape": "ELLIPSE"
-        },
-        {
-          "num": "3",
-          "net": "ETH_P1",
-          "at": [
-            0,
-            100
-          ],
-          "width": 60,
-          "height": 60,
-          "hole": {
-            "holeType": "ROUND",
-            "width": 40,
-            "height": 40
-          },
-          "layer": 12,
-          "angle": 0,
-          "shape": "ELLIPSE"
-        }
-      ]
-    },
-    {
-      "ref": "JP17",
-      "bbox": {
-        "x1": -45,
-        "y1": -145,
-        "x2": 45,
-        "y2": 145
-      },
-      "pads": [
-        {
-          "num": "1",
-          "net": "RS485_B",
-          "at": [
-            0,
-            -100
-          ],
-          "width": 60,
-          "height": 60,
-          "hole": {
-            "holeType": "ROUND",
-            "width": 40,
-            "height": 40
-          },
-          "layer": 12,
-          "angle": 0,
-          "shape": "ELLIPSE"
-        },
-        {
-          "num": "2",
-          "net": "RCV_B",
-          "at": [
-            0,
-            0
-          ],
-          "width": 60,
-          "height": 60,
-          "hole": {
-            "holeType": "ROUND",
-            "width": 40,
-            "height": 40
-          },
-          "layer": 12,
-          "angle": 0,
-          "shape": "ELLIPSE"
-        },
-        {
-          "num": "3",
-          "net": "ETH_P2",
-          "at": [
-            0,
-            100
-          ],
-          "width": 60,
-          "height": 60,
-          "hole": {
-            "holeType": "ROUND",
-            "width": 40,
-            "height": 40
-          },
-          "layer": 12,
-          "angle": 0,
-          "shape": "ELLIPSE"
         }
       ]
     },
@@ -11939,7 +11896,7 @@
         },
         {
           "num": "6",
-          "net": "ETH_P6",
+          "net": "UIO5",
           "at": [
             74.8,
             271.455
@@ -12057,100 +12014,6 @@
       ]
     },
     {
-      "ref": "JP18",
-      "bbox": {
-        "x1": -45,
-        "y1": -95,
-        "x2": 45,
-        "y2": 95
-      },
-      "pads": [
-        {
-          "num": "1",
-          "net": "UIO4",
-          "at": [
-            0,
-            -50
-          ],
-          "width": 60,
-          "height": 60,
-          "hole": {
-            "holeType": "ROUND",
-            "width": 40,
-            "height": 40
-          },
-          "layer": 12,
-          "angle": 0,
-          "shape": "ELLIPSE"
-        },
-        {
-          "num": "2",
-          "net": "ETH_TC",
-          "at": [
-            0,
-            50
-          ],
-          "width": 60,
-          "height": 60,
-          "hole": {
-            "holeType": "ROUND",
-            "width": 40,
-            "height": 40
-          },
-          "layer": 12,
-          "angle": 0,
-          "shape": "ELLIPSE"
-        }
-      ]
-    },
-    {
-      "ref": "JP19",
-      "bbox": {
-        "x1": -45,
-        "y1": -95,
-        "x2": 45,
-        "y2": 95
-      },
-      "pads": [
-        {
-          "num": "1",
-          "net": "UIO5",
-          "at": [
-            0,
-            -50
-          ],
-          "width": 60,
-          "height": 60,
-          "hole": {
-            "holeType": "ROUND",
-            "width": 40,
-            "height": 40
-          },
-          "layer": 12,
-          "angle": 0,
-          "shape": "ELLIPSE"
-        },
-        {
-          "num": "2",
-          "net": "ETH_P6",
-          "at": [
-            0,
-            50
-          ],
-          "width": 60,
-          "height": 60,
-          "hole": {
-            "holeType": "ROUND",
-            "width": 40,
-            "height": 40
-          },
-          "layer": 12,
-          "angle": 0,
-          "shape": "ELLIPSE"
-        }
-      ]
-    },
-    {
       "ref": "C5",
       "bbox": {
         "x1": -70,
@@ -12161,7 +12024,7 @@
       "pads": [
         {
           "num": "1",
-          "net": "ETH_TC",
+          "net": "UIO4",
           "at": [
             -41,
             0
@@ -12215,6 +12078,160 @@
         {
           "num": "2",
           "net": "ETH_P2",
+          "at": [
+            41,
+            0
+          ],
+          "width": 45,
+          "height": 55,
+          "hole": null,
+          "layer": 1,
+          "angle": 0,
+          "shape": "RECT"
+        }
+      ]
+    },
+    {
+      "ref": "U4",
+      "bbox": {
+        "x1": -102.41,
+        "y1": -145.6755,
+        "x2": 102.41,
+        "y2": 137.793
+      },
+      "pads": [
+        {
+          "num": "5",
+          "net": "GND",
+          "at": [
+            75,
+            102.36
+          ],
+          "width": 23.15,
+          "height": 70.866,
+          "layer": 1,
+          "angle": 0,
+          "shape": "OVAL"
+        },
+        {
+          "num": "6",
+          "net": "ETH_P1",
+          "at": [
+            25,
+            102.36
+          ],
+          "width": 23.15,
+          "height": 70.866,
+          "layer": 1,
+          "angle": 0,
+          "shape": "OVAL"
+        },
+        {
+          "num": "7",
+          "net": "ETH_P2",
+          "at": [
+            -25,
+            102.36
+          ],
+          "width": 23.15,
+          "height": 70.866,
+          "layer": 1,
+          "angle": 0,
+          "shape": "OVAL"
+        },
+        {
+          "num": "8",
+          "net": "3V3",
+          "at": [
+            -75,
+            102.36
+          ],
+          "width": 23.15,
+          "height": 70.866,
+          "layer": 1,
+          "angle": 0,
+          "shape": "OVAL"
+        },
+        {
+          "num": "4",
+          "net": "GND",
+          "at": [
+            75,
+            -102.36
+          ],
+          "width": 23.15,
+          "height": 70.866,
+          "layer": 1,
+          "angle": 0,
+          "shape": "OVAL"
+        },
+        {
+          "num": "3",
+          "net": "GND",
+          "at": [
+            25,
+            -102.36
+          ],
+          "width": 23.15,
+          "height": 70.866,
+          "layer": 1,
+          "angle": 0,
+          "shape": "OVAL"
+        },
+        {
+          "num": "2",
+          "net": "RX_ETH_N",
+          "at": [
+            -25,
+            -102.36
+          ],
+          "width": 23.15,
+          "height": 70.866,
+          "layer": 1,
+          "angle": 0,
+          "shape": "OVAL"
+        },
+        {
+          "num": "1",
+          "net": "UI4",
+          "at": [
+            -75,
+            -102.36
+          ],
+          "width": 23.15,
+          "height": 70.866,
+          "layer": 1,
+          "angle": 0,
+          "shape": "OVAL"
+        }
+      ]
+    },
+    {
+      "ref": "C4",
+      "bbox": {
+        "x1": -70,
+        "y1": -35,
+        "x2": 70,
+        "y2": 35
+      },
+      "pads": [
+        {
+          "num": "1",
+          "net": "3V3",
+          "at": [
+            -41,
+            0
+          ],
+          "width": 45,
+          "height": 55,
+          "hole": null,
+          "layer": 1,
+          "angle": 0,
+          "shape": "RECT"
+        },
+        {
+          "num": "2",
+          "net": "GND",
           "at": [
             41,
             0
@@ -12302,7 +12319,7 @@
         },
         {
           "num": "2",
-          "net": "ETH_P6",
+          "net": "UIO5",
           "at": [
             48.625,
             37.4
@@ -12331,60 +12348,47 @@
     {
       "ref": "U5",
       "bbox": {
-        "x1": -102.41,
+        "x1": -103.425,
         "y1": -145.6755,
-        "x2": 102.41,
-        "y2": 137.793
+        "x2": 103.425,
+        "y2": 144.89
       },
       "pads": [
         {
-          "num": "5",
-          "net": "EE_SDA",
-          "at": [
-            75,
-            102.36
-          ],
-          "width": 23.15,
-          "height": 70.866,
-          "layer": 1,
-          "angle": 0,
-          "shape": "OVAL"
-        },
-        {
-          "num": "6",
-          "net": "EE_SCL",
-          "at": [
-            25,
-            102.36
-          ],
-          "width": 23.15,
-          "height": 70.866,
-          "layer": 1,
-          "angle": 0,
-          "shape": "OVAL"
-        },
-        {
-          "num": "7",
-          "net": "GND",
-          "at": [
-            -25,
-            102.36
-          ],
-          "width": 23.15,
-          "height": 70.866,
-          "layer": 1,
-          "angle": 0,
-          "shape": "OVAL"
-        },
-        {
-          "num": "8",
+          "num": "1",
           "net": "3V3",
           "at": [
             -75,
-            102.36
+            -106.5
           ],
-          "width": 23.15,
-          "height": 70.866,
+          "width": 22.378,
+          "height": 76.78,
+          "layer": 1,
+          "angle": 0,
+          "shape": "OVAL"
+        },
+        {
+          "num": "2",
+          "net": "3V3",
+          "at": [
+            -25,
+            -106.5
+          ],
+          "width": 22.378,
+          "height": 76.78,
+          "layer": 1,
+          "angle": 0,
+          "shape": "OVAL"
+        },
+        {
+          "num": "3",
+          "net": "3V3",
+          "at": [
+            25,
+            -106.5
+          ],
+          "width": 22.378,
+          "height": 76.78,
           "layer": 1,
           "angle": 0,
           "shape": "OVAL"
@@ -12394,240 +12398,65 @@
           "net": "GND",
           "at": [
             75,
-            -102.36
+            -106.5
           ],
-          "width": 23.15,
-          "height": 70.866,
+          "width": 22.378,
+          "height": 76.78,
           "layer": 1,
           "angle": 0,
           "shape": "OVAL"
         },
         {
-          "num": "3",
-          "net": "GND",
+          "num": "8",
+          "net": "3V3",
           "at": [
-            25,
-            -102.36
+            -75,
+            106.5
           ],
-          "width": 23.15,
-          "height": 70.866,
+          "width": 22.378,
+          "height": 76.78,
           "layer": 1,
           "angle": 0,
           "shape": "OVAL"
         },
         {
-          "num": "2",
+          "num": "7",
           "net": "GND",
           "at": [
             -25,
-            -102.36
+            106.5
           ],
-          "width": 23.15,
-          "height": 70.866,
+          "width": 22.378,
+          "height": 76.78,
           "layer": 1,
           "angle": 0,
           "shape": "OVAL"
         },
         {
-          "num": "1",
-          "net": "GND",
+          "num": "6",
+          "net": "I2C_SCL",
           "at": [
-            -75,
-            -102.36
+            25,
+            106.5
           ],
-          "width": 23.15,
-          "height": 70.866,
+          "width": 22.378,
+          "height": 76.78,
           "layer": 1,
           "angle": 0,
           "shape": "OVAL"
-        }
-      ]
-    },
-    {
-      "ref": "JP20",
-      "bbox": {
-        "x1": -45,
-        "y1": -95,
-        "x2": 45,
-        "y2": 95
-      },
-      "pads": [
-        {
-          "num": "1",
-          "net": "UIO0",
-          "at": [
-            0,
-            -50
-          ],
-          "width": 60,
-          "height": 60,
-          "hole": {
-            "holeType": "ROUND",
-            "width": 40,
-            "height": 40
-          },
-          "layer": 12,
-          "angle": 0,
-          "shape": "ELLIPSE"
         },
         {
-          "num": "2",
+          "num": "5",
           "net": "I2C_SDA",
           "at": [
-            0,
-            50
+            75,
+            106.5
           ],
-          "width": 60,
-          "height": 60,
-          "hole": {
-            "holeType": "ROUND",
-            "width": 40,
-            "height": 40
-          },
-          "layer": 12,
+          "width": 22.378,
+          "height": 76.78,
+          "layer": 1,
           "angle": 0,
-          "shape": "ELLIPSE"
-        }
-      ]
-    },
-    {
-      "ref": "JP21",
-      "bbox": {
-        "x1": -45,
-        "y1": -95,
-        "x2": 45,
-        "y2": 95
-      },
-      "pads": [
-        {
-          "num": "1",
-          "net": "UIO1",
-          "at": [
-            0,
-            -50
-          ],
-          "width": 60,
-          "height": 60,
-          "hole": {
-            "holeType": "ROUND",
-            "width": 40,
-            "height": 40
-          },
-          "layer": 12,
-          "angle": 0,
-          "shape": "ELLIPSE"
-        },
-        {
-          "num": "2",
-          "net": "I2C_SCL",
-          "at": [
-            0,
-            50
-          ],
-          "width": 60,
-          "height": 60,
-          "hole": {
-            "holeType": "ROUND",
-            "width": 40,
-            "height": 40
-          },
-          "layer": 12,
-          "angle": 0,
-          "shape": "ELLIPSE"
-        }
-      ]
-    },
-    {
-      "ref": "JP22",
-      "bbox": {
-        "x1": -45,
-        "y1": -95,
-        "x2": 45,
-        "y2": 95
-      },
-      "pads": [
-        {
-          "num": "1",
-          "net": "I2C_SDA",
-          "at": [
-            0,
-            -50
-          ],
-          "width": 60,
-          "height": 60,
-          "hole": {
-            "holeType": "ROUND",
-            "width": 40,
-            "height": 40
-          },
-          "layer": 12,
-          "angle": 0,
-          "shape": "ELLIPSE"
-        },
-        {
-          "num": "2",
-          "net": "EE_SDA",
-          "at": [
-            0,
-            50
-          ],
-          "width": 60,
-          "height": 60,
-          "hole": {
-            "holeType": "ROUND",
-            "width": 40,
-            "height": 40
-          },
-          "layer": 12,
-          "angle": 0,
-          "shape": "ELLIPSE"
-        }
-      ]
-    },
-    {
-      "ref": "JP23",
-      "bbox": {
-        "x1": -45,
-        "y1": -95,
-        "x2": 45,
-        "y2": 95
-      },
-      "pads": [
-        {
-          "num": "1",
-          "net": "I2C_SCL",
-          "at": [
-            0,
-            -50
-          ],
-          "width": 60,
-          "height": 60,
-          "hole": {
-            "holeType": "ROUND",
-            "width": 40,
-            "height": 40
-          },
-          "layer": 12,
-          "angle": 0,
-          "shape": "ELLIPSE"
-        },
-        {
-          "num": "2",
-          "net": "EE_SCL",
-          "at": [
-            0,
-            50
-          ],
-          "width": 60,
-          "height": 60,
-          "hole": {
-            "holeType": "ROUND",
-            "width": 40,
-            "height": 40
-          },
-          "layer": 12,
-          "angle": 0,
-          "shape": "ELLIPSE"
+          "shape": "OVAL"
         }
       ]
     },
@@ -12838,100 +12667,6 @@
       ]
     },
     {
-      "ref": "JP24",
-      "bbox": {
-        "x1": -45,
-        "y1": -95,
-        "x2": 45,
-        "y2": 95
-      },
-      "pads": [
-        {
-          "num": "1",
-          "net": "UIO0",
-          "at": [
-            0,
-            -50
-          ],
-          "width": 60,
-          "height": 60,
-          "hole": {
-            "holeType": "ROUND",
-            "width": 40,
-            "height": 40
-          },
-          "layer": 12,
-          "angle": 0,
-          "shape": "ELLIPSE"
-        },
-        {
-          "num": "2",
-          "net": "USB_DM",
-          "at": [
-            0,
-            50
-          ],
-          "width": 60,
-          "height": 60,
-          "hole": {
-            "holeType": "ROUND",
-            "width": 40,
-            "height": 40
-          },
-          "layer": 12,
-          "angle": 0,
-          "shape": "ELLIPSE"
-        }
-      ]
-    },
-    {
-      "ref": "JP25",
-      "bbox": {
-        "x1": -45,
-        "y1": -95,
-        "x2": 45,
-        "y2": 95
-      },
-      "pads": [
-        {
-          "num": "1",
-          "net": "UIO1",
-          "at": [
-            0,
-            -50
-          ],
-          "width": 60,
-          "height": 60,
-          "hole": {
-            "holeType": "ROUND",
-            "width": 40,
-            "height": 40
-          },
-          "layer": 12,
-          "angle": 0,
-          "shape": "ELLIPSE"
-        },
-        {
-          "num": "2",
-          "net": "USB_DP",
-          "at": [
-            0,
-            50
-          ],
-          "width": 60,
-          "height": 60,
-          "hole": {
-            "holeType": "ROUND",
-            "width": 40,
-            "height": 40
-          },
-          "layer": 12,
-          "angle": 0,
-          "shape": "ELLIPSE"
-        }
-      ]
-    },
-    {
       "ref": "R16",
       "bbox": {
         "x1": -70,
@@ -12956,7 +12691,7 @@
         },
         {
           "num": "2",
-          "net": "USB_DM",
+          "net": "USB_PU",
           "at": [
             41,
             0
@@ -13122,7 +12857,7 @@
         },
         {
           "num": "2",
-          "net": "FL_DO",
+          "net": "UI6",
           "at": [
             -25,
             -138.98
@@ -13187,7 +12922,7 @@
         },
         {
           "num": "6",
-          "net": "FL_CLK",
+          "net": "UO3",
           "at": [
             25,
             138.98
@@ -13200,7 +12935,7 @@
         },
         {
           "num": "5",
-          "net": "FL_DI",
+          "net": "UO2",
           "at": [
             75,
             138.98
@@ -13210,194 +12945,6 @@
           "layer": 1,
           "angle": 0,
           "shape": "OVAL"
-        }
-      ]
-    },
-    {
-      "ref": "JP26",
-      "bbox": {
-        "x1": -45,
-        "y1": -95,
-        "x2": 45,
-        "y2": 95
-      },
-      "pads": [
-        {
-          "num": "1",
-          "net": "UO4",
-          "at": [
-            0,
-            -50
-          ],
-          "width": 60,
-          "height": 60,
-          "hole": {
-            "holeType": "ROUND",
-            "width": 40,
-            "height": 40
-          },
-          "layer": 12,
-          "angle": 0,
-          "shape": "ELLIPSE"
-        },
-        {
-          "num": "2",
-          "net": "FL_CS",
-          "at": [
-            0,
-            50
-          ],
-          "width": 60,
-          "height": 60,
-          "hole": {
-            "holeType": "ROUND",
-            "width": 40,
-            "height": 40
-          },
-          "layer": 12,
-          "angle": 0,
-          "shape": "ELLIPSE"
-        }
-      ]
-    },
-    {
-      "ref": "JP27",
-      "bbox": {
-        "x1": -45,
-        "y1": -95,
-        "x2": 45,
-        "y2": 95
-      },
-      "pads": [
-        {
-          "num": "1",
-          "net": "UO3",
-          "at": [
-            0,
-            -50
-          ],
-          "width": 60,
-          "height": 60,
-          "hole": {
-            "holeType": "ROUND",
-            "width": 40,
-            "height": 40
-          },
-          "layer": 12,
-          "angle": 0,
-          "shape": "ELLIPSE"
-        },
-        {
-          "num": "2",
-          "net": "FL_CLK",
-          "at": [
-            0,
-            50
-          ],
-          "width": 60,
-          "height": 60,
-          "hole": {
-            "holeType": "ROUND",
-            "width": 40,
-            "height": 40
-          },
-          "layer": 12,
-          "angle": 0,
-          "shape": "ELLIPSE"
-        }
-      ]
-    },
-    {
-      "ref": "JP28",
-      "bbox": {
-        "x1": -45,
-        "y1": -95,
-        "x2": 45,
-        "y2": 95
-      },
-      "pads": [
-        {
-          "num": "1",
-          "net": "UO2",
-          "at": [
-            0,
-            -50
-          ],
-          "width": 60,
-          "height": 60,
-          "hole": {
-            "holeType": "ROUND",
-            "width": 40,
-            "height": 40
-          },
-          "layer": 12,
-          "angle": 0,
-          "shape": "ELLIPSE"
-        },
-        {
-          "num": "2",
-          "net": "FL_DI",
-          "at": [
-            0,
-            50
-          ],
-          "width": 60,
-          "height": 60,
-          "hole": {
-            "holeType": "ROUND",
-            "width": 40,
-            "height": 40
-          },
-          "layer": 12,
-          "angle": 0,
-          "shape": "ELLIPSE"
-        }
-      ]
-    },
-    {
-      "ref": "JP29",
-      "bbox": {
-        "x1": -45,
-        "y1": -95,
-        "x2": 45,
-        "y2": 95
-      },
-      "pads": [
-        {
-          "num": "1",
-          "net": "UI6",
-          "at": [
-            0,
-            -50
-          ],
-          "width": 60,
-          "height": 60,
-          "hole": {
-            "holeType": "ROUND",
-            "width": 40,
-            "height": 40
-          },
-          "layer": 12,
-          "angle": 0,
-          "shape": "ELLIPSE"
-        },
-        {
-          "num": "2",
-          "net": "FL_DO",
-          "at": [
-            0,
-            50
-          ],
-          "width": 60,
-          "height": 60,
-          "hole": {
-            "holeType": "ROUND",
-            "width": 40,
-            "height": 40
-          },
-          "layer": 12,
-          "angle": 0,
-          "shape": "ELLIPSE"
         }
       ]
     },
@@ -14512,53 +14059,6 @@
       ]
     },
     {
-      "ref": "JP39",
-      "bbox": {
-        "x1": -45,
-        "y1": -95,
-        "x2": 45,
-        "y2": 95
-      },
-      "pads": [
-        {
-          "num": "1",
-          "net": "UO1",
-          "at": [
-            0,
-            -50
-          ],
-          "width": 60,
-          "height": 60,
-          "hole": {
-            "holeType": "ROUND",
-            "width": 40,
-            "height": 40
-          },
-          "layer": 12,
-          "angle": 0,
-          "shape": "ELLIPSE"
-        },
-        {
-          "num": "2",
-          "net": "IR_IN",
-          "at": [
-            0,
-            50
-          ],
-          "width": 60,
-          "height": 60,
-          "hole": {
-            "holeType": "ROUND",
-            "width": 40,
-            "height": 40
-          },
-          "layer": 12,
-          "angle": 0,
-          "shape": "ELLIPSE"
-        }
-      ]
-    },
-    {
       "ref": "R46",
       "bbox": {
         "x1": -70,
@@ -14584,6 +14084,45 @@
         {
           "num": "2",
           "net": "IR_B",
+          "at": [
+            41,
+            0
+          ],
+          "width": 45,
+          "height": 55,
+          "hole": null,
+          "layer": 1,
+          "angle": 0,
+          "shape": "RECT"
+        }
+      ]
+    },
+    {
+      "ref": "R70",
+      "bbox": {
+        "x1": -70,
+        "y1": -35,
+        "x2": 70,
+        "y2": 35
+      },
+      "pads": [
+        {
+          "num": "1",
+          "net": "IR_B",
+          "at": [
+            -41,
+            0
+          ],
+          "width": 45,
+          "height": 55,
+          "hole": null,
+          "layer": 1,
+          "angle": 0,
+          "shape": "RECT"
+        },
+        {
+          "num": "2",
+          "net": "GND",
           "at": [
             41,
             0
@@ -14774,53 +14313,6 @@
       ]
     },
     {
-      "ref": "JP40",
-      "bbox": {
-        "x1": -45,
-        "y1": -95,
-        "x2": 45,
-        "y2": 95
-      },
-      "pads": [
-        {
-          "num": "1",
-          "net": "UI7",
-          "at": [
-            0,
-            -50
-          ],
-          "width": 60,
-          "height": 60,
-          "hole": {
-            "holeType": "ROUND",
-            "width": 40,
-            "height": 40
-          },
-          "layer": 12,
-          "angle": 0,
-          "shape": "ELLIPSE"
-        },
-        {
-          "num": "2",
-          "net": "IR_OUT",
-          "at": [
-            0,
-            50
-          ],
-          "width": 60,
-          "height": 60,
-          "hole": {
-            "holeType": "ROUND",
-            "width": 40,
-            "height": 40
-          },
-          "layer": 12,
-          "angle": 0,
-          "shape": "ELLIPSE"
-        }
-      ]
-    },
-    {
       "ref": "C9",
       "bbox": {
         "x1": -70,
@@ -14888,7 +14380,7 @@
         },
         {
           "num": "2",
-          "net": "OW_DQ",
+          "net": "UIO6",
           "at": [
             0,
             0
@@ -14925,53 +14417,6 @@
       ]
     },
     {
-      "ref": "JP41",
-      "bbox": {
-        "x1": -45,
-        "y1": -95,
-        "x2": 45,
-        "y2": 95
-      },
-      "pads": [
-        {
-          "num": "1",
-          "net": "UIO6",
-          "at": [
-            0,
-            -50
-          ],
-          "width": 60,
-          "height": 60,
-          "hole": {
-            "holeType": "ROUND",
-            "width": 40,
-            "height": 40
-          },
-          "layer": 12,
-          "angle": 0,
-          "shape": "ELLIPSE"
-        },
-        {
-          "num": "2",
-          "net": "OW_DQ",
-          "at": [
-            0,
-            50
-          ],
-          "width": 60,
-          "height": 60,
-          "hole": {
-            "holeType": "ROUND",
-            "width": 40,
-            "height": 40
-          },
-          "layer": 12,
-          "angle": 0,
-          "shape": "ELLIPSE"
-        }
-      ]
-    },
-    {
       "ref": "R48",
       "bbox": {
         "x1": -70,
@@ -14996,7 +14441,7 @@
         },
         {
           "num": "2",
-          "net": "OW_DQ",
+          "net": "UIO6",
           "at": [
             41,
             0
@@ -15073,7 +14518,7 @@
         },
         {
           "num": "2",
-          "net": "NC",
+          "net": "RGB_OUT",
           "at": [
             -92.52,
             -62.995
@@ -15099,7 +14544,7 @@
         },
         {
           "num": "4",
-          "net": "LED_DIN",
+          "net": "UO6",
           "at": [
             92.52,
             62.995
@@ -15113,49 +14558,41 @@
       ]
     },
     {
-      "ref": "JP42",
+      "ref": "R65",
       "bbox": {
-        "x1": -45,
-        "y1": -95,
-        "x2": 45,
-        "y2": 95
+        "x1": -70,
+        "y1": -35,
+        "x2": 70,
+        "y2": 35
       },
       "pads": [
         {
           "num": "1",
-          "net": "UO6",
+          "net": "RGB_OUT",
           "at": [
-            0,
-            -50
+            -41,
+            0
           ],
-          "width": 60,
-          "height": 60,
-          "hole": {
-            "holeType": "ROUND",
-            "width": 40,
-            "height": 40
-          },
-          "layer": 12,
+          "width": 45,
+          "height": 55,
+          "hole": null,
+          "layer": 1,
           "angle": 0,
-          "shape": "ELLIPSE"
+          "shape": "RECT"
         },
         {
           "num": "2",
-          "net": "LED_DIN",
+          "net": "RGB_BACK",
           "at": [
-            0,
-            50
+            41,
+            0
           ],
-          "width": 60,
-          "height": 60,
-          "hole": {
-            "holeType": "ROUND",
-            "width": 40,
-            "height": 40
-          },
-          "layer": 12,
+          "width": 45,
+          "height": 55,
+          "hole": null,
+          "layer": 1,
           "angle": 0,
-          "shape": "ELLIPSE"
+          "shape": "RECT"
         }
       ]
     },

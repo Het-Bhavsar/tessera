@@ -12,7 +12,7 @@ python3 placement.py; python3 layout.py
 rm -rf board; node -r ./port-dir.js "$S/build.js" --design design.json --dir board --allow-drc
 python3 outline.py board
 cc -O3 -w -o router router.c -lm
-if [ -n "${NEW_ROUTING:-}" ]; then python3 myroute.py - 6 20 2 routing.json 4 2; fi
+if [ -n "${NEW_ROUTING:-}" ]; then python3 myroute.py - 3 10 1 routing.json 4 2; fi
 REUSE=1 python3 myroute.py routed 0 0 0
 python3 exact_drc.py routed 6.9 || true      # GND is joined by the ground fill, checked by gerber_check.py
 python3 silk.py

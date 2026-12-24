@@ -1,6 +1,6 @@
 {
   "version": "2.0.0",
-  "projectId": "211565405c8a5fe0bed3c3dc2d1fd05875e7d93aa089106395e32da49f3b363c",
+  "projectId": "571e8e6ef442ac8c49590032204ba102ebcf40d5c600b5bdd0f854ff422e0c2f",
   "parts": [
     {
       "ref": "A1",
@@ -8,8 +8,8 @@
       "device": "PICO 2 (on sockets)",
       "footprint": "PICO2_SOCKETS_2X20",
       "pins": {
-        "1": "",
-        "2": "",
+        "1": "SEL_LOOP_N",
+        "2": "SEL_I2C_N",
         "3": "GND",
         "4": "P_MOSI",
         "5": "Q_MOSI1",
@@ -17,31 +17,31 @@
         "7": "Q_MOSI3",
         "8": "GND",
         "9": "HOST_MISO",
-        "10": "Q_MISO1",
-        "11": "Q_MISO2",
-        "12": "Q_MISO3",
+        "10": "UO5",
+        "11": "UO6",
+        "12": "UO7",
         "13": "GND",
         "14": "P_SCK",
         "15": "P_CS_N",
-        "16": "",
-        "17": "",
+        "16": "P_UART_TX",
+        "17": "UO7",
         "18": "GND",
-        "19": "",
-        "20": "",
+        "19": "SEL_USB_N",
+        "20": "SEL_CAN_N",
         "21": "I2C_SDA",
         "22": "I2C_SCL",
         "23": "GND",
-        "24": "",
-        "25": "",
+        "24": "SEL_FLASH_N",
+        "25": "SEL_IR_N",
         "26": "PICO_RST_N",
-        "27": "",
+        "27": "RX_485_N",
         "28": "GND",
-        "29": "",
+        "29": "RX_ETH_N",
         "30": "",
-        "31": "",
+        "31": "RGB_BACK",
         "32": "",
         "33": "GND",
-        "34": "",
+        "34": "V_SENSE",
         "35": "",
         "36": "",
         "37": "",
@@ -96,7 +96,7 @@
       "device": "100nF",
       "footprint": "C0805_HAND",
       "pins": {
-        "1": "ETH_TC",
+        "1": "UIO4",
         "2": "ETH_P3"
       }
     },
@@ -171,9 +171,69 @@
       }
     },
     {
+      "ref": "C13",
+      "name": "100nF",
+      "device": "100nF",
+      "footprint": "C0805_HAND",
+      "pins": {
+        "1": "V_SENSE",
+        "2": "GND"
+      }
+    },
+    {
+      "ref": "C14",
+      "name": "100nF",
+      "device": "100nF",
+      "footprint": "C0805_HAND",
+      "pins": {
+        "1": "3V3",
+        "2": "GND"
+      }
+    },
+    {
+      "ref": "C15",
+      "name": "100nF",
+      "device": "100nF",
+      "footprint": "C0805_HAND",
+      "pins": {
+        "1": "3V3",
+        "2": "GND"
+      }
+    },
+    {
+      "ref": "C16",
+      "name": "100nF",
+      "device": "100nF",
+      "footprint": "C0805_HAND",
+      "pins": {
+        "1": "3V3",
+        "2": "GND"
+      }
+    },
+    {
+      "ref": "C17",
+      "name": "100nF",
+      "device": "100nF",
+      "footprint": "C0805_HAND",
+      "pins": {
+        "1": "3V3",
+        "2": "GND"
+      }
+    },
+    {
+      "ref": "C18",
+      "name": "100nF",
+      "device": "100nF",
+      "footprint": "C0805_HAND",
+      "pins": {
+        "1": "3V3",
+        "2": "GND"
+      }
+    },
+    {
       "ref": "D1",
       "name": "={Manufacturer Part}",
-      "device": "USBLC6-2SC6",
+      "device": "USBLC6-2SC6_C7519",
       "footprint": "SOT-23-6_L2.9-W1.6-P0.95-LS2.8-BL",
       "pins": {
         "1": "USB_DM",
@@ -202,14 +262,14 @@
       "footprint": "SOT-23-3_L2.9-W1.6-P1.90-LS2.8-BR",
       "pins": {
         "1": "ETH_P3",
-        "2": "ETH_P6",
+        "2": "UIO5",
         "3": "GND"
       }
     },
     {
       "ref": "D4",
       "name": "={Manufacturer Part}",
-      "device": "SRV05-4",
+      "device": "SRV05-4.TCT_C13612",
       "footprint": "SOT-23-6_L2.9-W1.6-P0.95-LS2.8-BR",
       "pins": {
         "1": "UO1",
@@ -223,7 +283,7 @@
     {
       "ref": "D5",
       "name": "={Manufacturer Part}",
-      "device": "SRV05-4",
+      "device": "SRV05-4.TCT_C13612",
       "footprint": "SOT-23-6_L2.9-W1.6-P0.95-LS2.8-BR",
       "pins": {
         "1": "UO4",
@@ -237,7 +297,7 @@
     {
       "ref": "D6",
       "name": "={Manufacturer Part}",
-      "device": "SRV05-4",
+      "device": "SRV05-4.TCT_C13612",
       "footprint": "SOT-23-6_L2.9-W1.6-P0.95-LS2.8-BR",
       "pins": {
         "1": "UO6",
@@ -251,7 +311,7 @@
     {
       "ref": "D7",
       "name": "={Manufacturer Part}",
-      "device": "SRV05-4",
+      "device": "SRV05-4.TCT_C13612",
       "footprint": "SOT-23-6_L2.9-W1.6-P0.95-LS2.8-BR",
       "pins": {
         "1": "UIO3",
@@ -265,7 +325,7 @@
     {
       "ref": "D8",
       "name": "={Manufacturer Part}",
-      "device": "SRV05-4",
+      "device": "SRV05-4.TCT_C13612",
       "footprint": "SOT-23-6_L2.9-W1.6-P0.95-LS2.8-BR",
       "pins": {
         "1": "UIO2",
@@ -293,9 +353,9 @@
       "footprint": "LED-SMD_4P-L5.0-W5.0-TL-A",
       "pins": {
         "1": "3V3",
-        "2": "",
+        "2": "RGB_OUT",
         "3": "GND",
-        "4": "LED_DIN"
+        "4": "UO6"
       }
     },
     {
@@ -432,45 +492,12 @@
         "2": "UO2",
         "3": "UO3",
         "4": "UO4",
-        "5": "LA_D4",
+        "5": "UO5",
         "6": "UIO0",
         "7": "LA_D6",
         "8": "UO6",
         "9": "GND",
         "10": "GND"
-      }
-    },
-    {
-      "ref": "J4",
-      "name": "CP2102: RXD TXD GND",
-      "device": "CP2102: RXD TXD GND",
-      "footprint": "HDR-3_L7.4-W2.3-P2.54",
-      "pins": {
-        "1": "CP_RXD",
-        "2": "CP_TXD",
-        "3": "GND"
-      }
-    },
-    {
-      "ref": "J5",
-      "name": "={Manufacturer Part}",
-      "device": "KF128-5.08-3P-AA",
-      "footprint": "CONN-TH_3P-P5.08_KF128-5.08-3P",
-      "pins": {
-        "1": "CANH",
-        "2": "CANL",
-        "3": "GND"
-      }
-    },
-    {
-      "ref": "J6",
-      "name": "={Manufacturer Part}",
-      "device": "KF128-5.08-3P-AA",
-      "footprint": "CONN-TH_3P-P5.08_KF128-5.08-3P",
-      "pins": {
-        "1": "RS485_A",
-        "2": "RS485_B",
-        "3": "GND"
       }
     },
     {
@@ -484,7 +511,7 @@
         "3": "ETH_P3",
         "4": "",
         "5": "",
-        "6": "ETH_P6",
+        "6": "UIO5",
         "7": "",
         "8": "",
         "9": "",
@@ -510,431 +537,6 @@
       }
     },
     {
-      "ref": "JP1",
-      "name": "RESET FROM PICO",
-      "device": "RESET FROM PICO",
-      "footprint": "HDR-2_L4.8-W2.3-P2.54",
-      "pins": {
-        "1": "FPGA_RST_N",
-        "2": "RST_J"
-      }
-    },
-    {
-      "ref": "JP2",
-      "name": "LOOP UO1-UI3",
-      "device": "LOOP UO1-UI3",
-      "footprint": "HDR-2_L4.8-W2.3-P2.54",
-      "pins": {
-        "1": "UO1",
-        "2": "UI3"
-      }
-    },
-    {
-      "ref": "JP3",
-      "name": "LOOP UO2-UI4",
-      "device": "LOOP UO2-UI4",
-      "footprint": "HDR-2_L4.8-W2.3-P2.54",
-      "pins": {
-        "1": "UO2",
-        "2": "UI4"
-      }
-    },
-    {
-      "ref": "JP4",
-      "name": "D4 = UO5 / UO6",
-      "device": "D4 = UO5 / UO6",
-      "footprint": "HDR-3_L7.4-W2.3-P2.54",
-      "pins": {
-        "1": "UO5",
-        "2": "LA_D4",
-        "3": "UO6"
-      }
-    },
-    {
-      "ref": "JP5",
-      "name": "D6 = UIO1 / CANL",
-      "device": "D6 = UIO1 / CANL",
-      "footprint": "HDR-3_L7.4-W2.3-P2.54",
-      "pins": {
-        "1": "UIO1",
-        "2": "LA_D6",
-        "3": "CANL"
-      }
-    },
-    {
-      "ref": "JP6",
-      "name": "CP2102 RXD",
-      "device": "CP2102 RXD",
-      "footprint": "HDR-2_L4.8-W2.3-P2.54",
-      "pins": {
-        "1": "UO7",
-        "2": "CP_RXD"
-      }
-    },
-    {
-      "ref": "JP7",
-      "name": "CP2102 TXD",
-      "device": "CP2102 TXD",
-      "footprint": "HDR-2_L4.8-W2.3-P2.54",
-      "pins": {
-        "1": "UI3",
-        "2": "CP_TXD"
-      }
-    },
-    {
-      "ref": "JP8",
-      "name": "CANA TXD",
-      "device": "CANA TXD",
-      "footprint": "HDR-2_L4.8-W2.3-P2.54",
-      "pins": {
-        "1": "UIO7",
-        "2": "CANA_TXD"
-      }
-    },
-    {
-      "ref": "JP9",
-      "name": "CANA RXD",
-      "device": "CANA RXD",
-      "footprint": "HDR-2_L4.8-W2.3-P2.54",
-      "pins": {
-        "1": "UIO5",
-        "2": "CANA_RXD"
-      }
-    },
-    {
-      "ref": "JP10",
-      "name": "CANB TXD",
-      "device": "CANB TXD",
-      "footprint": "HDR-2_L4.8-W2.3-P2.54",
-      "pins": {
-        "1": "UIO2",
-        "2": "CANB_TXD"
-      }
-    },
-    {
-      "ref": "JP11",
-      "name": "CANB RXD",
-      "device": "CANB RXD",
-      "footprint": "HDR-2_L4.8-W2.3-P2.54",
-      "pins": {
-        "1": "UIO1",
-        "2": "CANB_RXD"
-      }
-    },
-    {
-      "ref": "JP12",
-      "name": "RS-485 RO",
-      "device": "RS-485 RO",
-      "footprint": "HDR-2_L4.8-W2.3-P2.54",
-      "pins": {
-        "1": "UI5",
-        "2": "RS_RO"
-      }
-    },
-    {
-      "ref": "JP13",
-      "name": "RS-485 DI",
-      "device": "RS-485 DI",
-      "footprint": "HDR-2_L4.8-W2.3-P2.54",
-      "pins": {
-        "1": "UO1",
-        "2": "RS_DI"
-      }
-    },
-    {
-      "ref": "JP14",
-      "name": "DE = ALWAYS / UIO3",
-      "device": "DE = ALWAYS / UIO3",
-      "footprint": "HDR-3_L7.4-W2.3-P2.54",
-      "pins": {
-        "1": "3V3",
-        "2": "RS_DE",
-        "3": "UIO3"
-      }
-    },
-    {
-      "ref": "JP15",
-      "name": "RECEIVER RO",
-      "device": "RECEIVER RO",
-      "footprint": "HDR-2_L4.8-W2.3-P2.54",
-      "pins": {
-        "1": "UI4",
-        "2": "RCV_RO"
-      }
-    },
-    {
-      "ref": "JP16",
-      "name": "A = RS-485 / ETH",
-      "device": "A = RS-485 / ETH",
-      "footprint": "HDR-3_L7.4-W2.3-P2.54",
-      "pins": {
-        "1": "RS485_A",
-        "2": "RCV_A",
-        "3": "ETH_P1"
-      }
-    },
-    {
-      "ref": "JP17",
-      "name": "B = RS-485 / ETH",
-      "device": "B = RS-485 / ETH",
-      "footprint": "HDR-3_L7.4-W2.3-P2.54",
-      "pins": {
-        "1": "RS485_B",
-        "2": "RCV_B",
-        "3": "ETH_P2"
-      }
-    },
-    {
-      "ref": "JP18",
-      "name": "ETH TD+",
-      "device": "ETH TD+",
-      "footprint": "HDR-2_L4.8-W2.3-P2.54",
-      "pins": {
-        "1": "UIO4",
-        "2": "ETH_TC"
-      }
-    },
-    {
-      "ref": "JP19",
-      "name": "ETH TD-",
-      "device": "ETH TD-",
-      "footprint": "HDR-2_L4.8-W2.3-P2.54",
-      "pins": {
-        "1": "UIO5",
-        "2": "ETH_P6"
-      }
-    },
-    {
-      "ref": "JP20",
-      "name": "I2C SDA",
-      "device": "I2C SDA",
-      "footprint": "HDR-2_L4.8-W2.3-P2.54",
-      "pins": {
-        "1": "UIO0",
-        "2": "I2C_SDA"
-      }
-    },
-    {
-      "ref": "JP21",
-      "name": "I2C SCL",
-      "device": "I2C SCL",
-      "footprint": "HDR-2_L4.8-W2.3-P2.54",
-      "pins": {
-        "1": "UIO1",
-        "2": "I2C_SCL"
-      }
-    },
-    {
-      "ref": "JP22",
-      "name": "24C02 SDA",
-      "device": "24C02 SDA",
-      "footprint": "HDR-2_L4.8-W2.3-P2.54",
-      "pins": {
-        "1": "I2C_SDA",
-        "2": "EE_SDA"
-      }
-    },
-    {
-      "ref": "JP23",
-      "name": "24C02 SCL",
-      "device": "24C02 SCL",
-      "footprint": "HDR-2_L4.8-W2.3-P2.54",
-      "pins": {
-        "1": "I2C_SCL",
-        "2": "EE_SCL"
-      }
-    },
-    {
-      "ref": "JP24",
-      "name": "USB D-",
-      "device": "USB D-",
-      "footprint": "HDR-2_L4.8-W2.3-P2.54",
-      "pins": {
-        "1": "UIO0",
-        "2": "USB_DM"
-      }
-    },
-    {
-      "ref": "JP25",
-      "name": "USB D+",
-      "device": "USB D+",
-      "footprint": "HDR-2_L4.8-W2.3-P2.54",
-      "pins": {
-        "1": "UIO1",
-        "2": "USB_DP"
-      }
-    },
-    {
-      "ref": "JP26",
-      "name": "FLASH CS",
-      "device": "FLASH CS",
-      "footprint": "HDR-2_L4.8-W2.3-P2.54",
-      "pins": {
-        "1": "UO4",
-        "2": "FL_CS"
-      }
-    },
-    {
-      "ref": "JP27",
-      "name": "FLASH CLK",
-      "device": "FLASH CLK",
-      "footprint": "HDR-2_L4.8-W2.3-P2.54",
-      "pins": {
-        "1": "UO3",
-        "2": "FL_CLK"
-      }
-    },
-    {
-      "ref": "JP28",
-      "name": "FLASH DI",
-      "device": "FLASH DI",
-      "footprint": "HDR-2_L4.8-W2.3-P2.54",
-      "pins": {
-        "1": "UO2",
-        "2": "FL_DI"
-      }
-    },
-    {
-      "ref": "JP29",
-      "name": "FLASH DO",
-      "device": "FLASH DO",
-      "footprint": "HDR-2_L4.8-W2.3-P2.54",
-      "pins": {
-        "1": "UI6",
-        "2": "FL_DO"
-      }
-    },
-    {
-      "ref": "JP30",
-      "name": "120R ON",
-      "device": "120R ON",
-      "footprint": "HDR-2_L4.8-W2.3-P2.54",
-      "pins": {
-        "1": "CANA_TERM",
-        "2": "CANL"
-      }
-    },
-    {
-      "ref": "JP31",
-      "name": "120R ON",
-      "device": "120R ON",
-      "footprint": "HDR-2_L4.8-W2.3-P2.54",
-      "pins": {
-        "1": "CANB_TERM",
-        "2": "CANL"
-      }
-    },
-    {
-      "ref": "JP32",
-      "name": "120R ON",
-      "device": "120R ON",
-      "footprint": "HDR-2_L4.8-W2.3-P2.54",
-      "pins": {
-        "1": "RS_TERM",
-        "2": "RS485_B"
-      }
-    },
-    {
-      "ref": "JP33",
-      "name": "4-LANE MOSI1",
-      "device": "4-LANE MOSI1",
-      "footprint": "HDR-2_L4.8-W2.3-P2.54",
-      "pins": {
-        "1": "UI5",
-        "2": "Q_MOSI1"
-      }
-    },
-    {
-      "ref": "JP34",
-      "name": "4-LANE MOSI2",
-      "device": "4-LANE MOSI2",
-      "footprint": "HDR-2_L4.8-W2.3-P2.54",
-      "pins": {
-        "1": "UI6",
-        "2": "Q_MOSI2"
-      }
-    },
-    {
-      "ref": "JP35",
-      "name": "4-LANE MOSI3",
-      "device": "4-LANE MOSI3",
-      "footprint": "HDR-2_L4.8-W2.3-P2.54",
-      "pins": {
-        "1": "UI7",
-        "2": "Q_MOSI3"
-      }
-    },
-    {
-      "ref": "JP36",
-      "name": "4-LANE MISO1",
-      "device": "4-LANE MISO1",
-      "footprint": "HDR-2_L4.8-W2.3-P2.54",
-      "pins": {
-        "1": "UO5",
-        "2": "Q_MISO1"
-      }
-    },
-    {
-      "ref": "JP37",
-      "name": "4-LANE MISO2",
-      "device": "4-LANE MISO2",
-      "footprint": "HDR-2_L4.8-W2.3-P2.54",
-      "pins": {
-        "1": "UO6",
-        "2": "Q_MISO2"
-      }
-    },
-    {
-      "ref": "JP38",
-      "name": "4-LANE MISO3",
-      "device": "4-LANE MISO3",
-      "footprint": "HDR-2_L4.8-W2.3-P2.54",
-      "pins": {
-        "1": "UO7",
-        "2": "Q_MISO3"
-      }
-    },
-    {
-      "ref": "JP39",
-      "name": "IR LED",
-      "device": "IR LED",
-      "footprint": "HDR-2_L4.8-W2.3-P2.54",
-      "pins": {
-        "1": "UO1",
-        "2": "IR_IN"
-      }
-    },
-    {
-      "ref": "JP40",
-      "name": "IR RECEIVER",
-      "device": "IR RECEIVER",
-      "footprint": "HDR-2_L4.8-W2.3-P2.54",
-      "pins": {
-        "1": "UI7",
-        "2": "IR_OUT"
-      }
-    },
-    {
-      "ref": "JP41",
-      "name": "1-WIRE",
-      "device": "1-WIRE",
-      "footprint": "HDR-2_L4.8-W2.3-P2.54",
-      "pins": {
-        "1": "UIO6",
-        "2": "OW_DQ"
-      }
-    },
-    {
-      "ref": "JP42",
-      "name": "RGB LED",
-      "device": "RGB LED",
-      "footprint": "HDR-2_L4.8-W2.3-P2.54",
-      "pins": {
-        "1": "UO6",
-        "2": "LED_DIN"
-      }
-    },
-    {
       "ref": "Q1",
       "name": "={Manufacturer Part}",
       "device": "MMBT3904",
@@ -952,17 +554,7 @@
       "footprint": "R0805_HAND",
       "pins": {
         "1": "CANH",
-        "2": "CANA_TERM"
-      }
-    },
-    {
-      "ref": "R2",
-      "name": "0R",
-      "device": "0R",
-      "footprint": "R0805_HAND",
-      "pins": {
-        "1": "CANA_RS",
-        "2": "GND"
+        "2": "CANL"
       }
     },
     {
@@ -972,26 +564,16 @@
       "footprint": "R0805_HAND",
       "pins": {
         "1": "CANH",
-        "2": "CANB_TERM"
-      }
-    },
-    {
-      "ref": "R4",
-      "name": "0R",
-      "device": "0R",
-      "footprint": "R0805_HAND",
-      "pins": {
-        "1": "CANB_RS",
-        "2": "GND"
+        "2": "CANL"
       }
     },
     {
       "ref": "R5",
-      "name": "10k",
-      "device": "10k",
+      "name": "4.7k",
+      "device": "4.7k",
       "footprint": "R0805_HAND",
       "pins": {
-        "1": "RS_DE",
+        "1": "UIO3",
         "2": "GND"
       }
     },
@@ -1002,7 +584,7 @@
       "footprint": "R0805_HAND",
       "pins": {
         "1": "RS485_A",
-        "2": "RS_TERM"
+        "2": "RS485_B"
       }
     },
     {
@@ -1062,7 +644,7 @@
       "footprint": "R0805_HAND",
       "pins": {
         "1": "3V3",
-        "2": "USB_DM"
+        "2": "USB_PU"
       }
     },
     {
@@ -1331,7 +913,7 @@
       "device": "1k",
       "footprint": "R0805_HAND",
       "pins": {
-        "1": "RST_J",
+        "1": "FPGA_RST_N",
         "2": "PICO_RST_N"
       }
     },
@@ -1362,7 +944,217 @@
       "footprint": "R0805_HAND",
       "pins": {
         "1": "3V3",
-        "2": "OW_DQ"
+        "2": "UIO6"
+      }
+    },
+    {
+      "ref": "R50",
+      "name": "10k",
+      "device": "10k",
+      "footprint": "R0805_HAND",
+      "pins": {
+        "1": "3V3",
+        "2": "SEL_LOOP_N"
+      }
+    },
+    {
+      "ref": "R51",
+      "name": "10k",
+      "device": "10k",
+      "footprint": "R0805_HAND",
+      "pins": {
+        "1": "3V3",
+        "2": "SEL_I2C_N"
+      }
+    },
+    {
+      "ref": "R52",
+      "name": "10k",
+      "device": "10k",
+      "footprint": "R0805_HAND",
+      "pins": {
+        "1": "3V3",
+        "2": "SEL_USB_N"
+      }
+    },
+    {
+      "ref": "R53",
+      "name": "10k",
+      "device": "10k",
+      "footprint": "R0805_HAND",
+      "pins": {
+        "1": "3V3",
+        "2": "SEL_CAN_N"
+      }
+    },
+    {
+      "ref": "R54",
+      "name": "10k",
+      "device": "10k",
+      "footprint": "R0805_HAND",
+      "pins": {
+        "1": "3V3",
+        "2": "SEL_FLASH_N"
+      }
+    },
+    {
+      "ref": "R55",
+      "name": "10k",
+      "device": "10k",
+      "footprint": "R0805_HAND",
+      "pins": {
+        "1": "3V3",
+        "2": "SEL_IR_N"
+      }
+    },
+    {
+      "ref": "R56",
+      "name": "10k",
+      "device": "10k",
+      "footprint": "R0805_HAND",
+      "pins": {
+        "1": "3V3",
+        "2": "RX_485_N"
+      }
+    },
+    {
+      "ref": "R57",
+      "name": "10k",
+      "device": "10k",
+      "footprint": "R0805_HAND",
+      "pins": {
+        "1": "3V3",
+        "2": "RX_ETH_N"
+      }
+    },
+    {
+      "ref": "R58",
+      "name": "100k",
+      "device": "100k",
+      "footprint": "R0805_HAND",
+      "pins": {
+        "1": "3V3",
+        "2": "UI3"
+      }
+    },
+    {
+      "ref": "R59",
+      "name": "100k",
+      "device": "100k",
+      "footprint": "R0805_HAND",
+      "pins": {
+        "1": "3V3",
+        "2": "UI4"
+      }
+    },
+    {
+      "ref": "R60",
+      "name": "100k",
+      "device": "100k",
+      "footprint": "R0805_HAND",
+      "pins": {
+        "1": "3V3",
+        "2": "UI5"
+      }
+    },
+    {
+      "ref": "R61",
+      "name": "100k",
+      "device": "100k",
+      "footprint": "R0805_HAND",
+      "pins": {
+        "1": "3V3",
+        "2": "UI6"
+      }
+    },
+    {
+      "ref": "R62",
+      "name": "100k",
+      "device": "100k",
+      "footprint": "R0805_HAND",
+      "pins": {
+        "1": "3V3",
+        "2": "UI7"
+      }
+    },
+    {
+      "ref": "R63",
+      "name": "100k",
+      "device": "100k",
+      "footprint": "R0805_HAND",
+      "pins": {
+        "1": "3V3",
+        "2": "V_SENSE"
+      }
+    },
+    {
+      "ref": "R64",
+      "name": "100k",
+      "device": "100k",
+      "footprint": "R0805_HAND",
+      "pins": {
+        "1": "V_SENSE",
+        "2": "GND"
+      }
+    },
+    {
+      "ref": "R65",
+      "name": "10k",
+      "device": "10k",
+      "footprint": "R0805_HAND",
+      "pins": {
+        "1": "RGB_OUT",
+        "2": "RGB_BACK"
+      }
+    },
+    {
+      "ref": "R66",
+      "name": "1k",
+      "device": "1k",
+      "footprint": "R0805_HAND",
+      "pins": {
+        "1": "UI3",
+        "2": "P_UART_TX"
+      }
+    },
+    {
+      "ref": "R67",
+      "name": "100R",
+      "device": "100R",
+      "footprint": "R0805_HAND",
+      "pins": {
+        "1": "UI5",
+        "2": "Q_MOSI1"
+      }
+    },
+    {
+      "ref": "R68",
+      "name": "100R",
+      "device": "100R",
+      "footprint": "R0805_HAND",
+      "pins": {
+        "1": "UI6",
+        "2": "Q_MOSI2"
+      }
+    },
+    {
+      "ref": "R69",
+      "name": "100R",
+      "device": "100R",
+      "footprint": "R0805_HAND",
+      "pins": {
+        "1": "UI7",
+        "2": "Q_MOSI3"
+      }
+    },
+    {
+      "ref": "R70",
+      "name": "10k",
+      "device": "10k",
+      "footprint": "R0805_HAND",
+      "pins": {
+        "1": "IR_B",
+        "2": "GND"
       }
     },
     {
@@ -1410,14 +1202,14 @@
       "device": "SN65HVD230DR",
       "footprint": "SOIC-8_L4.9-W3.9-P1.27-LS6.0-BL",
       "pins": {
-        "1": "CANA_TXD",
+        "1": "UIO7",
         "2": "GND",
         "3": "3V3",
         "4": "CANA_RXD",
         "5": "",
         "6": "CANL",
         "7": "CANH",
-        "8": "CANA_RS"
+        "8": "GND"
       }
     },
     {
@@ -1426,14 +1218,14 @@
       "device": "SN65HVD230DR",
       "footprint": "SOIC-8_L4.9-W3.9-P1.27-LS6.0-BL",
       "pins": {
-        "1": "CANB_TXD",
+        "1": "UIO2",
         "2": "GND",
         "3": "3V3",
         "4": "CANB_RXD",
         "5": "",
         "6": "CANL",
         "7": "CANH",
-        "8": "CANB_RS"
+        "8": "GND"
       }
     },
     {
@@ -1442,10 +1234,10 @@
       "device": "MAX3485ESA+T",
       "footprint": "SOIC-8_L4.9-W3.9-P1.27-LS6.0-BL",
       "pins": {
-        "1": "RS_RO",
-        "2": "RS_DE",
-        "3": "RS_DE",
-        "4": "RS_DI",
+        "1": "UI5",
+        "2": "RX_485_N",
+        "3": "UIO3",
+        "4": "UO1",
         "5": "GND",
         "6": "RS485_A",
         "7": "RS485_B",
@@ -1458,28 +1250,28 @@
       "device": "MAX3485ESA+T",
       "footprint": "SOIC-8_L4.9-W3.9-P1.27-LS6.0-BL",
       "pins": {
-        "1": "RCV_RO",
-        "2": "GND",
+        "1": "UI4",
+        "2": "RX_ETH_N",
         "3": "GND",
         "4": "GND",
         "5": "GND",
-        "6": "RCV_A",
-        "7": "RCV_B",
+        "6": "ETH_P1",
+        "7": "ETH_P2",
         "8": "3V3"
       }
     },
     {
       "ref": "U5",
       "name": "={Manufacturer Part}",
-      "device": "AT24C02C-SSHM-B",
-      "footprint": "SOIC-8_L4.9-W3.9-P1.27-LS6.0-BL",
+      "device": "AT24C02C-SSHM-T",
+      "footprint": "SOIC-8_L5.0-W4.0-P1.27-LS6.0-BL",
       "pins": {
-        "1": "GND",
-        "2": "GND",
-        "3": "GND",
+        "1": "3V3",
+        "2": "3V3",
+        "3": "3V3",
         "4": "GND",
-        "5": "EE_SDA",
-        "6": "EE_SCL",
+        "5": "I2C_SDA",
+        "6": "I2C_SCL",
         "7": "GND",
         "8": "3V3"
       }
@@ -1487,15 +1279,15 @@
     {
       "ref": "U6",
       "name": "={Manufacturer Part}",
-      "device": "W25Q32JVSSIQ",
+      "device": "W25Q128JVSIQ",
       "footprint": "SOIC-8_L5.3-W5.3-P1.27-LS8.0-BL",
       "pins": {
         "1": "FL_CS",
-        "2": "FL_DO",
+        "2": "UI6",
         "3": "3V3",
         "4": "GND",
-        "5": "FL_DI",
-        "6": "FL_CLK",
+        "5": "UO2",
+        "6": "UO3",
         "7": "3V3",
         "8": "3V3"
       }
@@ -1518,8 +1310,104 @@
       "footprint": "TO92_WIDE",
       "pins": {
         "1": "GND",
-        "2": "OW_DQ",
+        "2": "UIO6",
         "3": "3V3"
+      }
+    },
+    {
+      "ref": "U9",
+      "name": "={Manufacturer Part}",
+      "device": "MAX3485ESA+T",
+      "footprint": "SOIC-8_L4.9-W3.9-P1.27-LS6.0-BL",
+      "pins": {
+        "1": "UI4",
+        "2": "RX_485_N",
+        "3": "GND",
+        "4": "GND",
+        "5": "GND",
+        "6": "RS485_A",
+        "7": "RS485_B",
+        "8": "3V3"
+      }
+    },
+    {
+      "ref": "U10",
+      "name": "={Manufacturer Part}",
+      "device": "74CBTLV3125PW,118",
+      "footprint": "TSSOP-14_L5.0-W4.4-P0.65-LS6.4-BL",
+      "pins": {
+        "1": "SEL_LOOP_N",
+        "2": "UO1",
+        "3": "UI3",
+        "4": "SEL_LOOP_N",
+        "5": "UO2",
+        "6": "UI4",
+        "7": "GND",
+        "8": "IR_IN",
+        "9": "UO1",
+        "10": "SEL_IR_N",
+        "11": "UI7",
+        "12": "IR_OUT",
+        "13": "SEL_IR_N",
+        "14": "3V3"
+      }
+    },
+    {
+      "ref": "U11",
+      "name": "={Manufacturer Part}",
+      "device": "74CBTLV3125PW,118",
+      "footprint": "TSSOP-14_L5.0-W4.4-P0.65-LS6.4-BL",
+      "pins": {
+        "1": "SEL_I2C_N",
+        "2": "UIO0",
+        "3": "I2C_SDA",
+        "4": "SEL_I2C_N",
+        "5": "UIO1",
+        "6": "I2C_SCL",
+        "7": "GND",
+        "8": "UIO1",
+        "9": "CANB_RXD",
+        "10": "SEL_CAN_N",
+        "11": "UIO5",
+        "12": "CANA_RXD",
+        "13": "SEL_CAN_N",
+        "14": "3V3"
+      }
+    },
+    {
+      "ref": "U12",
+      "name": "={Manufacturer Part}",
+      "device": "74CBTLV3125PW,118",
+      "footprint": "TSSOP-14_L5.0-W4.4-P0.65-LS6.4-BL",
+      "pins": {
+        "1": "SEL_USB_N",
+        "2": "UIO0",
+        "3": "USB_DM",
+        "4": "SEL_USB_N",
+        "5": "UIO1",
+        "6": "USB_DP",
+        "7": "GND",
+        "8": "USB_DM",
+        "9": "USB_PU",
+        "10": "SEL_USB_N",
+        "11": "FL_CS",
+        "12": "UO4",
+        "13": "SEL_FLASH_N",
+        "14": "3V3"
+      }
+    },
+    {
+      "ref": "U13",
+      "name": "={Manufacturer Part}",
+      "device": "SN74LVC1G3157DBVR",
+      "footprint": "SOT-23-6_L2.9-W1.6-P0.95-LS2.8-BR",
+      "pins": {
+        "1": "UIO1",
+        "2": "GND",
+        "3": "CANL",
+        "4": "LA_D6",
+        "5": "3V3",
+        "6": "SEL_CAN_N"
       }
     }
   ],
@@ -1529,6 +1417,11 @@
       "C10.1",
       "C11.1",
       "C12.1",
+      "C14.1",
+      "C15.1",
+      "C16.1",
+      "C17.1",
+      "C18.1",
       "C2.1",
       "C3.1",
       "C4.1",
@@ -1549,134 +1442,92 @@
       "J1.40",
       "J2.23",
       "J2.3",
-      "JP14.1",
       "R12.1",
       "R13.1",
       "R16.1",
       "R18.1",
       "R47.1",
       "R48.1",
+      "R50.1",
+      "R51.1",
+      "R52.1",
+      "R53.1",
+      "R54.1",
+      "R55.1",
+      "R56.1",
+      "R57.1",
+      "R58.1",
+      "R59.1",
+      "R60.1",
+      "R61.1",
+      "R62.1",
+      "R63.1",
       "R7.1",
       "U1.3",
+      "U10.14",
+      "U11.14",
+      "U12.14",
+      "U13.5",
       "U2.3",
       "U3.8",
       "U4.8",
+      "U5.1",
+      "U5.2",
+      "U5.3",
       "U5.8",
       "U6.3",
       "U6.7",
       "U6.8",
       "U7.3",
-      "U8.3"
-    ],
-    "CANA_RS": [
-      "R2.1",
-      "U1.8"
+      "U8.3",
+      "U9.8"
     ],
     "CANA_RXD": [
-      "JP9.2",
-      "U1.4"
-    ],
-    "CANA_TERM": [
-      "JP30.1",
-      "R1.2"
-    ],
-    "CANA_TXD": [
-      "JP8.2",
-      "U1.1"
-    ],
-    "CANB_RS": [
-      "R4.1",
-      "U2.8"
+      "U1.4",
+      "U11.12"
     ],
     "CANB_RXD": [
-      "JP11.2",
+      "U11.9",
       "U2.4"
     ],
-    "CANB_TERM": [
-      "JP31.1",
-      "R3.2"
-    ],
-    "CANB_TXD": [
-      "JP10.2",
-      "U2.1"
-    ],
     "CANH": [
-      "J5.1",
       "R1.1",
       "R3.1",
       "U1.7",
       "U2.7"
     ],
     "CANL": [
-      "J5.2",
-      "JP30.2",
-      "JP31.2",
-      "JP5.3",
+      "R1.2",
+      "R3.2",
       "U1.6",
+      "U13.3",
       "U2.6"
-    ],
-    "CP_RXD": [
-      "J4.1",
-      "JP6.2"
-    ],
-    "CP_TXD": [
-      "J4.2",
-      "JP7.2"
-    ],
-    "EE_SCL": [
-      "JP23.2",
-      "U5.6"
-    ],
-    "EE_SDA": [
-      "JP22.2",
-      "U5.5"
     ],
     "ETH_P1": [
       "D2.1",
       "J7.1",
-      "JP16.3",
-      "R11.1"
+      "R11.1",
+      "U4.6"
     ],
     "ETH_P2": [
       "D2.2",
       "J7.2",
-      "JP17.3",
-      "R11.2"
+      "R11.2",
+      "U4.7"
     ],
     "ETH_P3": [
       "C5.2",
       "D3.1",
       "J7.3"
     ],
-    "ETH_P6": [
-      "D3.2",
-      "J7.6",
-      "JP19.2"
-    ],
-    "ETH_TC": [
-      "C5.1",
-      "JP18.2"
-    ],
-    "FL_CLK": [
-      "JP27.2",
-      "U6.6"
-    ],
     "FL_CS": [
-      "JP26.2",
       "R18.2",
+      "U12.11",
       "U6.1"
-    ],
-    "FL_DI": [
-      "JP28.2",
-      "U6.5"
-    ],
-    "FL_DO": [
-      "JP29.2",
-      "U6.2"
     ],
     "FPGA_RST_N": [
       "J1.23",
-      "JP1.1",
+      "R45.1",
       "SW1.1"
     ],
     "F_HOST_MISO": [
@@ -1776,6 +1627,12 @@
       "C10.2",
       "C11.2",
       "C12.2",
+      "C13.2",
+      "C14.2",
+      "C15.2",
+      "C16.2",
+      "C17.2",
+      "C18.2",
       "C2.2",
       "C3.2",
       "C4.2",
@@ -1813,37 +1670,39 @@
       "J2.6",
       "J3.10",
       "J3.9",
-      "J4.3",
-      "J5.3",
-      "J6.3",
       "J8.4",
       "J8.5",
       "J8.6",
       "Q1.2",
       "R17.2",
-      "R2.2",
-      "R4.2",
       "R5.2",
+      "R64.2",
+      "R70.2",
       "R8.2",
       "SW1.4",
       "TP1.1",
       "TP2.1",
       "TP3.1",
       "U1.2",
+      "U1.8",
+      "U10.7",
+      "U11.7",
+      "U12.7",
+      "U13.2",
       "U2.2",
+      "U2.8",
       "U3.5",
-      "U4.2",
       "U4.3",
       "U4.4",
       "U4.5",
-      "U5.1",
-      "U5.2",
-      "U5.3",
       "U5.4",
       "U5.7",
       "U6.4",
       "U7.2",
-      "U8.1"
+      "U8.1",
+      "U9.3",
+      "U9.4",
+      "U9.5"
     ],
     "HOST_CS_N": [
       "J1.7",
@@ -1863,15 +1722,15 @@
     ],
     "I2C_SCL": [
       "A1.22",
-      "JP21.2",
-      "JP23.1",
-      "R13.2"
+      "R13.2",
+      "U11.6",
+      "U5.6"
     ],
     "I2C_SDA": [
       "A1.21",
-      "JP20.2",
-      "JP22.1",
-      "R12.2"
+      "R12.2",
+      "U11.3",
+      "U5.5"
     ],
     "IR_A": [
       "D9.1",
@@ -1879,36 +1738,24 @@
     ],
     "IR_B": [
       "Q1.1",
-      "R46.2"
+      "R46.2",
+      "R70.1"
     ],
     "IR_IN": [
-      "JP39.2",
-      "R46.1"
+      "R46.1",
+      "U10.8"
     ],
     "IR_K": [
       "D9.2",
       "Q1.3"
     ],
     "IR_OUT": [
-      "JP40.2",
+      "U10.12",
       "U7.1"
-    ],
-    "LA_D4": [
-      "J3.5",
-      "JP4.2"
     ],
     "LA_D6": [
       "J3.7",
-      "JP5.2"
-    ],
-    "LED_DIN": [
-      "D10.4",
-      "JP42.2"
-    ],
-    "OW_DQ": [
-      "JP41.2",
-      "R48.2",
-      "U8.2"
+      "U13.4"
     ],
     "PICO_RST_N": [
       "A1.26",
@@ -1926,239 +1773,269 @@
       "A1.14",
       "R42.2"
     ],
-    "Q_MISO1": [
-      "A1.10",
-      "JP36.2"
-    ],
-    "Q_MISO2": [
-      "A1.11",
-      "JP37.2"
-    ],
-    "Q_MISO3": [
-      "A1.12",
-      "JP38.2"
+    "P_UART_TX": [
+      "A1.16",
+      "R66.2"
     ],
     "Q_MOSI1": [
       "A1.5",
-      "JP33.2"
+      "R67.2"
     ],
     "Q_MOSI2": [
       "A1.6",
-      "JP34.2"
+      "R68.2"
     ],
     "Q_MOSI3": [
       "A1.7",
-      "JP35.2"
+      "R69.2"
     ],
-    "RCV_A": [
-      "JP16.2",
-      "U4.6"
+    "RGB_BACK": [
+      "A1.31",
+      "R65.2"
     ],
-    "RCV_B": [
-      "JP17.2",
-      "U4.7"
-    ],
-    "RCV_RO": [
-      "JP15.2",
-      "U4.1"
+    "RGB_OUT": [
+      "D10.2",
+      "R65.1"
     ],
     "RS485_A": [
-      "J6.1",
-      "JP16.1",
       "R6.1",
       "R7.2",
-      "U3.6"
+      "U3.6",
+      "U9.6"
     ],
     "RS485_B": [
-      "J6.2",
-      "JP17.1",
-      "JP32.2",
+      "R6.2",
       "R8.1",
-      "U3.7"
+      "U3.7",
+      "U9.7"
     ],
-    "RST_J": [
-      "JP1.2",
-      "R45.1"
-    ],
-    "RS_DE": [
-      "JP14.2",
-      "R5.1",
+    "RX_485_N": [
+      "A1.27",
+      "R56.2",
       "U3.2",
-      "U3.3"
+      "U9.2"
     ],
-    "RS_DI": [
-      "JP13.2",
-      "U3.4"
+    "RX_ETH_N": [
+      "A1.29",
+      "R57.2",
+      "U4.2"
     ],
-    "RS_RO": [
-      "JP12.2",
-      "U3.1"
+    "SEL_CAN_N": [
+      "A1.20",
+      "R53.2",
+      "U11.10",
+      "U11.13",
+      "U13.6"
     ],
-    "RS_TERM": [
-      "JP32.1",
-      "R6.2"
+    "SEL_FLASH_N": [
+      "A1.24",
+      "R54.2",
+      "U12.13"
+    ],
+    "SEL_I2C_N": [
+      "A1.2",
+      "R51.2",
+      "U11.1",
+      "U11.4"
+    ],
+    "SEL_IR_N": [
+      "A1.25",
+      "R55.2",
+      "U10.10",
+      "U10.13"
+    ],
+    "SEL_LOOP_N": [
+      "A1.1",
+      "R50.2",
+      "U10.1",
+      "U10.4"
+    ],
+    "SEL_USB_N": [
+      "A1.19",
+      "R52.2",
+      "U12.1",
+      "U12.10",
+      "U12.4"
     ],
     "UI3": [
       "D7.3",
       "J2.25",
-      "JP2.2",
-      "JP7.1",
-      "R28.2"
+      "R28.2",
+      "R58.2",
+      "R66.1",
+      "U10.3"
     ],
     "UI4": [
       "D4.6",
       "J2.5",
-      "JP15.1",
-      "JP3.2",
-      "R29.2"
+      "R29.2",
+      "R59.2",
+      "U10.6",
+      "U4.1",
+      "U9.1"
     ],
     "UI5": [
       "D4.4",
       "J2.7",
-      "JP12.1",
-      "JP33.1",
-      "R30.2"
+      "R30.2",
+      "R60.2",
+      "R67.1",
+      "U3.1"
     ],
     "UI6": [
       "D5.3",
       "J2.8",
-      "JP29.1",
-      "JP34.1",
-      "R31.2"
+      "R31.2",
+      "R61.2",
+      "R68.1",
+      "U6.2"
     ],
     "UI7": [
       "D5.4",
       "J2.10",
-      "JP35.1",
-      "JP40.1",
-      "R32.2"
+      "R32.2",
+      "R62.2",
+      "R69.1",
+      "U10.11"
     ],
     "UIO0": [
       "D7.6",
       "J2.27",
       "J3.6",
-      "JP20.1",
-      "JP24.1",
-      "R33.2"
+      "R33.2",
+      "U11.2",
+      "U12.2"
     ],
     "UIO1": [
       "D8.6",
       "J2.31",
-      "JP11.1",
-      "JP21.1",
-      "JP25.1",
-      "JP5.1",
-      "R34.2"
+      "R34.2",
+      "U11.5",
+      "U11.8",
+      "U12.5",
+      "U13.1"
     ],
     "UIO2": [
       "D8.1",
       "J2.29",
-      "JP10.1",
-      "R35.2"
+      "R35.2",
+      "U2.1"
     ],
     "UIO3": [
       "D7.1",
       "J2.21",
-      "JP14.3",
-      "R36.2"
+      "R36.2",
+      "R5.1",
+      "U3.3"
     ],
     "UIO4": [
+      "C5.1",
       "D7.4",
       "J2.28",
-      "JP18.1",
       "R37.2"
     ],
     "UIO5": [
+      "D3.2",
       "D8.4",
       "J2.32",
-      "JP19.1",
-      "JP9.1",
-      "R38.2"
+      "J7.6",
+      "R38.2",
+      "U11.11"
     ],
     "UIO6": [
       "D6.3",
       "J2.13",
-      "JP41.1",
-      "R39.2"
+      "R39.2",
+      "R48.2",
+      "U8.2"
     ],
     "UIO7": [
       "D8.3",
       "J2.30",
-      "JP8.1",
-      "R40.2"
+      "R40.2",
+      "U1.1"
     ],
     "UO1": [
       "D4.1",
       "J2.1",
       "J3.1",
-      "JP13.1",
-      "JP2.1",
-      "JP39.1",
-      "R21.2"
+      "R21.2",
+      "U10.2",
+      "U10.9",
+      "U3.4"
     ],
     "UO2": [
       "D4.3",
       "J2.2",
       "J3.2",
-      "JP28.1",
-      "JP3.1",
-      "R22.2"
+      "R22.2",
+      "U10.5",
+      "U6.5"
     ],
     "UO3": [
       "D6.4",
       "J2.19",
       "J3.3",
-      "JP27.1",
-      "R23.2"
+      "R23.2",
+      "U6.6"
     ],
     "UO4": [
       "D5.1",
       "J2.9",
       "J3.4",
-      "JP26.1",
-      "R24.2"
+      "R24.2",
+      "U12.12"
     ],
     "UO5": [
+      "A1.10",
       "D5.6",
       "J2.11",
-      "JP36.1",
-      "JP4.1",
+      "J3.5",
       "R25.2"
     ],
     "UO6": [
+      "A1.11",
+      "D10.4",
       "D6.1",
       "J2.12",
       "J3.8",
-      "JP37.1",
-      "JP4.3",
-      "JP42.1",
       "R26.2"
     ],
     "UO7": [
+      "A1.12",
+      "A1.17",
       "D6.6",
       "J2.14",
-      "JP38.1",
-      "JP6.1",
       "R27.2"
     ],
     "USB_DM": [
       "D1.1",
       "D1.6",
       "J8.2",
-      "JP24.2",
-      "R16.2"
+      "U12.3",
+      "U12.8"
     ],
     "USB_DP": [
       "D1.3",
       "D1.4",
       "J8.3",
-      "JP25.2",
-      "R17.1"
+      "R17.1",
+      "U12.6"
+    ],
+    "USB_PU": [
+      "R16.2",
+      "U12.9"
+    ],
+    "V_SENSE": [
+      "A1.34",
+      "C13.1",
+      "R63.2",
+      "R64.1"
     ]
   },
   "stats": {
-    "parts": 132,
-    "pins": 464,
-    "nets": 104
+    "parts": 117,
+    "pins": 472,
+    "nets": 88
   }
 }

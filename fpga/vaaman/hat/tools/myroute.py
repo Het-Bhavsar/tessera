@@ -3,7 +3,7 @@
 """Routes the board with router and appends tracks and vias to a copy of the placed project. usage: myroute.py [out project]"""
 import json,math,subprocess,sys,collections,shutil,secrets,re
 from circuit import parts; from placement import PL,W,H,OUTLINE
-TH={'J5','J6','J7','J8','SW1','D9','U7'}
+TH={'J7','J8','SW1','D9','U7'}
 NPTH={'J7':[(-225.0,-79.0,65),(225.0,-79.0,65)]}      # unplated pegs, footprint coordinates, radius (checked against the drill file)
 geo={f['ref']:f for f in json.load(open('geometry.json'))['footprints']}
 pins={p['id']:p['pins'] for p in parts}; fpt={p['id']:p.get('footprint') for p in parts}
@@ -15,8 +15,8 @@ def pads():
         for n,u,v,w,h,ang,th,shape in L:
             net=pins[r].get(n,'NC'); X,Y=x+u*c-v*s,y+u*s+v*c; t=math.radians(a+ang); m,k=max(w,h),min(w,h); e=(math.cos(t),math.sin(t)) if w>=h else (-math.sin(t),math.cos(t))
             yield r,n,net,X,Y,m,k,e,th,shape
-SENS={'ETH_P1':2.5,'ETH_P2':2.5,'ETH_P3':2,'ETH_P6':2,'ETH_TC':2,'UIO4':2,'UIO5':2,'USB_DM':1.5,'USB_DP':1.5,'FPGA_RST_N':2,'HOST_SCK':1.5,'P_SCK':1.5,'RCV_A':2,'RCV_B':2}
-PRIO=['ETH_P1','ETH_P2','ETH_P3','ETH_P6','ETH_TC','USB_DM','USB_DP','RCV_A','RCV_B','UIO4','UIO5','HOST_SCK','P_SCK','UI4','UIO0','UIO1','HOST_MOSI','P_MOSI','HOST_MISO','HOST_CS_N','P_CS_N','UO1','UO2','UO3']
+SENS={'ETH_P1':2.5,'ETH_P2':2.5,'ETH_P3':2,'UIO4':2,'UIO5':2,'USB_DM':1.5,'USB_DP':1.5,'FPGA_RST_N':2,'HOST_SCK':1.5,'P_SCK':1.5}
+PRIO=['ETH_P1','ETH_P2','ETH_P3','USB_DM','USB_DP','UIO4','UIO5','HOST_SCK','P_SCK','UI4','UIO0','UIO1','HOST_MOSI','P_MOSI','HOST_MISO','HOST_CS_N','P_CS_N','UO1','UO2','UO3']
 import shapely
 from shapely.geometry import LineString,Point,Polygon,box
 from shapely.ops import unary_union
@@ -37,7 +37,7 @@ def solve(BOT,VIA,SLOT,ties):
         if net=='NC': i=free; free+=1
         else: i=nid[net]
         h=(m-k)/2; L=[(X-e[0]*h,Y-e[1]*h,X+e[0]*h,Y+e[1]*h,k/2)]
-        if shape=='RECT': f=(-e[1],e[0]); L+=[(X+f[0]*o-e[0]*(m/2-1),Y+f[1]*o-e[1]*(m/2-1),X+f[0]*o+e[0]*(m/2-1),Y+f[1]*o+e[1]*(m/2-1),1) for o in(k/2-1,1-k/2)]
+        if shape=='RECT': f=(-e[1],e[0]); L+=[(X+f[0]*o-e[0]*(m/2-1),Y+f[1]*o-e[1]*(m/2-1),X+f[0]*o+e[0]*(m/2-1),Y+f[1]*o+e[1]*(m/2-1),1) for o in(k/2-1,1-k/2)]+[(X+e[0]*o-f[0]*(k/2-1),Y+e[1]*o-f[1]*(k/2-1),X+e[0]*o+f[0]*(k/2-1),Y+e[1]*o+f[1]*(k/2-1),1) for o in(m/2-1,1-m/2)]     # all four edges
         out+=[f'{a:.2f} {b:.2f} {c:.2f} {d:.2f} {q:.2f} {2 if th else 0} {i} {int(th)}' for a,b,c,d,q in L]
     for r,L in NPTH.items():
         x,y,a=PL[r]; c,s=math.cos(math.radians(a)),math.sin(math.radians(a))
@@ -51,10 +51,10 @@ def solve(BOT,VIA,SLOT,ties):
     for n in order:
         if len(T[n])<2: continue
         N.append(f"{n} {nid[n]} {1 if n=='3V3' else 0} 0 0 {SENS.get(n,1 if n in PRIO else .5)} {len(T[n])}\n"+'\n'.join(f'{q[3]:.3f} {q[4]:.3f} {2 if q[8] else 0}' for q in T[n]))
-    g=[q for q in P if q[2]=='GND' and q[8] and q[0] in('J1','J2','J3','J4')]   # GNDTREE: tie the header grounds with tracks, so signals cannot cut them off
+    g=[q for q in P if q[2]=='GND' and q[8] and q[0] in('J1','J2','J3')]   # GNDTREE: tie the header grounds with tracks, so signals cannot cut them off
     N.append(f'GND#TREE 1 0 0 0 0 {len(g)}\n'+'\n'.join(f'{q[3]:.3f} {q[4]:.3f} 2' for q in g))
     for k,(p,q) in enumerate(ties): N.append(f'GND#TIE{k} 1 0 0 0 0 2\n{p[3]:.3f} {p[4]:.3f} {2 if p[8] else 0}\n{q[3]:.3f} {q[4]:.3f} 2')
-    inp=f'{W} {BOT} {VIA} 32\n{len(OUTLINE)}\n'+'\n'.join(f'{a} {b}' for a,b in OUTLINE)+f'\n{len(out)}\n'+'\n'.join(out)+f'\n{len(N)}\n'+'\n'.join(N)+'\n'
+    inp=f'{W} {BOT} {VIA} 60\n{len(OUTLINE)}\n'+'\n'.join(f'{a} {b}' for a,b in OUTLINE)+f'\n{len(out)}\n'+'\n'.join(out)+f'\n{len(N)}\n'+'\n'.join(N)+'\n'
     r=subprocess.run(['./router','200',str(SLOT),*sys.argv[6:8]],input=inp,capture_output=True,text=True); log=r.stderr.strip().split('\n')
     seg=[];via=[];cur=None; term={n:[(q[3],q[4]) for q in T[n]] for n in T}
     for l in r.stdout.split('\n'):
@@ -114,7 +114,7 @@ if __name__=='__main__':
     B_,V_,S_=(float(x) for x in sys.argv[2:5]); ties=[]; REUSE=os.environ.get('REUSE')
     if REUSE: d=json.load(open('routing.json')); seg,via=d['seg'],d['via']; print('reusing routing.json')
     # pads that the fill reached only through slivers in earlier tries: always tied to ground by a track
-    HARD=['D4.2','D5.2','D6.2','D7.2','D8.2','TP3.1','A1.28']
+    HARD=['D4.2','D5.2','D6.2','D7.2','D8.2','TP3.1','A1.28','U1.2','U1.8','U2.2','U2.8','U13.2','C14.2','C9.2','R70.2','Q1.2','U10.7','C15.2']
     if not REUSE:
         g=[p for p in pads() if p[2]=='GND']
         ties=[(p,min((q for q in g if q[8] and q[0]!=p[0] and q[0]+'.'+q[1] not in HARD),key=lambda q:math.hypot(p[3]-q[3],p[4]-q[4]))) for p in g if p[0]+'.'+p[1] in HARD]

@@ -132,7 +132,7 @@ S=names(); GP={k:[g for n,l,_,g in S if n=='GND' and l in(0,q)] for k,q in(('top
 eb=unary_union([g for g,_,_ in raw['edge']]); x0,y0,x1,y1=eb.bounds; w=raw['edge'][0][2] or 0; x0+=w/2;y0+=w/2;x1-=w/2;y1-=w/2; from placement import OUTLINE
 edge=Polygon([(x*.0254,y*.0254) for x,y in OUTLINE]); lines=eb.buffer(-w/2+.001) if w else eb
 ok(eb.buffer(.02).contains(edge.exterior) and edge.exterior.buffer(w/2+.05).contains(eb),f'outline in the Gerbers equals the design ({len(OUTLINE)} corners)')
-for r_,n_,net_,X_,Y_,m_,k_,e_,th_,_q in myroute.pads():
+for r_,n_,net_,X_,Y_,m_,k_,e_,th_,_q in (myroute.pads()):
     if net_=='GND': GP['top'].append(Point(X_*.0254,Y_*.0254)); (GP['bot'].append(Point(X_*.0254,Y_*.0254)) if th_ else None)
 tile={k:Tiles(C[k]) for k in('top','bot')}
 print(f'board {x1-x0:.2f} x {y1-y0:.2f} mm, {len(via)} vias, {len(th)} plated part holes, {len(npth)} unplated')
@@ -224,7 +224,7 @@ for n,l,w_,g in S:
     L[n]+=g.length; U[n]+=g.length-gt['bot' if l==1 else 'top'].length(g)
 tot=sum(L.values()); print(f'signal and supply tracks {tot/1000:.2f} m, {sum(V.values())} vias, {100*sum(U.values())/tot:.1f} % of the length has no ground on the other side')
 print(f'on the bottom layer: {100*sum(g.length for n,l,_,g in S if l==2 and n!="GND")/tot:.0f} % of the length')
-FAST=['HOST_SCK','P_SCK','HOST_CS_N','P_CS_N','HOST_MOSI','P_MOSI','HOST_MISO','UO1','UO2','UO3','UIO0','UIO1','UIO4','UIO5','ETH_TC','ETH_P1','ETH_P2','ETH_P3','ETH_P6','USB_DM','USB_DP','RCV_RO','UI4','FPGA_RST_N']
+FAST=['HOST_SCK','P_SCK','HOST_CS_N','P_CS_N','HOST_MOSI','P_MOSI','HOST_MISO','UO1','UO2','UO3','UIO0','UIO1','UIO4','UIO5','ETH_P1','ETH_P2','ETH_P3','USB_DM','USB_DP','UI4','FPGA_RST_N']
 BUF={}
 for n,q,w_,g in S:
     if q: BUF.setdefault((n,q),[]).append(g.buffer(w_/2+.35,4))

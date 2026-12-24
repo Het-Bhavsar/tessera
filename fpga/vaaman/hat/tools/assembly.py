@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2026 Tessera authors
 # SPDX-License-Identifier: Apache-2.0
-"""Simple 3D picture of HAT v0.3 on the Vaaman, and a collision check: HAT parts against the Vaaman's boxes. Boxes only, no detail."""
+"""Simple 3D picture of HAT v0.4 on the Vaaman, and a collision check: HAT parts against the Vaaman's boxes. Boxes only, no detail."""
 import json,sys,numpy as np,pyvista as pv
 from placement import PL,OUT_MM,HOLES,boxes,geometry
 Z=11.04; T=1.6; top=Z+T; bx=boxes(geometry()); out=sys.argv[1]
