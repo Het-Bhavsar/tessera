@@ -18,6 +18,8 @@ Schematic: [schematic.pdf](schematic.pdf). EasyEDA Pro project: `easyeda/`.
 screw posts for M2.5 x 20 screws; neither has been printed. The hole positions were read off a picture (+-0.2 mm), so the HAT has 3.0 mm
 holes. The heatsinks are on the Vaaman's underside (photo).
 
+![HAT, Vaaman and the tray from printed/, three sides and exploded; parts simplified](in-case.png)
+
 ## What is on it, and what switches it
 
 A select is a Pico pin with a 10 kOhm pull-up: low = on. With the Pico off or in reset every circuit is off.
