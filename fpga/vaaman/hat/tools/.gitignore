@@ -1,0 +1,8 @@
+out/
+board/
+routed/
+router
+design.json
+portdirs.json
+silk.json
+__pycache__/
