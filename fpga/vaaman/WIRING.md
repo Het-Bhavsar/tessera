@@ -1,0 +1,90 @@
+# The board as it is wired right now
+
+**What this file is:** the physical state of the bench, so it can be rebuilt after a teardown and so a
+pin is never handed out twice. The pin plan in [README.md](README.md) says what each pin *can* be;
+this file says what is *on* it today. Photographs are in [`wiring/`](../../wiring/); a photograph does
+not say which resistor goes where, so this table is the record and the photographs illustrate it.
+
+Keep it honest: when a wire moves, change this file in the same commit. A wrong entry here is worse
+than no entry, because the next session will trust it.
+
+## State on 30 Dec 2026
+
+Bitstream `tessera_vaaman_60mhz_isa1_efdfd15_seed0.hex` (ISA v1, VERSION 6), 60 MHz, on the Vaaman.
+Host: the Windows PC ("homemate"), Pico 2 on COM7, Saleae Logic on USB. 48 MHz fallback bitstream at
+`/home/vicharak/tessera_vaaman_48mhz.hex`.
+
+### Fitted and in use
+
+| Pin | Signal | Goes to | Parts |
+|---|---|---|---|
+| 10 | `ui[0]` | Pico 2 GP10 | SCK |
+| 7 | `ui[1]` | Pico 2 GP11 | CS_N |
+| 8 | `ui[2]` | Pico 2 GP2 | MOSI lane 0 |
+| 30 | `uo[0]` | Pico 2 GP6 | MISO lane 0 |
+| 23 | `rst_n_pin` | Pico 2 GP20 | driven high by `tessera-bridge` 3.3 |
+| 32 | `uio[4]` | HanRun HR911105A jack P3 | 47 Ω then 100 nF in series — Ethernet TD+ |
+| 36 | `uio[5]` | jack P6 | 47 Ω — Ethernet TD− |
+| 9 | `ui[4]` | MAX3485 RO | Ethernet receive. Jack P1–A, P2–B, 100 Ω across A/B; VCC 3.3 V, DE and RE to GND, DI open |
+| 5 | `uo[1]` → 29 `ui[3]` | jumper | the one loopback jumper that is really fitted |
+
+The jack's other pins stay open. The transformer is inside the jack. A straight cable reaches the
+Vaaman's own Linux port, which is the far end for both Ethernet tests.
+
+**P2/P3 resistor short (29 Dec):** the resistors on the jack's P2 and P3 side were shorting. Found and
+fixed by hand; half duplex then gave 12,000 of 12,000 frames. If receive suddenly fails wholesale,
+check these two first.
+
+**Receive polarity (29 Dec):** the rework swapped A and B, so the line is **no longer inverted**. Run
+`eth_recv.py --not-inverted`. The script's default still matches the wiring described above
+(`EthRx(inverted=True)`); the flag selects the reworked polarity. Symptom of getting it wrong: every
+frame fails its checksum while all the damaged frames share a bit-identical 8-byte head.
+
+### Free right now
+
+`ui[5]` (11), `ui[6]` (12), `ui[7]` (14), `uo[2]` (6), `uo[3]` (24), `uo[4]` (13), `uo[5]` (15),
+`uo[6]` (16), `uo[7]` (18), `uio[0]` (31), `uio[1]` (35), `uio[2]` (33), `uio[3]` (25), `uio[6]` (17),
+`uio[7]` (34).
+
+`uo[7:4]` also drive the board's user LEDs, so they show activity. Ground: pins 21, 22, 27, 37, 38.
+3.3 V: pins 39, 40.
+
+## Pin conflicts between part tests
+
+Two tests want the same pin; their wires cannot both be fitted.
+
+| Pin | Wanted by | Note |
+|---|---|---|
+| 36 `uio[5]` | **Ethernet TD−** and **CAN module A** | the live conflict today: Ethernet is fitted, so `can.py` cannot run without unwiring it |
+| 34 `uio[7]` | CAN module A, `unknown_wire.py` reset | both only matter when CAN is fitted |
+| 35 `uio[1]` | CAN module B, I2C SCL, USB mouse D+, `twin.py` reset | one at a time |
+| 31 `uio[0]` | I2C SDA, MDIO, USB mouse D−, `twin.py` trigger | one at a time |
+| 29 `ui[3]` | the loopback jumper, CP2102 TXD, `twin.py` board A | the jumper comes off for the UART test |
+
+`unknown_wire.py` was chosen to avoid the UART, I2C and Ethernet pins, so its wires can stay fitted
+alongside them.
+
+**Before the USB mouse test:** take the 4.7 kΩ I2C pull-ups off `uio[0]` and `uio[1]` first. The FPGA's
+weak pull-ups on `uio` would otherwise lift D+ against the computer's 15 kΩ pull-down.
+
+## Pull-ups
+
+The `uio` pull-ups are the FPGA's own weak ones: enough for a chip-internal open-drain bus at low
+speed, not enough for a real bus. Fit 4.7 kΩ to 3.3 V for real I2C, 1-Wire, MDIO or a CAN transceiver.
+
+Fitted today: none. The I2C and MDIO work on 22 Dec used 4.7 kΩ on `uio[0]` and `uio[1]`; those came
+off for the Ethernet wiring.
+
+## Logic analyzer
+
+Channel map lives in [`capture/wiring.json`](capture/wiring.json) and must match the clips:
+
+| Channel | Pin | | Channel | Pin |
+|---|---|---|---|---|
+| D0 | `uo[1]` | | D4 | `uo[5]` |
+| D1 | `uo[2]` | | D5 | `uio[0]` |
+| D2 | `uo[3]` | | D6 | `uio[1]` |
+| D3 | `uo[4]` | | D7 | `uo[6]` |
+
+Analyzer ground to board ground. `demos_more.py` needs this map, plus 4.7 kΩ on `uio[0]` for
+`mdio_write` and the pin 5 → 29 jumper for `identify_fm0`.

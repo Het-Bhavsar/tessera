@@ -9,6 +9,13 @@ PC ──USB── Pico 2 (host/pico2-bridge) ──SPI 7.5 MHz + reset── Va
                                                                └─ 10 MHz osc ─ PLL_BR2 ─ 60 MHz
 ```
 
+## At the bench
+
+- [WIRING.md](WIRING.md) — what is physically wired right now, free pins, pin clashes between tests
+- [BENCH.md](BENCH.md) — symptoms that have cost time, and what caused them. Read before calling anything broken
+- [parts/README.md](parts/README.md) — the real-part tests and what each needs
+- [capture/README.md](capture/README.md) — the logic-analyzer demos
+
 ## What is checked, and how far
 
 | Check | Where | Status |
@@ -76,14 +83,14 @@ is the **outer** one, at the board edge; the inner one belongs to the RK3399. Pi
 | `ui_in[0]` | `GPIOL_72` | 10 | input | none | Pico 2 GP10 SCK |
 | `ui_in[1]` | `GPIOL_73` | 7 | input | none | Pico 2 GP11 CS_N |
 | `ui_in[2]` | `GPIOL_75` | 8 | input | none | Pico 2 GP2 MOSI lane 0 |
-| `ui_in[3]` | `GPIOR_168` | 29 | input | none | loopback from uo_out[1] |
-| `ui_in[4]` | `GPIOR_173` | 9 | input | none | loopback from uo_out[2] |
+| `ui_in[3]` | `GPIOR_168` | 29 | input | none | **wired**: loopback from uo_out[1] (the jumper) |
+| `ui_in[4]` | `GPIOR_173` | 9 | input | none | *planned* loopback from uo_out[2], **never fitted**; today: Ethernet receive (MAX3485 RO) |
 | `ui_in[5]` | `GPIOR_174` | 11 | input | none | — |
 | `ui_in[6]` | `GPIOR_178` | 12 | input | none | — |
 | `ui_in[7]` | `GPIOR_183` | 14 | input | none | — |
 | `uo_out[0]` | `GPIOR_187` | 30 | output | none | Pico 2 GP6 MISO lane 0 |
-| `uo_out[1]` | `GPIOT_RXP28` | 5 | output | none | loopback to ui_in[3] |
-| `uo_out[2]` | `GPIOT_RXN28` | 6 | output | none | loopback to ui_in[4] |
+| `uo_out[1]` | `GPIOT_RXP28` | 5 | output | none | **wired**: loopback to ui_in[3] (the jumper) |
+| `uo_out[2]` | `GPIOT_RXN28` | 6 | output | none | *planned* loopback to ui_in[4], **never fitted**; free today |
 | `uo_out[3]` | `GPIOT_RXP29` | 24 | output | none | — |
 | `uo_out[4]` | `GPIOT_RXN27` | 13 | output | none | user LED |
 | `uo_out[5]` | `GPIOT_RXP27` | 15 | output | none | user LED |
@@ -93,10 +100,15 @@ is the **outer** one, at the board edge; the inner one belongs to the RK3399. Pi
 | `uio[1]` | `GPIOL_18` | 35 | inout | weak pullup | — |
 | `uio[2]` | `GPIOL_20` | 33 | inout | weak pullup | — |
 | `uio[3]` | `GPIOL_22` | 25 | inout | weak pullup | — |
-| `uio[4]` | `GPIOL_24` | 32 | inout | weak pullup | — |
-| `uio[5]` | `GPIOL_62` | 36 | inout | weak pullup | — |
+| `uio[4]` | `GPIOL_24` | 32 | inout | weak pullup | today: Ethernet TD+ |
+| `uio[5]` | `GPIOL_62` | 36 | inout | weak pullup | today: Ethernet TD−. Also wanted by CAN module A: **conflict** |
 | `uio[6]` | `GPIOL_63` | 17 | inout | weak pullup | — |
 | `uio[7]` | `GPIOL_66` | 34 | inout | weak pullup | — |
+
+**Planned versus wired.** This table is the pin *plan*: a note here does not mean a wire exists. Only
+one loopback jumper is ever fitted, **uo[1] (pin 5) → ui[3] (pin 29)**; the uo[2] → ui[4] pair was
+planned and never wired. What is physically on the board today, and which part tests clash over a pin,
+is in [WIRING.md](WIRING.md). Before believing a wire exists, check there.
 
 uo[7:4] sit on the header pins that also drive the board's user LEDs, so they show activity.
 The uio pull-ups are the FPGA's weak pull-ups: enough for chip-internal open-drain buses at low speed;
