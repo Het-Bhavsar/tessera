@@ -1,0 +1,56 @@
+[PASS] link: 
+    receive: 0 right of 2517, 2517 damaged
+    receive: 0 right of 4975, 4975 damaged
+    receive: 0 right of 7631, 7631 damaged
+    receive: 0 right of 10057, 10057 damaged
+[FAIL] receive: 0 of 12000 right, 12000 with a checksum error, 0 wrong with a good checksum, 0 twice; 0 frames of the computer's own
+    lost 0; around it: ['0.0 ms type dd0e 509 bytes BAD', '5.7 ms type 4699 125 bytes BAD', '13.5 ms type 39db 125 bytes BAD']
+    lost 1; around it: ['0.0 ms type dd0e 509 bytes BAD', '5.7 ms type 4699 125 bytes BAD', '13.5 ms type 39db 125 bytes BAD']
+    lost 2; around it: ['0.0 ms type dd0e 509 bytes BAD', '5.7 ms type 4699 125 bytes BAD', '13.5 ms type 39db 125 bytes BAD']
+    lost 3; around it: ['0.0 ms type dd0e 509 bytes BAD', '5.7 ms type 4699 125 bytes BAD', '13.5 ms type 39db 125 bytes BAD']
+    lost 4; around it: ['0.0 ms type dd0e 509 bytes BAD', '5.7 ms type 4699 125 bytes BAD', '13.5 ms type 39db 125 bytes BAD']
+    lost 5; around it: ['0.0 ms type dd0e 509 bytes BAD', '5.7 ms type 4699 125 bytes BAD', '13.5 ms type 39db 125 bytes BAD']
+    lost 6; around it: ['0.0 ms type dd0e 509 bytes BAD', '5.7 ms type 4699 125 bytes BAD', '13.5 ms type 39db 125 bytes BAD']
+    lost 7; around it: ['0.0 ms type dd0e 509 bytes BAD', '5.7 ms type 4699 125 bytes BAD', '13.5 ms type 39db 125 bytes BAD']
+    damaged: 845 bytes, ffffffffdf7f97f4ffffffcf4159df8bd037884971b3228b
+    damaged: 509 bytes, ffffffffdf7f97f4ffffef7f22c3f3ee1b1ed8c37898e569
+    damaged: 57 bytes, ffffffffdf7f97f4ffffdfaf3eaa423d04435512fb4b964c
+    damaged: 509 bytes, ffffffffdf7f97f4ffffcf4fe71d5a5166f8b5f64ec67f91
+    damaged: 61 bytes, ffffffffdf7f97f4ffffbf5f7ea459888deeae9f3957513b
+[PASS] the link never dropped, the computer never restarted: up since 2026-12-29 17:43:28
+[PASS] link, full duplex: 
+    both ways: receive: 0 right of 672, 672 damaged
+    both ways: receive: 0 right of 1507, 1507 damaged
+    both ways: receive: 0 right of 2287, 2287 damaged
+    both ways: receive: 0 right of 3018, 3018 damaged
+    both ways: receive: 0 right of 3846, 3846 damaged
+    both ways: receive: 0 right of 4621, 4621 damaged
+    both ways: receive: 0 right of 5393, 5393 damaged
+    both ways: receive: 0 right of 6100, 6100 damaged
+    both ways: receive: 0 right of 6812, 6812 damaged
+    both ways: receive: 0 right of 7623, 7623 damaged
+    both ways: receive: 0 right of 8374, 8374 damaged
+    both ways: receive: 0 right of 9181, 9181 damaged
+    both ways: receive: 0 right of 9938, 9938 damaged
+    both ways: receive: 0 right of 10668, 10668 damaged
+    both ways: receive: 0 right of 11494, 11494 damaged
+[FAIL] both ways: receive: 0 of 12000 right, 12000 with a checksum error, 0 wrong with a good checksum, 0 twice; 0 frames of the computer's own
+    lost 12000; around it: ['0.0 ms type cb4d 125 bytes BAD', '22.7 ms type f0f2 58 bytes BAD', '45.5 ms type 4474 934 bytes BAD']
+    lost 12001; around it: ['0.0 ms type cb4d 125 bytes BAD', '22.7 ms type f0f2 58 bytes BAD', '45.5 ms type 4474 934 bytes BAD']
+    lost 12002; around it: ['0.0 ms type cb4d 125 bytes BAD', '22.7 ms type f0f2 58 bytes BAD', '45.5 ms type 4474 934 bytes BAD']
+    lost 12003; around it: ['0.0 ms type cb4d 125 bytes BAD', '22.7 ms type f0f2 58 bytes BAD', '45.5 ms type 4474 934 bytes BAD']
+    lost 12004; around it: ['0.0 ms type cb4d 125 bytes BAD', '22.7 ms type f0f2 58 bytes BAD', '45.5 ms type 4474 934 bytes BAD']
+    lost 12005; around it: ['0.0 ms type cb4d 125 bytes BAD', '22.7 ms type f0f2 58 bytes BAD', '45.5 ms type 4474 934 bytes BAD']
+    lost 12006; around it: ['0.0 ms type cb4d 125 bytes BAD', '22.7 ms type f0f2 58 bytes BAD', '45.5 ms type 4474 934 bytes BAD']
+    lost 12007; around it: ['0.0 ms type cb4d 125 bytes BAD', '22.7 ms type f0f2 58 bytes BAD', '45.5 ms type 4474 934 bytes BAD']
+    damaged: 58 bytes, ffffffffdf7f97f4ff1ffde1084aded3591bd606e8c1bbdc
+    damaged: 58 bytes, ffffffffdf7f97f4ff1fed7154f9cfaf28a2ed140d2036d8
+    damaged: 673 bytes, ffffffffdf7f97f4ff1fdde1d696c3208c8a5da8c12703be
+    damaged: 58 bytes, ffffffffdf7f97f4ff1fcd1117cf56e7c5423379c0cab4b9
+    damaged: 58 bytes, ffffffffdf7f97f4ff1fbde1dbe9760e48fa45b985cdb5c7
+[PASS] both ways: send: 12000 of 12000 right, 12000 received, 0 CRC errors
+[PASS] both ways: no link drop, no restart: up since 2026-12-29 17:43:28
+wrote C:\Users\sevak\tessera\fpga\vaaman\parts\reports\2026-12-29-60mhz-ethernet\eth_recv_report.md
+EXIT=1
+
+[exited with code 1]

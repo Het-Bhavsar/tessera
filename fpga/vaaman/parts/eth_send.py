@@ -7,7 +7,7 @@
 
 The computer needs ssh, tcpdump, ethtool and sudo without a password, and another way in than this
 port: the port is set to 10 Mbit/s half duplex for the test and put back to automatic afterwards.
-The Vaaman's own Ethernet port will do.
+The Vaaman's own Ethernet port will do. ssh has to work without a question of any kind: see ssh_cmd().
 
 Wires (Vaaman outer header; jack: HanRun HR911105A, transformer inside):
   TD+  pin 32 (uio[4])   47 ohm, then 100 nF in series, to jack P3
@@ -42,6 +42,20 @@ from tessera.regs import uio  # noqa: E402
 TD, SRC, KIND = uio(4), b"\x02\x00\x00\x00\x00\x01", 0x88B5            # EtherType for experiments
 
 
+def ssh_cmd(host, *args):
+    """An ssh command line that fails instead of waiting.
+
+    Everything here captures ssh's output, so whatever ssh prints to ask a question goes into a pipe
+    nobody reads, while its stdin is still the console: ask, and the script stops for ever with
+    nothing printed. On a machine whose ssh had no key for this host it therefore fell back to
+    password authentication and hung on the invisible prompt (Windows, 29 Dec 2026). BatchMode makes
+    every such question an error; -T does the same for a password prompt from sudo on the far end.
+    Callers add stdin=DEVNULL and a timeout, so neither ssh nor the far end can stall a run.
+    """
+    return ["ssh", "-T", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10",
+            "-o", "ServerAliveInterval=5", "-o", "ServerAliveCountMax=3", host, *args]
+
+
 class BadFcs(EthTx):
     """The same frames with every bit of the checksum inverted."""
 
@@ -59,8 +73,12 @@ class Linux:
         self.host, self.iface = host, iface
         self.sh(f"sudo ip link set {iface} up; sudo ethtool -s {iface} speed 10 duplex half autoneg off")
 
-    def sh(self, cmd):
-        return subprocess.run(["ssh", self.host, cmd], check=True, capture_output=True, text=True).stdout
+    def sh(self, cmd, timeout=60):
+        p = subprocess.run(ssh_cmd(self.host, cmd), stdin=subprocess.DEVNULL, capture_output=True,
+                           text=True, timeout=timeout)
+        if p.returncode:                        # say what went wrong: check=True hides stderr
+            raise RuntimeError(f"ssh {self.host}: {cmd!r} -> {p.returncode}: {p.stderr.strip()}")
+        return p.stdout
 
     def carrier(self, want, wait=12):
         """The link state after waiting up to `wait` seconds for `want`."""
@@ -78,8 +96,8 @@ class Linux:
     def during(self, send):
         """The frames that arrive while `send()` runs, and the CRC errors counted."""
         before = self.crc_errors()
-        p = subprocess.Popen(["ssh", self.host, f"sudo timeout 600 tcpdump -i {self.iface} -U -w - ether proto {KIND}"],
-                             stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        p = subprocess.Popen(ssh_cmd(self.host, f"sudo timeout 600 tcpdump -i {self.iface} -U -w - ether proto {KIND}"),
+                             stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
         while b"listening" not in (line := p.stderr.readline()):
             if not line:
                 raise RuntimeError("tcpdump did not start")

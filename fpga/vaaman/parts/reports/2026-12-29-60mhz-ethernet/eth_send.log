@@ -1,0 +1,8 @@
+[PASS] no signal, no link: 
+[PASS] link pulses bring the link up: 
+[PASS] frames arrive byte for byte: 20 of 20 right, 20 received, 0 CRC errors
+[PASS] the link stays up: 
+[PASS] the link is still up: 
+[PASS] a wrong checksum is refused: 2 sent, 0 delivered, 2 CRC errors
+[PASS] no pulses, link lost: 
+wrote C:\Users\sevak\tessera\fpga\vaaman\parts\reports\2026-12-29-60mhz-ethernet\eth_send_report.md

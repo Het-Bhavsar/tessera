@@ -1,0 +1,37 @@
+[PASS] link: 
+    receive: 2363 right of 2363, 0 damaged
+    receive: 5182 right of 5182, 0 damaged
+    receive: 7667 right of 7667, 0 damaged
+    receive: 10482 right of 10482, 0 damaged
+[PASS] receive: 12000 of 12000 right, 0 with a checksum error, 0 wrong with a good checksum, 0 twice; 0 frames of the computer's own
+[PASS] the link never dropped, the computer never restarted: up since 2026-12-29 17:43:28
+[PASS] link, full duplex: 
+    both ways: receive: 705 right of 705, 0 damaged
+    both ways: receive: 1543 right of 1544, 1 damaged
+    both ways: receive: 2299 right of 2300, 1 damaged
+    both ways: receive: 3022 right of 3024, 2 damaged
+    both ways: receive: 3828 right of 3830, 2 damaged
+    both ways: receive: 4569 right of 4571, 2 damaged
+    both ways: receive: 5331 right of 5333, 2 damaged
+    both ways: receive: 6096 right of 6098, 2 damaged
+    both ways: receive: 6848 right of 6850, 2 damaged
+    both ways: receive: 7634 right of 7636, 2 damaged
+    both ways: receive: 8387 right of 8389, 2 damaged
+    both ways: receive: 9151 right of 9155, 4 damaged
+    both ways: receive: 9961 right of 9965, 4 damaged
+    both ways: receive: 10725 right of 10730, 5 damaged
+    both ways: receive: 11487 right of 11492, 5 damaged
+[FAIL] both ways: receive: 11995 of 12000 right, 5 with a checksum error, 0 wrong with a good checksum, 0 twice; 0 frames of the computer's own
+    lost 12711; around it: ['0.0 ms 12709 960 bytes', '23.3 ms 12710 1518 bytes', '43.8 ms 12711 508 bytes BAD', '62.4 ms 12712 64 bytes']
+    lost 14811; around it: ['0.0 ms 14809 65 bytes', '23.8 ms 14810 516 bytes', '41.1 ms 14811 1504 bytes BAD', '73.2 ms 14812 1518 bytes']
+    lost 20792; around it: ['0.0 ms 20790 870 bytes', '27.4 ms 20791 65 bytes', '48.9 ms 20792 473 bytes BAD', '68.4 ms 20793 1453 bytes']
+    lost 20797; around it: ['0.0 ms 20795 132 bytes', '6.9 ms 20796 68 bytes', '38.3 ms 20797 1203 bytes BAD', '67.1 ms 20798 65 bytes']
+    lost 22437; around it: ['0.0 ms 22435 516 bytes', '13.1 ms 22436 1518 bytes', '43.5 ms 22437 755 bytes BAD', '71.3 ms 22438 1518 bytes']
+    damaged: 508 bytes, ffffffffffff02000000000288b6000031a713f5c29a5181
+    damaged: 1504 bytes, ffffffffffff02000000000288b6000039db6f2aa67305a5
+    damaged: 473 bytes, ffffffffffff02000000000288b600005138f7b5bc8c3671
+    damaged: 1203 bytes, ffffffffffff02000000000288b60000513d3ef3ee0a3f8d
+    damaged: 755 bytes, ffffffffffff02000000000288b6000057a59a1486c9a3e7
+[PASS] both ways: send: 12000 of 12000 right, 12000 received, 0 CRC errors
+[PASS] both ways: no link drop, no restart: up since 2026-12-29 17:43:28
+wrote C:\Users\sevak\tessera\fpga\vaaman\parts\reports\2026-12-29-60mhz-ethernet\eth_recv_report.md

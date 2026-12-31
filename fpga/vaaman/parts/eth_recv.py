@@ -10,7 +10,10 @@ The computer as in eth_send.py (ssh, python3, tcpdump, ethtool, sudo without a p
 Wires: those of eth_send.py (the chip's link pulses keep the link up), and a MAX3485 module as line receiver:
   jack P1 - A, jack P2 - B, 100 ohm between A and B
   RO - pin 9 (ui[4]), VCC - 3.3 V, GND, DE and RE - GND, DI stays open
-  With these wires the signal arrives upside down and rests high: EthRx(inverted=True).
+  With these wires the signal arrives upside down and rests high: EthRx(inverted=True), the default.
+  Swap A and B and it arrives the right way up: --not-inverted, nothing else changes. Which one the
+  bench is wired for is worth checking first: the wrong one decodes every frame into the same wrong
+  bytes rather than failing outright (29 Dec 2026).
 
 Checks, then writes eth_recv_report.md:
   receive        random frames of 60 to 1514 bytes: the first 64 bytes, the length and the checksum of each
@@ -28,7 +31,7 @@ import sys
 import time
 import zlib
 
-from eth_send import KIND, SRC, TD, Linux
+from eth_send import KIND, SRC, TD, Linux, ssh_cmd
 from smoke import check, clear, report, results
 from tessera import Tessera, TesseraError
 from tessera.protocols import EthRx, EthTx
@@ -113,7 +116,7 @@ def board(a):
     def phase(name, first, n, tx=None):
         tally, sent, ks = Tally(), [], range(first, first + n)
         code = base64.b64encode(SENDER.encode()).decode()
-        ssh = subprocess.Popen(["ssh", a.far, f"sudo python3 -c \"import base64; exec(base64.b64decode('{code}'))\" {a.iface}"],
+        ssh = subprocess.Popen(ssh_cmd(a.far, f"sudo python3 -c \"import base64; exec(base64.b64decode('{code}'))\" {a.iface}"),
                                stdin=subprocess.PIPE, stderr=subprocess.PIPE)
         rng, shown = random.Random(first), time.time()
         for k in ks:
@@ -139,7 +142,7 @@ def board(a):
         own_traffic(False)
         clear(dev, 0, 1, 2)
         tx = EthTx(dev, 1, TD)
-        EthRx(dev, 0, RD, inverted=True)
+        EthRx(dev, 0, RD, inverted=a.inverted)
         tx.send(b"\xff" * 6, SRC, KIND, b"link")
         if not check("link", far.carrier(True)):
             return
@@ -188,6 +191,8 @@ def main():
     ap.add_argument("--far", metavar="USER@HOST", help="the computer at the other end of the cable")
     ap.add_argument("--iface", default="eth0")
     ap.add_argument("--model", action="store_true")
+    ap.add_argument("--not-inverted", dest="inverted", action="store_false",
+                    help="the line arrives the right way up (A and B of the receiver swapped)")
     ap.add_argument("--mhz", type=float, default=60.0)
     ap.add_argument("--frames", type=int, default=2000, help="for each of the two parts")
     ap.add_argument("--report", default="eth_recv_report.md")
