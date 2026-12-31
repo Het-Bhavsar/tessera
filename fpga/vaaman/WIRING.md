@@ -88,7 +88,7 @@ Two tests want the same pin; their wires cannot both be fitted.
 | 29 `ui[3]` | the loopback jumper, CP2102 TXD, `twin.py` board A | the jumper comes off for the UART test |
 
 `unknown_wire.py` was chosen to avoid the UART, I2C and Ethernet pins, so its wires can stay fitted
-alongside them.
+alongside them. It does use pins 5 and 11, so **the loopback jumper comes off** for it.
 
 **Before the USB mouse test:** take the 4.7 kΩ I2C pull-ups off `uio[0]` and `uio[1]` first. The FPGA's
 weak pull-ups on `uio` would otherwise lift D+ against the computer's 15 kΩ pull-down.
@@ -98,7 +98,7 @@ weak pull-ups on `uio` would otherwise lift D+ against the computer's 15 kΩ pul
 The `uio` pull-ups are the FPGA's own weak ones: enough for a chip-internal open-drain bus at low
 speed, not enough for a real bus. Fit 4.7 kΩ to 3.3 V for real I2C, 1-Wire, MDIO or a CAN transceiver.
 
-Fitted today: none. The I2C and MDIO work on 22 Dec used 4.7 kΩ on `uio[0]` and `uio[1]`; those came
+Fitted today: 4.7 kΩ on `uio[0]` (pin 31) only. The I2C and MDIO work on 22 Dec used 4.7 kΩ on `uio[0]` and `uio[1]`; those came
 off for the Ethernet wiring.
 
 ## Logic analyzer
@@ -110,7 +110,7 @@ channel that followed it recorded — after six of the eight entries turned out 
 | Channel | Pin | | Channel | Pin |
 |---|---|---|---|---|
 | D0 | `uo[1]` | | D4 | `uo[6]` |
-| D1 | `uo[2]` | | D5 | `uo[3]` |
+| D1 | `uo[2]` | | D5 | `uio[0]` (moved from `uo[3]`) |
 | D2 | `uo[4]` | | D6 | nothing (sits high) |
 | D3 | `uo[5]` | | D7 | nothing (sits high) |
 
@@ -119,8 +119,8 @@ established, not the cause. What this file claimed before was D0 `uo[1]`, D1 `uo
 D3 `uo[4]`, D4 `uo[5]`, D5 `uio[0]`, D6 `uio[1]`, D7 `uo[6]` — wrong from D2 on, which is why the
 line-code demos, every one of which triggers on `uo[3]`, captured nothing.
 
-**`uio[0]` and `uio[1]` have no clip today**, so they have no entry in `wiring.json` and `run.py`
-skips the demos that need them. D6 and D7 are free for them.
+**`uo[3]` and `uio[1]` have no clip today** (the wire-6 clip moved from pin 24 to pin 31 later on 31 Dec), so
+they have no entry in `wiring.json` and `run.py` skips the demos that need them. D6 and D7 are free for them.
 
 Analyzer ground to board ground. `demos_more.py` needs this map, plus 4.7 kΩ on `uio[0]` **and a
 clip on it** for `mdio_write`, and the `uo[1]` jumper for `identify_fm0`. All are fitted as of

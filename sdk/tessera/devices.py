@@ -794,13 +794,15 @@ class EthPhy(Device):
     Manchester (a 1 is low-to-high at mid-bit), `bit` clocks per bit (6 at 60 MHz), 7 bytes of
     preamble + SFD, the frame, its FCS (zlib CRC-32, LSB first), then TP_IDL (positive for
     2.5 bit times after the last bit cell) and idle (0). `corrupt` flips one FCS bit.
-    `inverted`: high = negative, and idle is 1."""
+    `inverted`: high = negative, and idle is 1. `rest_high`: high = positive, but idle is 1 (an
+    RS-485 receiver on the line, as on the bench)."""
 
-    def __init__(self, net, bit=6, gap=96, inverted=0):
+    def __init__(self, net, bit=6, gap=96, inverted=0, rest_high=0):
         super().__init__()
         self.net, self.bit, self.gap, self.inv = net, bit, gap, int(inverted)
         self.queue, self._chips, self._t = [], [], 0
-        self.drive[net] = self.inv
+        self.quiet = self.inv or int(rest_high)
+        self.drive[net] = self.quiet
 
     def send(self, frame, corrupt=False):
         import zlib
@@ -812,7 +814,7 @@ class EthPhy(Device):
             for i in range(8):
                 b = (byte >> i) & 1
                 chips += [1 - b] * half + [b] * half
-        chips += [1] * (5 * half) + [0] * (self.gap * self.bit)
+        chips += [1] * (5 * half) + [self.quiet ^ self.inv] * (self.gap * self.bit)
         self.queue.append(chips)
 
     def busy(self):
@@ -828,7 +830,7 @@ class EthPhy(Device):
             self._t += 1
         else:
             self._chips = []
-            self.drive[self.net] = self.inv
+            self.drive[self.net] = self.quiet
 
 
 # ---------------- added 18 Dec 2026 ----------------

@@ -14,6 +14,9 @@ process, an unloaded bitstream, or a script that never opened its port.
 | Every register reads `ffffffff` | The FPGA has no bitstream. It is lost on every power cycle and reboot | `sudo vaaman-ctl -i /home/vicharak/tessera_vaaman_60mhz_isa1_efdfd15_seed0.hex` on the Vaaman, then re-check ID |
 | `PermissionError(13)`, "Access is denied", "could not open port", `SerialException` | Another process holds the Pico's serial port. Usually an orphaned python or ssh from a killed run | Kill it, then retry. **Only one process may hold the port at a time** |
 | A test reports no signal / no carrier but counts **zero** errors and zero packets | The script never transmitted — it failed to open the port, or died before its first check. A zero count is not evidence of a wiring fault | Confirm the port opened and the first check printed before believing any result |
+| `smoke.py` fails one `engine N echo` with `0x0`, every other check passes | A word the previous script left in that engine's RX FIFO: a restart clears registers, not FIFOs. It was engine 0 after `identify_fm0`, engine 1 after `smoke.py --jumper` (31 Dec 2026) | Fixed: `smoke.py` now empties the FIFOs before the echo. In a new script, call `clear()` before the first check |
+| An Ethernet test prints nothing at all when started over ssh on the Windows PC | `ssh.exe` started from inside an ssh session there does not return, and the script waits for it (31 Dec 2026) | Start it in the desktop session: a scheduled task made with `schtasks /create ... /it`, then `schtasks /run`. After killing a hung run, check that its wrapper script did not go on to the next step and take COM7 |
+| A CP2102 test at 460,800 baud or more is short by exactly 448 bytes | The adapter's Windows driver hands the first bytes over late, in order; nothing is lost (31 Dec 2026) | Fixed in `uart.py`: read again for what is missing. Do the same in a new script |
 | Register reads work but a protocol does nothing | Engines are stopped or hold a previous program | Each check should stop and clear its engines first; `smoke.py` does |
 
 A good sanity check in one line: ID must read `54455331` ("TES1") and VERSION `00000006` (ISA v1).
@@ -33,6 +36,7 @@ Every row below was found on 31 Dec 2026, the first time `demos_more.py` was run
 | A capture decodes as a short piece of the right thing: `wiegand` gave 5 pulses of 26, right at the start, parity wrong | The analyzer stopped streaming part way. The samples are true, there are just not enough of them. **This looks exactly like a chip fault and is not one** | `run.py` now says how much of the capture arrived and retries a short one. A capture that arrived whole and decoded wrongly is never retried: that is a result |
 | A chip count is a little short: `new_line_coding` gave 116 chips of 128 at 16 MS/s | Analyzer resolution, not the chip. That demo sends 6 clocks per chip = 10 Mchip/s; 16 MS/s is 1.6 samples per chip, under Nyquist | Use 24 MS/s for anything faster than about 4 Mchip/s, and read a chip count near the resolution floor with suspicion |
 | `bridge: 'D e n t' -> 'E timeout'` on the board, while the same test passes on the model | The read gave up before the data could arrive. `D e n t` means n words from engine e within t polls (all hex), and the default of `100 * n + 100` polls lasts only a few ms over USB. `identify_fm0` waited that long for a 128 ms frame | Work out how long the frame takes at the board's own rate, then pass `drain` a larger `tries`. The n in the command also says which read failed |
+| The analyzer never delivers one particular demo at 16 or 24 MS/s, however often it retries | It stops before the trigger edge comes. On 31 Dec it delivered 40 to 85 ms at 24 MS/s | `--no-trigger --la-settle 0.12 --slack 0.03`: records from the start and starts the signal early. `usb_low_speed` and `live_reprogram` pass this way |
 | "No devices found" from `run.py` while a capture is open elsewhere | The analyzer is one process at a time, like COM7 | Never run a free-running `sigrok-cli` and a demo together |
 
 Rate to use on this PC: **24 MS/s only when the symbol rate needs it** (the six line codes at 8
@@ -59,6 +63,7 @@ longer before it stops. A faster analyzer would retire this whole table.
 | `stdin=DEVNULL` "makes it worse" | It does not: it turns a silent stall into an instant failure. The reason was being swallowed, not created | Read the stderr the script now reports |
 | The far end sits at 10 Mb/s half duplex after a run | A killed run never reaches `far.close()`, which is what restores autonegotiation | `sudo ethtool -s eth0 autoneg on` on the far end, or finish a run cleanly |
 | Every frame fails its checksum, and the damaged frames share a bit-identical 8-byte head | Receive polarity is wrong. A real signal fault scatters damage; a polarity error damages every frame identically at the head | Add or drop `--not-inverted`. See [WIRING.md](WIRING.md) |
+| The chip as an IP station answers nothing, link is up | The MAX3485 rests high on a quiet line; the decoder was set for a line that rests low (31 Dec 2026) | `IpEcho(rest_high=True)`, as `eth_ping.py` does |
 | Receive fails wholesale after rework | The P2/P3 jack resistors shorting (found 29 Dec) | Check those two resistors first |
 
 ### Preconditions for `eth_send.py` and `eth_recv.py`
@@ -93,11 +98,10 @@ own commit. Use the 60 MHz bitstream; the 48 MHz one is the fallback if timing i
 
 ## Open board questions
 
-- A 30-minute stress run stopped after about 16 minutes and 860,324 words with no error, and the chip
-  was then found reset. Wiring suspected, **not confirmed**. The new power supply and the P2/P3 fix are
-  both plausible causes; a re-run has not been done
-- Full duplex Ethernet: 11,995 of 12,000, 5 damaged over about 10 minutes, each with a perfectly
-  decoded header and only the FCS wrong, all 5 long (473–1,504 bytes) when about 39 % of frames sent
-  are long. Half duplex gave 12,000 of 12,000. The chip's own transmitter is a **hypothesis, not a
-  finding**: a Saleae capture of pin 9 during a long frame while the chip transmits would settle it
+- A long stress run stopped after about 16 minutes and 860,324 words with no error, and the chip was then
+  found reset. Wiring suspected, **not confirmed**. A full 30 minutes passed on 31 Dec with no reset
+- Ethernet both ways at once: 2 to 5 damaged frames of 12,000 in each of three runs, all cut short, all
+  caught by the checksum. The computer's own `tx_errors` counter moved by the same number in the run
+  that recorded it, and 24,000 long frames in `eth_duplex.py` came through whole. Most likely the
+  computer's failed sends; a different computer on the far end would settle it
 - The quad host link has never run on any hardware

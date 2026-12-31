@@ -1,0 +1,16 @@
+    quiet: 0 of 1000 not right; so far 0 of 1000
+    jack: 0 of 1000 not right; so far 0 of 1000
+    spare: 0 of 1000 not right; so far 0 of 1000
+    quiet: 0 of 1000 not right; so far 0 of 2000
+    jack: 0 of 1000 not right; so far 0 of 2000
+    spare: 0 of 1000 not right; so far 0 of 2000
+    quiet: 0 of 1000 not right; so far 0 of 3000
+    jack: 0 of 1000 not right; so far 0 of 3000
+    spare: 0 of 1000 not right; so far 0 of 3000
+    quiet: 0 of 1000 not right; so far 0 of 4000
+    jack: 0 of 1000 not right; so far 0 of 4000
+    spare: 0 of 1000 not right; so far 0 of 4000
+[PASS] quiet: 0 of 4000 frames not right; lengths of the damaged ones (1518 sent): []
+[PASS] jack: 0 of 4000 frames not right; lengths of the damaged ones (1518 sent): []
+[PASS] spare: 0 of 4000 frames not right; lengths of the damaged ones (1518 sent): []
+wrote C:\Users\sevak\reg31\eth_duplex_report.md

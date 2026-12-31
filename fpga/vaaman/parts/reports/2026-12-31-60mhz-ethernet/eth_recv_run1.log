@@ -1,0 +1,34 @@
+[PASS] link: 
+    receive: 2383 right of 2383, 0 damaged
+    receive: 4805 right of 4805, 0 damaged
+    receive: 7380 right of 7380, 0 damaged
+    receive: 9738 right of 9738, 0 damaged
+[PASS] receive: 12000 of 12000 right, 0 with a checksum error, 0 wrong with a good checksum, 0 twice; 0 frames of the computer's own
+[PASS] the link never dropped, the computer never restarted: up since 2026-12-31 17:46:52
+[PASS] link, full duplex: 
+    both ways: receive: 662 right of 662, 0 damaged
+    both ways: receive: 1427 right of 1427, 0 damaged
+    both ways: receive: 2176 right of 2176, 0 damaged
+    both ways: receive: 2921 right of 2921, 0 damaged
+    both ways: receive: 3678 right of 3678, 0 damaged
+    both ways: receive: 4402 right of 4403, 1 damaged
+    both ways: receive: 5169 right of 5170, 1 damaged
+    both ways: receive: 5892 right of 5893, 1 damaged
+    both ways: receive: 6623 right of 6624, 1 damaged
+    both ways: receive: 7396 right of 7397, 1 damaged
+    both ways: receive: 8148 right of 8150, 2 damaged
+    both ways: receive: 8901 right of 8904, 3 damaged
+    both ways: receive: 9639 right of 9642, 3 damaged
+    both ways: receive: 10381 right of 10384, 3 damaged
+    both ways: receive: 11128 right of 11131, 3 damaged
+    both ways: receive: 11884 right of 11887, 3 damaged
+[FAIL] both ways: receive: 11997 of 12000 right, 3 with a checksum error, 0 wrong with a good checksum, 0 twice; 0 frames of the computer's own
+    lost 15962; around it: ['0.0 ms 15960 177 bytes', '25.2 ms 15961 1174 bytes', '43.6 ms 15962 1153 bytes BAD', '59.6 ms 15963 516 bytes']
+    lost 19906; around it: ['0.0 ms 19904 586 bytes', '30.7 ms 19905 516 bytes', '58.4 ms 19906 59 bytes BAD', '79.4 ms 19907 65 bytes']
+    lost 20349; around it: ['0.0 ms 20347 1001 bytes', '25.2 ms 20348 132 bytes', '32.7 ms 20349 1095 bytes BAD', '62.8 ms 20350 64 bytes']
+    damaged: 1153 bytes, ffffffffffff02000000000288b600003e5a7c6ecc7b5974
+    damaged: 59 bytes, ffffffffffff02000000000288b600004dc231ecdaf94d04
+    damaged: 1095 bytes, ffffffffffff02000000000288b600004f7d6a1dced5caf5
+[PASS] both ways: send: 12000 of 12000 right, 12000 received, 0 CRC errors
+[PASS] both ways: no link drop, no restart: up since 2026-12-31 17:46:52
+wrote C:\Users\sevak\eth31\eth_recv_report.md

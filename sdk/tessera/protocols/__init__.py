@@ -1866,17 +1866,19 @@ class IpEcho(Driver):
     """A 10BASE-T station on its own: after `__init__` one engine answers ARP requests, ping and
     UDP echo (port 7) for its address and sends the link pulses, with no host access. Frames up
     to MAX bytes (FCS included). `tx` is TD+, the next pin TD-; `rx` is RD (high = positive).
-    Logic level: a real link needs a line driver, a receiver and magnetics."""
+    Logic level: a real link needs a line driver, a receiver and magnetics.
+    rest_high=True: the receiver's output is high while the line is quiet (an RS-485 receiver such
+    as the MAX3485), so a frame's first edge starts its first bit instead of falling in the middle."""
 
     program = "eth/ip_echo.tas"
     MAX = 296
     DATA, BUF = 152, 181
 
-    def __init__(self, dev, eng, tx, rx, mac, ip, nlp_interval=960_000):
+    def __init__(self, dev, eng, tx, rx, mac, ip, nlp_interval=960_000, rest_high=False):
         super().__init__(dev, eng)
         dev.load(eng, self.program, DATA=self.DATA, BUF=self.BUF, MAX=self.MAX)
         dev.load_data(eng, self.DATA, self.image(tx, rx, mac, ip, nlp_interval))
-        dev.configure(eng, **self.regs(tx, rx))
+        dev.configure(eng, **self.regs(tx, rx, rest_high))
         self._start()
 
     @staticmethod
@@ -1909,11 +1911,11 @@ class IpEcho(Driver):
         return b"".join(w.to_bytes(4, "little") for w in words)
 
     @classmethod
-    def regs(cls, tx, rx):
+    def regs(cls, tx, rx, rest_high=False):
         c = crc_regs("CRC-32/ISO-HDLC")
         return dict(pin=cls._pins(tx, rx, 27), shift=shiftcfg(in_right=0, out_right=1),
                     lc=lccfg("manchester", tx, idle=0, diff=1),
-                    lcdiv=3 | rxcfg(rx, align=1, eof_n=4), mask=3 << tx,
+                    lcdiv=3 | rxcfg(rx, align=int(not rest_high), eof_n=4), mask=3 << tx,
                     cpoly=c["cpoly"], cinit=c["cinit"], ccfg=c["ccfg"], cxor=c["cxor"])
 
 

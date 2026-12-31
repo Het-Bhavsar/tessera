@@ -160,22 +160,26 @@ CRC checks use the specifications' residuals or zlib, never Tessera's CRC unit.
 | live reprogramming on the FPGA (21 Dec) | capture kit: signals were extended 1 ms past the end of the recording, so a UART byte cut off by the end decoded wrongly; 3 analyzer samples per chip were too few to count chips | decoding stops where the recording does; 6 samples per chip in that demo |
 | I2C on the FPGA (22 Dec) | the chip as an I2C memory missed ACKs and returned wrong bytes: 4 of 200 write-and-read-back rounds right at 400 kHz, 200 of 200 with SCL driven both ways. With a pull-up resistor SCL rises slowly and read low again 2-3 clocks after the rise, one more pulse for the program. The simulations had perfect edges. The bug hunter's board script also counted a missing ACK as a planted fault found | the program waits 7 clocks after every SCL rise (firmware only): 200 of 200; `devices.Bounce` repeats the bounce in the model and RTL tests, which fail without the fix; the script now wants wrong data |
 | blind-test script (23 Dec) | `debug/hands_line.tas`: after a frame that ends in 1 the next frame started with the wrong pattern in codes that depend on the bit before; both devices ignored it, so the hunter agreed with silence and kept a step too many | the line coder is cleared after every frame; the tests read back a byte that ends in 1 |
+| ping on the FPGA (31 Dec) | the IP station answered 0 of 1,400 pings: the line receiver rests high on a quiet line and the decoder was set for one that rests low, so every frame decoded half a bit off. The PHY model rested low (an SDK setting, not the chip) | `IpEcho(rest_high=True)`: 1,400 of 1,400; `EthPhy(rest_high=True)` and a test with a line that rests high |
 
 Simulators: Icarus Verilog 12.0, cocotb 2.1.0, Verilator 5.020.
 
 ## Not yet verified
 
-- One open question from the board (PR #15): a 30-minute stress run stopped after about 16 minutes and 860,324 words without an error; the chip was then found reset. Wiring is suspected, not confirmed
+The checklist of what is done and what is left, with wiring and pass conditions: [to-test.md](to-test.md).
+
+- One open question from the board (PR #15): a long stress run at 60 MHz stopped after about 16 minutes and 860,324 words without an error; the chip was then found reset. Wiring is suspected, not confirmed. A full 30 minutes passed on 31 Dec (1,738,292 words, 0 errors, [report](../fpga/vaaman/bringup/reports/2026-12-31-60mhz-stress.md)); the cause is still unknown
+- 10BASE-T while the chip also sends: 2 to 5 of 12,000 received frames damaged in each of three runs, all noticed by the checksum. Most likely the computer's own failed sends, not proven ([report](../fpga/vaaman/parts/reports/2026-12-31-60mhz-ethernet/eth_recv_report.md))
 - The quad host link on any hardware, and with it receiving whole 10BASE-T frames (model, RTL and GL only; on the FPGA frames of up to
   120 bytes are sent, and the first 64 bytes, length and checksum of frames up to 1,518 bytes are received)
 - The eight protocols of 21 Dec (MIDI, LIN, Modbus RTU, SMBus, I2S, MDIO, Wiegand, DHT22): against device models only, and never against a real device. Six of them (MIDI, LIN, Modbus RTU, I2S, Wiegand, MDIO) were also captured on the FPGA on 31 Dec 2026 and decoded by the same models; SMBus and DHT22 remain simulation only. LIN and Modbus still need a transceiver to reach a real bus; Wiegand and DHT22 are 5 V devices and need level shifting
-- Naming an unknown code: only signals made by our own coder or reference encoders, in simulation and, for FM0 through a jumper, on the FPGA. Not tried on a real device's signal, or with noise beyond edge jitter
+- Naming an unknown code: only signals made by our own coder or reference encoders, in simulation and, for ten codes through a jumper, on the FPGA ([report](../fpga/vaaman/parts/reports/2026-12-31-60mhz-loopback/loopback_report.md)). Not tried on a real device's signal, or with noise beyond edge jitter
 - Line Code Atlas: the full sweep is RTL only; the 10 codes of `test_atlas` also pass at gate level, and six of them on the FPGA at 7.5 Mchip/s, each capture checked chip by chip against the code's own definition ([report](../fpga/vaaman/capture/reports/2026-12-31-60mhz-more/capture_report.md)); the any-table formal check is bounded (first 8 bits), not an unbounded proof; clock tolerance is measured at 5 % only
 - FPGA: the bring-up passes on the Vaaman at 48 MHz ([report](../fpga/vaaman/bringup/reports/2026-12-21-48mhz.md));
   13 demos pass on its pins ([report](../fpga/vaaman/capture/reports/2026-12-21-48mhz-bridge31/capture_report.md)).
   The 60 MHz build passes the same demos ([report](../fpga/vaaman/capture/reports/2026-12-21-60mhz/capture_report.md)),
   and all 13 demos of 22 Dec ([report](../fpga/vaaman/capture/reports/2026-12-31-60mhz-more/capture_report.md)).
-  I2C runs both ways against the Pico 2's own I2C block, and 10BASE-T with a real network port
+  I2C runs both ways against the Pico 2's own I2C block, and 10BASE-T with a real network port, where a computer also pings the chip
   ([reports](../fpga/vaaman/parts/reports/)).
   Not run on it: the quad link, USB on a real computer. The eight randomly drawn protocols have not run on it either
 - Host SPI v2 pad timing at 7.5 MHz: from the RTL latency (MISO 3-6 clocks after a rising edge) and an

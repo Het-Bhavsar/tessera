@@ -48,10 +48,18 @@ jobs:
           cat can_model.md >> $GITHUB_STEP_SUMMARY
           python3 fpga/vaaman/parts/i2c.py --model --mhz 48 --rates 400000 --report i2c_model.md
           cat i2c_model.md >> $GITHUB_STEP_SUMMARY
+          python3 fpga/vaaman/parts/spi.py --model --report spi_model.md
+          cat spi_model.md >> $GITHUB_STEP_SUMMARY
           python3 fpga/vaaman/parts/eth_send.py --model --report eth_send_model.md
           cat eth_send_model.md >> $GITHUB_STEP_SUMMARY
           python3 fpga/vaaman/parts/eth_recv.py --model --report eth_recv_model.md
           cat eth_recv_model.md >> $GITHUB_STEP_SUMMARY
+          python3 fpga/vaaman/parts/eth_ping.py --model --report eth_ping_model.md
+          cat eth_ping_model.md >> $GITHUB_STEP_SUMMARY
+          python3 fpga/vaaman/parts/eth_duplex.py --model --report eth_duplex_model.md
+          cat eth_duplex_model.md >> $GITHUB_STEP_SUMMARY
+          python3 fpga/vaaman/parts/loopback.py --model --report loopback_model.md
+          cat loopback_model.md >> $GITHUB_STEP_SUMMARY
           python3 fpga/vaaman/parts/usb_mouse.py --model --report usb_mouse_model.md
           cat usb_mouse_model.md >> $GITHUB_STEP_SUMMARY
 

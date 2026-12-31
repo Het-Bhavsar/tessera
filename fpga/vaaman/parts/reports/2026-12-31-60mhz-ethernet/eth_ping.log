@@ -1,0 +1,12 @@
+[PASS] link: 
+[PASS] ping, 56 bytes of data: 1000 of 1000 answered; min/avg/max/mdev 0.470/0.874/5.693/0.189 ms
+[PASS] ping, 0 bytes of data: 100 of 100 answered
+[PASS] ping, 18 bytes of data: 100 of 100 answered; min/avg/max/mdev 0.473/0.815/1.181/0.113 ms
+[PASS] ping, 200 bytes of data: 100 of 100 answered; min/avg/max/mdev 0.811/1.104/1.318/0.107 ms
+[PASS] ping, 250 bytes of data: 100 of 100 answered; min/avg/max/mdev 0.936/1.195/1.742/0.127 ms
+[PASS] the computer learned the chip's address by ARP: 192.168.77.66 lladdr 02:00:c0:a8:4d:42 REACHABLE
+[PASS] UDP echo: 11 datagrams of 0 to 250 bytes came back unchanged
+[PASS] an address nobody has stays silent: 192.168.77.67
+[PASS] every frame from the chip had a right checksum: 0 CRC errors at the computer's port
+[PASS] no host needed: nothing waiting in engine 0's FIFOs
+wrote C:\Users\sevak\reg31\eth_ping2_report.md

@@ -7,7 +7,7 @@ PC and the board and speaks the chip's host link. Everything for the board is in
 Only one thing differs from the chip: the program memories are FPGA block RAM instead of the chip's
 SRAM blocks. Processors, line coder, CRC unit, clock counter and host link are the same files as in `src/`.
 
-## Where it stands (22 Dec 2026)
+## Where it stands (31 Dec 2026)
 
 | What | Result | Evidence |
 |---|---|---|
@@ -16,10 +16,11 @@ SRAM blocks. Processors, line coder, CRC unit, clock counter and host link are t
 | Size on the T120 | 24,489 logic elements (21.8 %), 6 block RAMs | same report |
 | Protocol demos on the pins, recorded with a logic analyzer | 13 of 13 at 60 MHz and at 48 MHz | [60 MHz capture report](vaaman/capture/reports/2026-12-21-60mhz/capture_report.md) |
 | Reprogramming one processor while two keep running | passes at both speeds | same report, `live_reprogram` |
-| Stress run | 30 minutes at 48 MHz: 1,332,577 words, 0 errors. 1 minute at 60 MHz: 51,264 words, 0 errors | [48 MHz](vaaman/bringup/reports/2026-12-21-48mhz-stress.md), [60 MHz](vaaman/bringup/reports/2026-12-21-60mhz-stress.md) |
+| Stress run | 30 minutes at 48 MHz: 1,332,577 words, 0 errors. 30 minutes at 60 MHz on the ISA v1 build: 1,738,292 words, 0 errors | [48 MHz](vaaman/bringup/reports/2026-12-21-48mhz-stress.md), [60 MHz](vaaman/bringup/reports/2026-12-31-60mhz-stress.md) |
 | A real part: CP2102 USB-serial adapter | 15 of 15 at both speeds, up to 921,600 baud | [UART report](vaaman/parts/reports/2026-12-21-60mhz-uart/uart_report.md) |
 | Real parts: two SN65HVD230 CAN transceivers | 22 of 22 at both speeds, frames up to 1 Mbit/s | [CAN report](vaaman/parts/reports/2026-12-21-60mhz-can/can_report.md) |
-| 13 more demos written on 22 Dec | pass on the chip model at 48 and 60 MHz; **not yet run on the board** | [`vaaman/capture/demos_more.py`](vaaman/capture/demos_more.py) |
+| 13 more demos written on 22 Dec | 13 of 13 on the board at 60 MHz | [capture report](vaaman/capture/reports/2026-12-31-60mhz-more/capture_report.md) |
+| A real computer pings the chip | 1,400 of 1,400 pings answered, also ARP and UDP echo; no host involved | [ping report](vaaman/parts/reports/2026-12-31-60mhz-ethernet/eth_ping_report.md) |
 
 How 60 MHz was reached: on the FPGA the slowest paths all ended at the pin outputs. For the FPGA
 build only (`TESSERA_FPGA`), that piece of logic is arranged differently: one shifter per data source
@@ -28,7 +29,7 @@ is not changed**: with `TESSERA_FPGA` off, the three touched files preprocess to
 had before. The full test suite passes on both forms, and the every-clock comparison with the
 reference model passes on the FPGA form.
 
-Not run at 60 MHz on the board: the four-lane host link, the jumper checks.
+Not run on the board: the four-lane host link.
 
 ## Tests, protocol by protocol
 
@@ -40,8 +41,8 @@ with an emulated 24 MS/s analyzer (this runs in CI on every push).
 | UART | `capture`: `uart_3M`, `uart_115200`; `parts/uart.py` with a CP2102 | pass | pass |
 | SPI host, modes 0-3 | `capture`: `spi_mode0` ... `spi_mode3` | pass | pass |
 | WS2812 | `capture`: `ws2812` | pass | pass |
-| DMX512 (send) | `capture`: `dmx512` | pass | pass |
-| NEC infrared (send) | `capture`: `nec_ir` | pass | pass |
+| DMX512 | `capture`: `dmx512` (send); [`parts/loopback.py`](vaaman/parts/loopback.py) (receive, own sender) | pass | pass |
+| NEC infrared | `capture`: `nec_ir` (send); `parts/loopback.py` (receive, own sender) | pass | pass |
 | USB low speed (packets out) | `capture`: `usb_low_speed` | pass | pass |
 | A line code defined in the test | `capture`: `new_line_coding` | pass | pass |
 | Three protocols at once | `capture`: `three_at_once` | pass | pass |
@@ -55,14 +56,15 @@ with an emulated 24 MS/s analyzer (this runs in CI on every push).
 | I2S | `capture`: `i2s` | pass | pass, 31 Dec ([report](vaaman/capture/reports/2026-12-31-60mhz-more/capture_report.md)) |
 | MDIO | `capture`: `mdio_write` | pass | write passes, no PHY connected ([report](vaaman/parts/reports/2026-12-22-60mhz-i2c/capture_report.md)) |
 | Wiegand | `capture`: `wiegand` | pass | pass, 31 Dec ([report](vaaman/capture/reports/2026-12-31-60mhz-more/capture_report.md)) |
-| Naming an unknown line code, then receiving it | `capture`: `identify_fm0` | pass | pass, 31 Dec ([report](vaaman/capture/reports/2026-12-31-60mhz-more/capture_report.md)) |
+| Naming an unknown line code, then receiving it | `capture`: `identify_fm0`; `parts/loopback.py`: ten codes | pass | pass, 31 Dec ([report](vaaman/capture/reports/2026-12-31-60mhz-more/capture_report.md)) |
 | SPI target, JTAG, SWD, PS/2, 1-Wire, DALI, SMBus, DHT22 | none yet: each needs a device on the far end | - | - |
 | **USB mouse, plugged into a real computer** | [`parts/usb_mouse.py`](vaaman/parts/usb_mouse.py): the wiring and what to send back are at the top of the file | pass | **not run yet**: needs a bitstream of the ISA v1 design, a cut USB cable and 4 resistors |
 | **Bug hunt** | [`parts/hunt.py`](vaaman/parts/hunt.py): two pull-up resistors, no other part; or the Pico 2 as the memory; or a real 24C02 | pass | pass without a part ([report](vaaman/parts/reports/2026-12-22-60mhz-i2c/hunt_report.md)); pass on the Pico 2, a separate device: 4 of 4 planted faults found and cut down, no false alarm ([report](vaaman/parts/reports/2026-12-22-60mhz-i2c/hunt_pico_report.md)); 24C02 not tried |
 | **Two firmware versions compared** | [`parts/twin.py`](vaaman/parts/twin.py): two ESP32 boards with [`meter.ino`](vaaman/parts/meter/meter.ino), 7 wires | pass (Verilog) | **not run yet**. The sketch compiles in CI |
 | **A wire nobody described** | [`parts/unknown_wire.py`](vaaman/parts/unknown_wire.py): two ESP32 boards with [`wire_device.ino`](vaaman/parts/wire_device/wire_device.ino), 8 wires. The chip finds the line code and the commands of a made-up device, speaks them and finds its bug | pass (Verilog, with the C++ of the sketch) | **not run yet**. The sketch compiles in CI |
 | **10BASE-T, sending into a real network port** | [`parts/eth_send.py`](vaaman/parts/eth_send.py): an RJ45 jack with a transformer, 2 resistors, 1 capacitor | pass | pass: the link comes up, 200 of 200 frames right, 20 of 20 with a wrong checksum refused ([report](vaaman/parts/reports/2026-12-23-60mhz-ethernet/eth_send_report.md)) |
-| **10BASE-T, receiving from a real network port** | [`parts/eth_recv.py`](vaaman/parts/eth_recv.py): the same jack and a MAX3485 module, 1 resistor | pass | 12,000 of 12,000 frames right; while also sending 11,949 of 12,000, then 25,000 of 25,000. The 51 bad ones came in one second and were all noticed; probably a touched wire ([report](vaaman/parts/reports/2026-12-23-60mhz-ethernet/eth_recv_report.md)) |
+| **10BASE-T, receiving from a real network port** | [`parts/eth_recv.py`](vaaman/parts/eth_recv.py): the same jack and a MAX3485 module, 1 resistor | pass | 12,000 of 12,000 frames right; while also sending 11,949 of 12,000, then 25,000 of 25,000. The 51 bad ones came in one second and were all noticed; probably a touched wire ([report](vaaman/parts/reports/2026-12-23-60mhz-ethernet/eth_recv_report.md)). On 29 and 31 Dec 2 to 5 of 12,000, all noticed, most likely failed sends of the computer ([report](vaaman/parts/reports/2026-12-31-60mhz-ethernet/eth_recv_report.md)) |
+| **10BASE-T, answering a computer's ping by itself** | [`parts/eth_ping.py`](vaaman/parts/eth_ping.py): wires as above | pass | pass, 31 Dec: ping, ARP, UDP echo ([report](vaaman/parts/reports/2026-12-31-60mhz-ethernet/eth_ping_report.md)) |
 | USB full speed | none yet: a 24 MS/s analyzer cannot resolve it | - | - |
 
 ## Run it

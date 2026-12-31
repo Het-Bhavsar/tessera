@@ -116,7 +116,8 @@ A list we chose ourselves proves little, so we tried four ways to be judged by s
   public random number pick eight. All eight run, read back by sigrok: S/PDIF, AUD, Morse, AC'97, Microwire,
   USB Power Delivery, Commodore IEC and HDMI-CEC (`RTL`, [blind/](../blind/README.md)).
 - **Linux.** One engine is a USB mouse, one is a network station, each from its own memory. A real Linux kernel enumerates the
-  mouse and pings the station (`RTL`; [linux/](../linux/README.md)). Against our own far ends both also pass at `GL`.
+  mouse and pings the station (`RTL`; [linux/](../linux/README.md)). A real computer's network port also pings the station
+  on the board (`FPGA`, [report](../fpga/vaaman/parts/reports/2026-12-31-60mhz-ethernet/eth_ping_report.md)). Against our own far ends both also pass at `GL`.
 - **Every line code there is.** The table has 16 bits, so all of it can be tried. All 139,808 distinct codes went through the
   Verilog coder and decoder and were compared with four rules written separately: no differences in 15 million runs
   (`RTL`, [atlas](line-code-atlas.md)).
@@ -176,6 +177,7 @@ done by Krupal, with Claude Code. Entry by entry, with how each was checked: [ai
 - Unknown wire: 1 to 3 bytes after the first; the first edge must come in the first two time slots; at most 6 quiet slots
   in a message. Block codes such as 8b/10b, and three-level codes, do not fit the table.
 - During a stress run on the board the chip was once found reset, after 16 minutes. We suspect the wiring and have not shown it.
+  A later run of the full 30 minutes passed without a reset.
 - 10BASE-T needs a clock within 100 ppm. Tiny Tapeout measured its demo board at +92 ppm: too close. Use a separate oscillator.
 - USB and Ethernet need outside parts for the electrical levels. The USB mouse leaves two standard requests unanswered,
   so it could not be certified.

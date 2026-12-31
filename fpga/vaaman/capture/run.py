@@ -82,6 +82,9 @@ def main():
     ap.add_argument("--retries", type=int, default=2,
                     help="retries when the analyzer recorded nothing at all (default 2). A capture "
                          "that decoded wrongly is never retried: that is a result, not a stall")
+    ap.add_argument("--no-trigger", action="store_true",
+                    help="record from the start instead of waiting for the first edge: at 16 MS/s and "
+                         "above the wait itself can lose the capture (31 Dec 2026)")
     ap.add_argument("--mhz", type=float, default=60.0, help="chip clock the FPGA was built for")
     ap.add_argument("--wiring", default=os.path.join(HERE, "wiring.json"))
     ap.add_argument("--i2c-addr", type=lambda s: int(s, 0), default=0x50)
@@ -132,7 +135,11 @@ def main():
                 # on hardware every push is a USB round trip, so a demo's bytes spread over
                 # 10 ms, or over 50 ms when the PC is busy
                 seconds = d.seconds if a.model else d.seconds + a.slack
-                la.arm(chans, seconds, path, trigger=(chans[first] if not a.model else first, "e"))
+                if a.no_trigger and not a.model:
+                    seconds += a.la_settle              # the recording runs while arm() waits
+                    la.arm(chans, seconds, path)
+                else:
+                    la.arm(chans, seconds, path, trigger=(chans[first] if not a.model else first, "e"))
                 want = d.go(dev, ctx)
                 dev.wait(int(seconds * clock_hz))
                 trans, end = la.finish()

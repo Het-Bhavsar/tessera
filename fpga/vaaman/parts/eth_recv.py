@@ -113,8 +113,13 @@ def board(a):
         """Link changes the kernel has logged, and when the computer was started."""
         return far.sh(f"sudo dmesg | grep '{a.iface}: Link is' || true").splitlines(), far.sh("uptime -s").strip()
 
+    def failed():
+        """Frames the computer's own port says it did not send properly."""
+        return int(far.sh(f"cat /sys/class/net/{a.iface}/statistics/tx_errors"))
+
     def phase(name, first, n, tx=None):
         tally, sent, ks = Tally(), [], range(first, first + n)
+        errors = failed()
         code = base64.b64encode(SENDER.encode()).decode()
         ssh = subprocess.Popen(ssh_cmd(a.far, f"sudo python3 -c \"import base64; exec(base64.b64decode('{code}'))\" {a.iface}"),
                                stdin=subprocess.PIPE, stderr=subprocess.PIPE)
@@ -137,6 +142,7 @@ def board(a):
         ssh.stdin.close()
         ssh.wait(10)
         tally.check(name, ks)
+        print(f"    {name}: the computer's port counted {failed() - errors} failed transmissions", flush=True)
         return sent
     try:
         own_traffic(False)

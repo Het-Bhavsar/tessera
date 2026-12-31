@@ -1,0 +1,34 @@
+[PASS] link: 
+    receive: 2212 right of 2212, 0 damaged
+    receive: 4654 right of 4654, 0 damaged
+    receive: 7227 right of 7227, 0 damaged
+    receive: 9640 right of 9640, 0 damaged
+[PASS] receive: 12000 of 12000 right, 0 with a checksum error, 0 wrong with a good checksum, 0 twice; 0 frames of the computer's own
+    receive: the computer's port counted 0 failed transmissions
+[PASS] the link never dropped, the computer never restarted: up since 2026-12-31 17:46:52
+[PASS] link, full duplex: 
+    both ways: receive: 726 right of 726, 0 damaged
+    both ways: receive: 1418 right of 1418, 0 damaged
+    both ways: receive: 2154 right of 2154, 0 damaged
+    both ways: receive: 2887 right of 2887, 0 damaged
+    both ways: receive: 3589 right of 3589, 0 damaged
+    both ways: receive: 4319 right of 4319, 0 damaged
+    both ways: receive: 5063 right of 5063, 0 damaged
+    both ways: receive: 5760 right of 5760, 0 damaged
+    both ways: receive: 6543 right of 6543, 0 damaged
+    both ways: receive: 7252 right of 7252, 0 damaged
+    both ways: receive: 8010 right of 8011, 1 damaged
+    both ways: receive: 8711 right of 8712, 1 damaged
+    both ways: receive: 9428 right of 9429, 1 damaged
+    both ways: receive: 10174 right of 10175, 1 damaged
+    both ways: receive: 10872 right of 10873, 1 damaged
+    both ways: receive: 11626 right of 11628, 2 damaged
+[FAIL] both ways: receive: 11998 of 12000 right, 2 with a checksum error, 0 wrong with a good checksum, 0 twice; 0 frames of the computer's own
+    lost 19736; around it: ['0.0 ms 19734 516 bytes', '35.1 ms 19735 1156 bytes', '56.8 ms 19736 1384 bytes BAD', '74.7 ms 19737 65 bytes']
+    lost 23135; around it: ['0.0 ms 23133 1518 bytes', '12.8 ms 23134 516 bytes', '45.9 ms 23135 1482 bytes BAD', '72.6 ms 23136 65 bytes']
+    damaged: 1384 bytes, ffffffffffff02000000000288b600004d18cb2bf9b32b4a
+    damaged: 1482 bytes, ffffffffffff02000000000288b600005a5f058e5284505a
+    both ways: receive: the computer's port counted 2 failed transmissions
+[PASS] both ways: send: 12000 of 12000 right, 12000 received, 0 CRC errors
+[PASS] both ways: no link drop, no restart: up since 2026-12-31 17:46:52
+wrote C:\Users\sevak\reg31\eth_recv2_report.md

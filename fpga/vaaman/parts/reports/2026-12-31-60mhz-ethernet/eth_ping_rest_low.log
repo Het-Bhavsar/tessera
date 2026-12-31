@@ -1,0 +1,15 @@
+[PASS] link: 
+[FAIL] ping, 56 bytes of data: 0 of 1000 answered
+[FAIL] ping, 0 bytes of data: 0 of 100 answered
+[FAIL] ping, 18 bytes of data: 0 of 100 answered
+[FAIL] ping, 200 bytes of data: 0 of 100 answered
+[FAIL] ping, 250 bytes of data: 0 of 100 answered
+[FAIL] the computer learned the chip's address by ARP: 192.168.77.66  FAILED
+[FAIL] UDP echo: Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+  File "<string>", line 15, in <module>
+TimeoutError: timed out
+[PASS] an address nobody has stays silent: 192.168.77.67
+[PASS] every frame from the chip had a right checksum: 0 CRC errors at the computer's port
+[PASS] no host needed: nothing waiting in engine 0's FIFOs
+wrote C:\Users\sevak\reg31\eth_ping_report.md

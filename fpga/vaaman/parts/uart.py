@@ -153,6 +153,8 @@ def alone(dev, ser, baud, data):
     for i in range(0, len(data), CHUNK):
         tx.write(data[i:i + CHUNK]) if dev.model else dev.t.push_words(1, list(data[i:i + CHUNK]))
         got += ser.read(len(data[i:i + CHUNK]))
+    # the Windows driver of the adapter can hold the first 448 bytes back (31 Dec 2026): late is not lost
+    got += ser.read(len(data) - len(got))
     check(f"{baud} baud, chip to part", got == data, f"{len(got)} of {len(data)} bytes, {differ(got, data)} wrong"
           f" ({old} old bytes discarded before the start)")
     UartRx(dev, 0, RX, baud=baud)

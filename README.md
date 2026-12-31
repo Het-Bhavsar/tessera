@@ -68,7 +68,7 @@ bug hunters and the unknown wire) the final chip netlist:
 | The chip acts as | What we tested |
 |---|---|
 | **USB mouse** (low speed) | **a real Linux kernel** finds it, loads its normal mouse driver and reads 80 movements, none lost or changed |
-| **Network station** (10BASE-T) | **a real Linux kernel** finds it with ARP, pings it, and gets its UDP packets back unchanged |
+| **Network station** (10BASE-T) | **a real Linux kernel** finds it with ARP, pings it, and gets its UDP packets back unchanged. On the FPGA a real computer's network port did the same: 1,400 of 1,400 pings ([report](fpga/vaaman/parts/reports/2026-12-31-60mhz-ethernet/eth_ping_report.md)) |
 | **Bug hunter** | finds a fault in an I2C memory and cuts it down to the fewest steps, with no computer: 98 of 111 broken memories caught, no false alarm. On the FPGA: 4 of 4 faults planted in a separate device ([hunt/](hunt/README.md)) |
 | **An unknown wire** | told only the first byte of a frame, it finds the coding and the speed, hears the commands, speaks them to a good and a bad device and cuts the bug down. 400 of 400 randomly invented codings worked out ([hunt/](hunt/README.md#a-wire-nobody-described)). The search for the coding runs in the SDK, the rest on the chip |
 | **Good unit against bad unit** | connect one that works and one that does not (SPI or UART): it finds the shortest sequence they answer differently. 11 of 11 planted faults found and cut down ([hunt/](hunt/README.md#a-good-unit-and-a-bad-one)) |

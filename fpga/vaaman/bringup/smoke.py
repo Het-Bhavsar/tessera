@@ -96,6 +96,7 @@ def clock(dev):
 
 
 def engines(dev):
+    clear(dev, 0, 1, 2)          # the script before may have left a word in an RX FIFO
     for e in range(3):
         dev.load(e, "top: pull block\n mov isr, osr\n push block\n jmp top")
     dev.start(0b111)

@@ -22,15 +22,15 @@ MAC, IP = bytes.fromhex("0200c0a80142"), bytes([192, 168, 1, 66])
 PC, PCIP = bytes.fromhex("3c5282aa1b07"), bytes([192, 168, 1, 10])
 
 
-def link(eng=0, nlp=960_000):
+def link(eng=0, nlp=960_000, rest_high=False):
     dev = Tessera()
     b = attach_model(Bench(), dev.model)
     b.net("tp", uo(3), push_pull=True)
     b.net("tn", uo(4), push_pull=True)
-    b.net("rd", ui(3), pull=0)
+    b.net("rd", ui(3), pull=int(rest_high))
     dev.load(eng, [0xA5C3_96F0] * 256)                   # memory powers up random: assume nothing
-    IpEcho(dev, eng, uo(3), ui(3), MAC, IP, nlp_interval=nlp)
-    return dev, b, b.add(EthPhy("rd"))
+    IpEcho(dev, eng, uo(3), ui(3), MAC, IP, nlp_interval=nlp, rest_high=rest_high)
+    return dev, b, b.add(EthPhy("rd", rest_high=rest_high))
 
 
 def answers(dev, b, phy, frame, clocks=25_000, **kw):
@@ -57,6 +57,18 @@ def test_arp_ping_udp():
     q = udp(PC, MAC, PCIP, IP, 40000, 7, b"hello, chip")
     a, = answers(dev, b, phy, q)
     check_udp_reply(a, q)
+
+
+def test_receiver_that_rests_high():
+    """The bench's MAX3485: right way up, high on a quiet line. On the board on 31 Dec 2026 the station
+    answered nothing until it was told."""
+    dev, b, phy = link(rest_high=True)
+    a, = answers(dev, b, phy, arp_request(PC, PCIP, IP))
+    check_arp_reply(a, PC, PCIP, MAC, IP)
+    for n in (0, 56):
+        q = ping(PC, MAC, PCIP, IP, 0x1234, n, bytes(range(n)))
+        a, = answers(dev, b, phy, q)
+        check_ping_reply(a, q)
 
 
 def test_ping_checksum_carry():
