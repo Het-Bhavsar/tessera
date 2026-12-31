@@ -16,6 +16,14 @@ tested before the board exists.
 - A logic analyzer sigrok supports: an 8-channel 24 MS/s `fx2lafw` board is enough for every demo
   here. Install sigrok-cli (`apt install sigrok-cli` / sigrok.org) and check `sigrok-cli --scan`.
 - Analyzer ground to board ground; channels as in `wiring.json` (edit it to match your wires).
+  **Measure the map, do not assume it**: drive one pin high at a time and see which channel follows
+  (the recipe is in [`../BENCH.md`](../BENCH.md)). A clip that is on nothing sits high and follows
+  nothing, which reads like a stuck pin.
+- An FX2 analyzer streams and does not stream for ever, so it is sampling the whole time it waits
+  for its trigger. `--la-settle` (default 0.25 s) is how long it is given to arm before the
+  protocol starts, `--slack` (default 0.25 s) how much capture follows the trigger, and
+  `--retries` (default 2) how many times a capture the analyzer failed to deliver is re-taken.
+  Shorten the first two and raise the last if captures come back empty or cut short.
 - For `i2c_400k`: 4.7 kΩ pull-ups to 3.3 V on `uio[0]` (SDA) and `uio[1]` (SCL), and a target at
   `--i2c-addr` (default 0x50, e.g. a 24C02 EEPROM) to see ACKs; without one the check expects NACK.
 
@@ -50,8 +58,10 @@ team wrote.
 | `three_at_once` | `uo[1]`, `uo[2]`, `uo[3]`, `uo[6]` | UART, SPI and WS2812 on three engines at once |
 | `live_reprogram` | `uo[1]`, `uo[2]`, `uo[4]`, `uo[5]`, `uo[6]` | engine 1 runs four protocols in a row on `uo[4]`/`uo[5]` (SPI mode 0, UART, the table-defined coding, SPI mode 3) with no chip reset, while engine 0 (UART) and engine 2 (WS2812) count without the host: no count missing, spacing even. `uo[2]` is high during each reload |
 
-Added on 22 Dec 2026 (`demos_more.py`). They pass on the chip model at 48 and 60 MHz; **none has run
-on the board yet.**
+Added on 22 Dec 2026 (`demos_more.py`). They pass on the chip model at 48 and 60 MHz. **Eleven of
+the thirteen ran on the board on 31 Dec 2026 and passed**
+([`reports/2026-12-31-60mhz-more/`](reports/2026-12-31-60mhz-more/capture_report.md)); `mdio_write`
+and `identify_fm0` could not run, because the pull-up and the jumper they need are not fitted.
 
 | Demo | Pins recorded | What is checked | Needs |
 |---|---|---|---|

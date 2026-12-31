@@ -1,0 +1,7 @@
+[PASS] line_fm0: Biphase-space (FM0), table 0x1313: 127 chips as the definition gives them, found at chip 0 of 127
+[PASS] line_miller: Miller (delay code, MFM), table 0x2021: 125 chips as the definition gives them, found at chip 0 of 124
+[PASS] line_biphase_mark: Biphase-mark (FM, FM1), table 0x3131: 126 chips as the definition gives them, found at chip 0 of 126
+[PASS] line_diff_manchester: Differential Manchester, table 0x2323: 127 chips as the definition gives them, found at chip 0 of 126 [10 capture attempts]
+[PASS] line_pwm_quarter: Pulse width 1/4 and 3/4, table 0x7171: 253 chips as the definition gives them, found at chip 0 of 253 [2 capture attempts]
+[PASS] line_no_name_1537: a coding with no textbook name, table 0x1537: 191 chips as the definition gives them, found at chip 0 of 191
+6/6 passed or skipped; report: C:\Users\sevak\tessera\fpga\vaaman\capture\reports\2026-12-31-60mhz-more\capture_report-line-codes-24MS.md

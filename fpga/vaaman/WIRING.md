@@ -8,7 +8,7 @@ not say which resistor goes where, so this table is the record and the photograp
 Keep it honest: when a wire moves, change this file in the same commit. A wrong entry here is worse
 than no entry, because the next session will trust it.
 
-## State on 30 Dec 2026
+## State on 31 Dec 2026
 
 Bitstream `tessera_vaaman_60mhz_isa1_efdfd15_seed0.hex` (ISA v1, VERSION 6), 60 MHz, on the Vaaman.
 Host: the Windows PC ("homemate"), Pico 2 on COM7, Saleae Logic on USB. 48 MHz fallback bitstream at
@@ -26,7 +26,11 @@ Host: the Windows PC ("homemate"), Pico 2 on COM7, Saleae Logic on USB. 48 MHz f
 | 32 | `uio[4]` | HanRun HR911105A jack P3 | 47 Ω then 100 nF in series — Ethernet TD+ |
 | 36 | `uio[5]` | jack P6 | 47 Ω — Ethernet TD− |
 | 9 | `ui[4]` | MAX3485 RO | Ethernet receive. Jack P1–A, P2–B, 100 Ω across A/B; VCC 3.3 V, DE and RE to GND, DI open |
-| 5 | `uo[1]` → 29 `ui[3]` | jumper | the one loopback jumper that is really fitted |
+
+**The `uo[1]` pin 5 → `ui[3]` pin 29 jumper is NOT fitted** (checked 31 Dec 2026: `smoke.py
+--jumper` times out on its first receive, and `smoke.py` without it is 12 of 12, which is the
+no-jumper score). This file said it was fitted until then. Fit it for `identify_fm0` and for the
+`--jumper` checks; take it off again for the UART test, which wants pin 29 for the CP2102 TXD.
 
 The jack's other pins stay open. The transformer is inside the jack. A straight cable reaches the
 Vaaman's own Linux port, which is the far end for both Ethernet tests.
@@ -42,7 +46,7 @@ frame fails its checksum while all the damaged frames share a bit-identical 8-by
 
 ### Free right now
 
-`ui[5]` (11), `ui[6]` (12), `ui[7]` (14), `uo[2]` (6), `uo[3]` (24), `uo[4]` (13), `uo[5]` (15),
+`ui[3]` (29, the jumper is off), `ui[5]` (11), `ui[6]` (12), `ui[7]` (14), `uo[2]` (6), `uo[3]` (24), `uo[4]` (13), `uo[5]` (15),
 `uo[6]` (16), `uo[7]` (18), `uio[0]` (31), `uio[1]` (35), `uio[2]` (33), `uio[3]` (25), `uio[6]` (17),
 `uio[7]` (34).
 
@@ -77,14 +81,26 @@ off for the Ethernet wiring.
 
 ## Logic analyzer
 
-Channel map lives in [`capture/wiring.json`](capture/wiring.json) and must match the clips:
+Channel map lives in [`capture/wiring.json`](capture/wiring.json) and must match the clips.
+**Measured on the board on 31 Dec 2026** — each pin driven high on its own by engine 0, and the
+channel that followed it recorded — after six of the eight entries turned out to be wrong:
 
 | Channel | Pin | | Channel | Pin |
 |---|---|---|---|---|
-| D0 | `uo[1]` | | D4 | `uo[5]` |
-| D1 | `uo[2]` | | D5 | `uio[0]` |
-| D2 | `uo[3]` | | D6 | `uio[1]` |
-| D3 | `uo[4]` | | D7 | `uo[6]` |
+| D0 | `uo[1]` | | D4 | `uo[6]` |
+| D1 | `uo[2]` | | D5 | `uo[3]` |
+| D2 | `uo[4]` | | D6 | nothing (sits high) |
+| D3 | `uo[5]` | | D7 | nothing (sits high) |
 
-Analyzer ground to board ground. `demos_more.py` needs this map, plus 4.7 kΩ on `uio[0]` for
-`mdio_write` and the pin 5 → 29 jumper for `identify_fm0`.
+The clips were most likely moved during the Ethernet rework of 29–30 Dec; only the map is
+established, not the cause. What this file claimed before was D0 `uo[1]`, D1 `uo[2]`, D2 `uo[3]`,
+D3 `uo[4]`, D4 `uo[5]`, D5 `uio[0]`, D6 `uio[1]`, D7 `uo[6]` — wrong from D2 on, which is why the
+line-code demos, every one of which triggers on `uo[3]`, captured nothing.
+
+**`uio[0]` and `uio[1]` have no clip today**, so they have no entry in `wiring.json` and `run.py`
+skips the demos that need them. D6 and D7 are free for them.
+
+Analyzer ground to board ground. `demos_more.py` needs this map, plus 4.7 kΩ on `uio[0]` **and a
+clip on it** for `mdio_write`, and the pin 5 → 29 jumper for `identify_fm0`. Neither is fitted as
+of 31 Dec 2026, so those two demos cannot run; the other eleven passed on the board that day
+([`capture/reports/2026-12-31-60mhz-more/`](capture/reports/2026-12-31-60mhz-more/capture_report.md)).

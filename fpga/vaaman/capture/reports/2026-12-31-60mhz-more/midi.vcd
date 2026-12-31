@@ -1,0 +1,45 @@
+$date Thu Dec 31 17:13:20 2026 $end
+$version libsigrok 0.5.2 $end
+$comment
+  Acquisition with 8/8 channels at 16 MHz
+$end
+$timescale 100 ps $end
+$scope module libsigrok $end
+$var wire 1 ! D0 $end
+$var wire 1 " D1 $end
+$var wire 1 # D2 $end
+$var wire 1 $ D3 $end
+$var wire 1 % D4 $end
+$var wire 1 & D5 $end
+$var wire 1 ' D6 $end
+$var wire 1 ( D7 $end
+$upscope $end
+$enddefinitions $end
+#0 1! 0" 0# 0$ 0% 0& 1' 1(
+#122500000 0!
+#124100000 1!
+#124420000 0!
+#125060000 1!
+#126740625 0!
+#127700625 1!
+#128980625 0!
+#129620625 1!
+#134551875 0!
+#135511875 1!
+#135831875 0!
+#136471875 1!
+#137111875 0!
+#137431875 1!
+#138570625 0!
+#140810625 1!
+#141130625 0!
+#141450625 1!
+#142495625 0!
+#143135625 1!
+#143455625 0!
+#143775625 1!
+#144415625 0!
+#144735625 1!
+#145055625 0!
+#145375625 1!
+#1225000000

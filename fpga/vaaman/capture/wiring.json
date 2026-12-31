@@ -1,14 +1,13 @@
 {
   "//": "Logic-analyzer channel for each chip pin the demos use. Edit to match your wiring.",
   "//pins": "uo[n] and uio[n] are the Vaaman header pins in fpga/vaaman/pins.csv (signal uo_out[n] / uio[n]).",
+  "//measured": "31 Dec 2026: taken from the board, not from memory. Each pin was driven high on its own by engine 0 and the channel that followed it was recorded (fpga/vaaman/BENCH.md, 'the analyzer reads the wrong pin'). D6 and D7 have no clip on a board signal: they sit high and follow nothing, so uio[0] and uio[1] have no channel today and the demos that need them are skipped.",
   "channels": {
     "uo[1]": "D0",
     "uo[2]": "D1",
-    "uo[3]": "D2",
-    "uo[4]": "D3",
-    "uo[5]": "D4",
-    "uio[0]": "D5",
-    "uio[1]": "D6",
-    "uo[6]": "D7"
+    "uo[3]": "D5",
+    "uo[4]": "D2",
+    "uo[5]": "D3",
+    "uo[6]": "D4"
   }
 }

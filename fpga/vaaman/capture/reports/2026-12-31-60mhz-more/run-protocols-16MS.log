@@ -1,0 +1,6 @@
+[PASS] midi: messages [(144, 60, 100), (144, 64, 90)] at 31,250 baud (1920 clocks per bit)
+[PASS] lin_frame: slave model: frames [(34, b'\xa5Z', True)], break 13.00 bit times, errors []
+[FAIL] modbus_request: RuntimeError: the analyzer did not deliver the capture: sigrok-cli recorded no samples at all, so the trigger never fired or the analyzer stopped streaming before it did. Check the pin really moves and that the channel is the one wiring.json names (fpga/vaaman/BENCH.md), and try a lower --rate [11 capture attempts]
+[PASS] i2s: DAC model: left ['0x80000001', '0x12345678', '0xdeadbeef'], right ['0x7ffffffe', '0x9abcdef0', '0xc0ffee'], 29,297 frames per second
+[PASS] wiegand: controller model: facility, card, parity ok = (90, 49980, True), 26 pulses, errors []
+5/6 passed or skipped; report: C:\Users\sevak\tessera\fpga\vaaman\capture\reports\2026-12-31-60mhz-more\capture_report-protocols-16MS.md

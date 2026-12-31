@@ -66,10 +66,10 @@ def edge_stats(transitions, unit_s):
 class SigrokLA:
     """sigrok-cli capture. channels: {signal name: analyzer channel, e.g. "D0"}."""
 
-    def __init__(self, driver="fx2lafw", rate_hz=24_000_000, conn=None):
+    def __init__(self, driver="fx2lafw", rate_hz=24_000_000, conn=None, settle=0.25):
         if not shutil.which("sigrok-cli"):
             raise SystemExit("sigrok-cli not found: install sigrok (https://sigrok.org) or use --model")
-        self.driver, self.rate, self.conn = driver, rate_hz, conn
+        self.driver, self.rate, self.conn, self.settle = driver, rate_hz, conn, settle
         self.proc = None
 
     def arm(self, channels, seconds, path, trigger=None):
@@ -86,9 +86,15 @@ class SigrokLA:
         if trigger:
             cmd[4] += ":captureratio=10"
             cmd += ["--triggers", f"{trigger[0]}={trigger[1]}", "--wait-trigger"]
-        self.path = path
+        self.path, self.asked = path, seconds
+        self.short = 0.0
         self.proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
-        time.sleep(1.0)                      # USB analyzers need a moment before they trigger
+        # The analyzer needs a moment to arm, but not longer: a streaming USB analyzer waiting for
+        # a trigger is sampling the whole time, and an FX2 board does not stream for ever. On the
+        # bench PC (31 Dec 2026) it stopped after 0.2 s to 16 s, variable run to run, and a trigger
+        # that arrives after it stopped gives an empty capture. Keep the wait short and let the
+        # trigger do the waiting. See fpga/vaaman/BENCH.md.
+        time.sleep(self.settle)
         if self.proc.poll() not in (None, 0):
             raise RuntimeError(f"sigrok-cli failed: {self.proc.stderr.read()}")
 
@@ -96,7 +102,17 @@ class SigrokLA:
         _, err = self.proc.communicate(timeout=timeout)
         if self.proc.returncode:
             raise RuntimeError(f"sigrok-cli failed: {err}")
+        if os.path.getsize(self.path) < 64:
+            raise RuntimeError(
+                "the analyzer did not deliver the capture: sigrok-cli recorded no samples at all, so "
+                "the trigger never fired or the analyzer stopped streaming before it did. Check the "
+                "pin really moves and that the channel is the one wiring.json names "
+                "(fpga/vaaman/BENCH.md), and try a lower --rate")
         trans, end = read_vcd(self.path)
+        # A USB analyzer that stops streaming early leaves a capture that parses but ends short.
+        # Record how short: a protocol that is all inside it still decodes, so this is not an error
+        # by itself, but it is the first thing to suspect when such a capture does not decode.
+        self.short = 0.0 if end >= 0.95 * self.asked else end
         return {self.names[ch]: tr for ch, tr in trans.items() if ch in self.names}, end
 
 

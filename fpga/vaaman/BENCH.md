@@ -20,6 +20,25 @@ A good sanity check in one line: ID must read `54455331` ("TES1") and VERSION `0
 Scratch should round-trip `deadbeef` and the timebase should advance. If ID is right, the bitstream is
 loaded and the host link works, and the problem is further out.
 
+## Logic-analyzer part tests (`capture/run.py`)
+
+Every row below was found on 31 Dec 2026, the first time `demos_more.py` was run on the board.
+
+| Symptom | Cause | Fix |
+|---|---|---|
+| `IndexError: list index out of range` out of `la.py read_vcd()` | sigrok-cli wrote a 4-byte VCD containing only `#-1`: it captured nothing and still exited 0. Not a parser bug | Below. `la.py` now says so in a sentence instead of raising `IndexError` |
+| A demo captures nothing, run after run, while another demo on another pin captures fine | The analyzer clip is not on the pin `capture/wiring.json` names. Six of the eight entries were wrong on 31 Dec | Measure it, do not trust the file: drive one pin high at a time from engine 0 (`pincfg(out_base=0, out_count=16)`, `mask` = that pin, program `set x, <bits>` / `mov pins, x`), let go of the port, and take a free-running `sigrok-cli` capture to see which channel followed. Then correct `wiring.json` |
+| A channel reads a level the pull-ups cannot explain, e.g. `uio[0]` low | Same cause: it is not that pin. A clip on nothing sits **high** and follows nothing | As above |
+| The capture is empty although the pin certainly moves | **An FX2 analyzer has no sample memory: it streams, and it stops.** While it waits for a trigger it is sampling the whole time. On this PC it stopped after anywhere from 0.03 s to 16 s, variable run to run and worse the longer the session ran. `la.arm()` used to wait a fixed 1.0 s before the protocol started, so the first edge usually arrived after the analyzer had given up | Keep the wait short: `--la-settle` (default 0.25 s) and `--slack`, which shorten the pre-trigger wait and the capture after it. `--retries` (default 2) re-takes a capture the analyzer failed to deliver. Raise it to 10 on a bad day |
+| A capture decodes as a short piece of the right thing: `wiegand` gave 5 pulses of 26, right at the start, parity wrong | The analyzer stopped streaming part way. The samples are true, there are just not enough of them. **This looks exactly like a chip fault and is not one** | `run.py` now says how much of the capture arrived and retries a short one. A capture that arrived whole and decoded wrongly is never retried: that is a result |
+| A chip count is a little short: `new_line_coding` gave 116 chips of 128 at 16 MS/s | Analyzer resolution, not the chip. That demo sends 6 clocks per chip = 10 Mchip/s; 16 MS/s is 1.6 samples per chip, under Nyquist | Use 24 MS/s for anything faster than about 4 Mchip/s, and read a chip count near the resolution floor with suspicion |
+| "No devices found" from `run.py` while a capture is open elsewhere | The analyzer is one process at a time, like COM7 | Never run a free-running `sigrok-cli` and a demo together |
+
+Rate to use on this PC: **24 MS/s only when the symbol rate needs it** (the six line codes at 8
+clocks per chip; `uart_3M`; `new_line_coding`), **16 MS/s for everything else** — MIDI, LIN, Modbus,
+I2S, Wiegand, MDIO and `identify_fm0` are all a microsecond or more per symbol, and 16 MS/s streams far
+longer before it stops. A faster analyzer would retire this whole table.
+
 ## Ethernet part tests
 
 | Symptom | Cause | Fix |

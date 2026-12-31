@@ -119,13 +119,13 @@ to the chip. The eight marked "random" were **picked by a public random number**
 | 1-Wire ⭐ | temperature sensors like the DS18B20 | reset, read the sensor's ID, read its memory, checksum on chip | simulation, gate level |
 | DALI ⭐ | building lighting control | commands to a lamp and its replies | simulation (full speed), gate level (sped up 20×) |
 | NEC infrared ⭐ | TV remotes | the 38 kHz carrier and the command code, sending and receiving | simulation (full speed), gate level (sped up 20×) |
-| MIDI ⭐ | musical instruments | messages out to a synth model and in from a keyboard model, with running status | simulation, gate level |
-| LIN ⭐ | car body electronics | master frames with a 13-bit break; a slave model takes one frame and answers another | simulation, gate level |
-| Modbus RTU ⭐ | industrial equipment (RS-485) | read and write registers of a server model; CRC-16 made and checked on chip, 3.5-character gaps | simulation, gate level |
+| MIDI ⭐ | musical instruments | messages out to a synth model and in from a keyboard model, with running status | simulation, gate level; also on the FPGA, read back from a logic-analyzer capture by an independent model (31 Dec 2026): two notes at 31,250 baud, the second on running status |
+| LIN ⭐ | car body electronics | master frames with a 13-bit break; a slave model takes one frame and answers another | simulation, gate level; also on the FPGA, read back from a logic-analyzer capture by an independent model (31 Dec 2026): a frame on the wire, break measured at 13.00 bit times |
+| Modbus RTU ⭐ | industrial equipment (RS-485) | read and write registers of a server model; CRC-16 made and checked on chip, 3.5-character gaps | simulation, gate level; also on the FPGA, read back from a logic-analyzer capture by an independent model (31 Dec 2026): a request on the wire, its CRC-16 accepted by a server model |
 | SMBus ⭐ | battery and power chips | Read Word and Write Byte with error checking (PEC) from the chip's CRC unit | simulation, gate level |
-| I2S ⭐ | digital audio | stereo frames, 32 bits per channel, to a DAC model; every clock edge on an exact grid | simulation, gate level |
+| I2S ⭐ | digital audio | stereo frames, 32 bits per channel, to a DAC model; every clock edge on an exact grid | simulation, gate level; also on the FPGA, read back from a logic-analyzer capture by an independent model (31 Dec 2026): three stereo frames into a DAC model, 29,297 frames per second |
 | MDIO ⭐ | Ethernet PHY registers | read and write a PHY model's registers on one open-drain pin | simulation, gate level |
-| Wiegand ⭐ | door card readers | a 26-bit card code with both parity bits, 50 µs pulses | simulation, gate level |
+| Wiegand ⭐ | door card readers | a 26-bit card code with both parity bits, 50 µs pulses | simulation, gate level; also on the FPGA, read back from a logic-analyzer capture by an independent model (31 Dec 2026): 26 pulses, both parity bits right, read by a controller model |
 | DHT22 ⭐ | temperature and humidity sensors | a full reading from a sensor model, checksum checked | simulation, gate level |
 | S/PDIF ⭐ random | digital audio | plays stereo samples from its own memory | Verilog, read by sigrok |
 | Renesas AUD ⭐ random | debug trace of car and industrial controllers | branch addresses, clock never pausing | Verilog, read by sigrok |
@@ -137,7 +137,7 @@ to the chip. The eight marked "random" were **picked by a public random number**
 | HDMI-CEC ⭐ random | TVs and players | acknowledged, broadcast and unanswered messages | Verilog, read by sigrok |
 | Naming an unknown line code ⭐ | reverse engineering a signal nobody documented | one engine stamps every edge; the SDK works out the chip time, the 16-bit table and the bits; the table is loaded the next frame is received (FM0 and Miller) | simulation, gate level |
 | A brand-new line coding ⭐ | showing that the chip can learn new formats | a coding defined inside the test itself, sent by one engine and received by another | simulation, gate level |
-| Line codes from the atlas ⭐ | FM0 (RFID tag replies), Miller / MFM (floppy disks), biphase-mark (S/PDIF), differential Manchester, pulse width, and two codings with no name | 10 codes sent by one engine and received by another; only the table changes | simulation, gate level |
+| Line codes from the atlas ⭐ | FM0 (RFID tag replies), Miller / MFM (floppy disks), biphase-mark (S/PDIF), differential Manchester, pulse width, and two codings with no name | 10 codes sent by one engine and received by another; only the table changes | simulation, gate level; six of them also on the FPGA at 7.5 Mchip/s, each capture checked chip by chip against the code's own definition (31 Dec 2026) |
 | Three protocols at once | real systems | UART, SPI and a UART receiver on three engines together | simulation, gate level |
 
 DALI and NEC run 20 times faster in the Verilog tests only to keep the test time short; the programs
