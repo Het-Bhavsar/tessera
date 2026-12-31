@@ -58,10 +58,10 @@ team wrote.
 | `three_at_once` | `uo[1]`, `uo[2]`, `uo[3]`, `uo[6]` | UART, SPI and WS2812 on three engines at once |
 | `live_reprogram` | `uo[1]`, `uo[2]`, `uo[4]`, `uo[5]`, `uo[6]` | engine 1 runs four protocols in a row on `uo[4]`/`uo[5]` (SPI mode 0, UART, the table-defined coding, SPI mode 3) with no chip reset, while engine 0 (UART) and engine 2 (WS2812) count without the host: no count missing, spacing even. `uo[2]` is high during each reload |
 
-Added on 22 Dec 2026 (`demos_more.py`). They pass on the chip model at 48 and 60 MHz. **Eleven of
-the thirteen ran on the board on 31 Dec 2026 and passed**
-([`reports/2026-12-31-60mhz-more/`](reports/2026-12-31-60mhz-more/capture_report.md)); `mdio_write`
-and `identify_fm0` could not run, because the pull-up and the jumper they need are not fitted.
+Added on 22 Dec 2026 (`demos_more.py`). They pass on the chip model at 48 and 60 MHz. **All
+thirteen passed on the board on 31 Dec 2026**
+([`reports/2026-12-31-60mhz-more/`](reports/2026-12-31-60mhz-more/capture_report.md));
+`mdio_write` and `identify_fm0` need the pull-up and the jumper in the last column.
 
 | Demo | Pins recorded | What is checked | Needs |
 |---|---|---|---|

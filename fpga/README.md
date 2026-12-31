@@ -48,14 +48,14 @@ with an emulated 24 MS/s analyzer (this runs in CI on every push).
 | Reprogramming while running | `capture`: `live_reprogram`; `bringup/stress.py` | pass | pass |
 | CAN | `parts/can.py` with two transceivers | pass | pass |
 | I2C | `capture`: `i2c_400k`; [`parts/i2c.py`](vaaman/parts/i2c.py): both ways with the Pico 2's own I2C block | pass | pass: Tessera as controller and as memory, 200 of 200 rounds each at 100 and 400 kHz ([report](vaaman/parts/reports/2026-12-22-60mhz-i2c/i2c_report.md)); 400 kHz on the analyzer, nobody answering ([report](vaaman/parts/reports/2026-12-22-60mhz-i2c/capture_report.md)) |
-| Line codes from the atlas: FM0, Miller/MFM, biphase-mark, differential Manchester, pulse width, one with no name | `capture`: `line_fm0`, `line_miller`, `line_biphase_mark`, `line_diff_manchester`, `line_pwm_quarter`, `line_no_name_1537` | pass | not run yet |
-| MIDI | `capture`: `midi` | pass | not run yet |
-| LIN | `capture`: `lin_frame` (break length measured) | pass | not run yet |
-| Modbus RTU | `capture`: `modbus_request` (CRC from the chip checked) | pass | not run yet |
-| I2S | `capture`: `i2s` | pass | not run yet |
+| Line codes from the atlas: FM0, Miller/MFM, biphase-mark, differential Manchester, pulse width, one with no name | `capture`: `line_fm0`, `line_miller`, `line_biphase_mark`, `line_diff_manchester`, `line_pwm_quarter`, `line_no_name_1537` | pass | pass, 31 Dec ([report](vaaman/capture/reports/2026-12-31-60mhz-more/capture_report.md)) |
+| MIDI | `capture`: `midi` | pass | pass, 31 Dec ([report](vaaman/capture/reports/2026-12-31-60mhz-more/capture_report.md)) |
+| LIN | `capture`: `lin_frame` (break length measured) | pass | pass, 31 Dec ([report](vaaman/capture/reports/2026-12-31-60mhz-more/capture_report.md)) |
+| Modbus RTU | `capture`: `modbus_request` (CRC from the chip checked) | pass | pass, 31 Dec ([report](vaaman/capture/reports/2026-12-31-60mhz-more/capture_report.md)) |
+| I2S | `capture`: `i2s` | pass | pass, 31 Dec ([report](vaaman/capture/reports/2026-12-31-60mhz-more/capture_report.md)) |
 | MDIO | `capture`: `mdio_write` | pass | write passes, no PHY connected ([report](vaaman/parts/reports/2026-12-22-60mhz-i2c/capture_report.md)) |
-| Wiegand | `capture`: `wiegand` | pass | not run yet |
-| Naming an unknown line code, then receiving it | `capture`: `identify_fm0` | pass | not run yet: needs a jumper `uo[1]` to `ui[3]` |
+| Wiegand | `capture`: `wiegand` | pass | pass, 31 Dec ([report](vaaman/capture/reports/2026-12-31-60mhz-more/capture_report.md)) |
+| Naming an unknown line code, then receiving it | `capture`: `identify_fm0` | pass | pass, 31 Dec ([report](vaaman/capture/reports/2026-12-31-60mhz-more/capture_report.md)) |
 | SPI target, JTAG, SWD, PS/2, 1-Wire, DALI, SMBus, DHT22 | none yet: each needs a device on the far end | - | - |
 | **USB mouse, plugged into a real computer** | [`parts/usb_mouse.py`](vaaman/parts/usb_mouse.py): the wiring and what to send back are at the top of the file | pass | **not run yet**: needs a bitstream of the ISA v1 design, a cut USB cable and 4 resistors |
 | **Bug hunt** | [`parts/hunt.py`](vaaman/parts/hunt.py): two pull-up resistors, no other part; or the Pico 2 as the memory; or a real 24C02 | pass | pass without a part ([report](vaaman/parts/reports/2026-12-22-60mhz-i2c/hunt_report.md)); pass on the Pico 2, a separate device: 4 of 4 planted faults found and cut down, no false alarm ([report](vaaman/parts/reports/2026-12-22-60mhz-i2c/hunt_pico_report.md)); 24C02 not tried |

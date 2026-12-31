@@ -244,7 +244,8 @@ class IdentifyFm0:
             rx = LineRx(dev, 0, self.inp, code=(b["table"], b["k"], b["toggle"]),
                         chip_clocks=round(b["period"]), align=b["align"], eof_n=6)
             self.tx.send(self.second)
-            self.got = rx.receive(2)
+            # not rx.receive: its 300 polls last a few ms over USB, and this frame takes 128 ms
+            self.got = dev.drain(rx.eng, 2, tries=100_000)
         return LINE_CODES["fm0"]
 
     def check(self, sig, ctx, want):

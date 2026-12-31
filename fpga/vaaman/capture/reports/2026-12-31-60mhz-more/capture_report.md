@@ -1,9 +1,10 @@
 # Logic-analyzer protocol check, 31 Dec 2026 — the demos of 22 Dec on the board
 
 First hardware run of `capture/demos_more.py`. Everything in it had only ever run on the Python
-chip model; **12 of the 13 now have a capture from the board, decoded by a model or a definition
-nobody on this team wrote for Tessera**. Two could not run because the hardware they need is not
-fitted — that is a bench state, not a chip result, and neither is reported as a failure.
+chip model; **all 13 now have a capture from the board**, decoded by the SDK's device models and
+line-code definitions, never by the encoder that made the signal. Eleven passed in the first run;
+`mdio_write` and `identify_fm0` followed later the same day, once the pull-up and the jumper they
+need were fitted (and, for `identify_fm0`, the demo's own fault was fixed).
 
 Setup: Vaaman V0.3, 60 MHz build `tessera_vaaman_60mhz_isa1_efdfd15_seed0.hex` (ISA v1, VERSION 6,
 ID `54455331`). Host: the Windows bench PC "homemate", Pico 2 bridge on COM7, Saleae Logic over
@@ -26,14 +27,14 @@ sigrok-cli 0.7.2 / libsigrok 0.5.2 under the `fx2lafw` driver. `bringup/smoke.py
 | 10 | `i2s` | FPGA | **PASS** | DAC model: left `80000001 12345678 deadbeef`, right `7ffffffe 9abcdef0 00c0ffee`, 29,297 frames per second |
 | 11 | `wiegand` | FPGA | **PASS** | controller model: facility 90, card 49,980, both parity bits right, 26 pulses, no errors |
 | 12 | `mdio_write` | FPGA | **PASS** (later on 31 Dec) | PHY model on the capture: the clause 22 write of 0x1200 into register 0 decoded as `('w', 0, 4608)`. No PHY answers the read, as expected with none fitted |
-| 13 | `identify_fm0` | model only | **still fails** | the jumper is now fitted (to `ui[5]`, pin 11) and proven by `smoke.py`, but the demo ends in `bridge: 'D 0 2 12c' -> 'E timeout'`. See below |
+| 13 | `identify_fm0` | FPGA | **PASS** (later on 31 Dec) | the chip's edge stamps name Biphase-space (FM0), table 0x1313, 60,000.0 clocks per chip, 63 bits read; the analyzer's capture gives the same table; the chip then received a second frame with the table it found. Jumper on `ui[5]` (pin 11) |
 
 Six line codes, MIDI, LIN, Modbus RTU, I2S and Wiegand therefore move from `model` to `FPGA`.
-MDIO joins them later the same day: **12 of the 13**. Only `identify_fm0` stays at `model`.
+MDIO and `identify_fm0` joined them later the same day: **13 of the 13**.
 
-## Later on 31 Dec: the pull-up, the jumper, and two things above that are wrong
+## Later on 31 Dec: the pull-up, the jumper, and what this report had wrong
 
-The bench was rewired after the first run, and three findings need correcting.
+The bench was rewired after the first run, and these findings need correcting.
 
 **The analyzer's wires are labelled 1-8; sigrok calls them D0-D7.** Wire N is D(N-1). This had gone
 unnoticed, so the clip on wire 6 was recorded as D6 when sigrok sees it as D5. It is why
@@ -53,13 +54,21 @@ cost the retries.
 fitted without unwiring the UART adapter. `--jumper-in N` now lands it on `ui[N]` instead. Fitted to
 `ui[5]` (pin 11), `bringup/smoke.py --jumper --jumper-in 5` passes **15 of 15** — UART at 1 and 3
 Mbaud and Manchester at 20 Mchip/s through the real pads — against 12 of 12 with no jumper. The
-jumper is therefore proven, but `identify_fm0` still fails with `bridge: 'D 0 2 12c' -> 'E
-timeout'`: the edge-capture read timing out over USB. It runs at 60,000 clocks per chip with one
-host round trip per edge. Not a wiring fault, and not yet explained.
+jumper is therefore proven.
+
+**`identify_fm0` was failing on a fault in the demo, not in the chip.** It ended in `bridge: 'D 0 2
+12c' -> 'E timeout'`, which this report first put down to the edge-capture read. The command says
+otherwise: it asks for 2 words within 0x12c = 300 polls, and the edge capture reads one word at a
+time. It is the last step, `LineRx.receive(2)`, whose default budget is 300 polls: a few
+milliseconds over USB. The second frame is 64 bits of 2 chips of 60,000 clocks, 128 ms, so the read
+could never succeed. The model runs the demo at 400 clocks per chip, where the frame fits, so it
+passed there. The demo now waits 100,000 polls. On the same board and wiring, one after the other:
+the old code failed with the same error, the new code passed 4 runs of 4.
 
 Raw machine-written reports and console logs, one per batch, are next to this file:
 `capture_report-line-codes-24MS.md`, `capture_report-protocols-16MS.md`,
-`capture_report-wiegand-16MS.md`, `capture_report-modbus-16MS.md`, the matching `run-*.log`, and
+`capture_report-wiegand-16MS.md`, `capture_report-modbus-16MS.md`, `capture_report-mdio-4MS.md`,
+`capture_report-identify-4MS.md`, the matching `run-*.log`, and
 `wiring.json` as it stood for this run.
 
 ## How it was run
@@ -143,10 +152,6 @@ Three changes in `capture/la.py` and `capture/run.py`:
 
 ## Still to do on the bench
 
-- Fit the `uo[1]` pin 5 → `ui[3]` pin 29 jumper and rerun `identify_fm0` (and `smoke.py --jumper`,
-  which should then be 14 of 14).
-- Fit 4.7 kΩ to 3.3 V on `uio[0]`, put a clip on it, add it back to `wiring.json`, and rerun
-  `mdio_write`.
 - Move clips onto `uio[0]` and `uio[1]` (D6 and D7 are free) or record what they are really on.
 - A faster analyzer would retire all of the flakiness above and let `uart_3M` and the line codes
   be checked with margin instead of at the resolution floor.

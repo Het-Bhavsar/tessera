@@ -123,6 +123,6 @@ line-code demos, every one of which triggers on `uo[3]`, captured nothing.
 skips the demos that need them. D6 and D7 are free for them.
 
 Analyzer ground to board ground. `demos_more.py` needs this map, plus 4.7 kΩ on `uio[0]` **and a
-clip on it** for `mdio_write`, and the pin 5 → 29 jumper for `identify_fm0`. Neither is fitted as
-of 31 Dec 2026, so those two demos cannot run; the other eleven passed on the board that day
+clip on it** for `mdio_write`, and the `uo[1]` jumper for `identify_fm0`. All are fitted as of
+31 Dec 2026 (run with `--jumper-in 5`), and all thirteen demos passed on the board that day
 ([`capture/reports/2026-12-31-60mhz-more/`](capture/reports/2026-12-31-60mhz-more/capture_report.md)).
