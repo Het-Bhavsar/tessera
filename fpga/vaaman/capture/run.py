@@ -85,6 +85,9 @@ def main():
     ap.add_argument("--mhz", type=float, default=60.0, help="chip clock the FPGA was built for")
     ap.add_argument("--wiring", default=os.path.join(HERE, "wiring.json"))
     ap.add_argument("--i2c-addr", type=lambda s: int(s, 0), default=0x50)
+    ap.add_argument("--jumper-in", type=int, default=3, metavar="N",
+                    help="the ui[N] the uo[1] jumper lands on (default 3 = header pin 29). Use 5, 6 "
+                         "or 7 (pins 11, 12, 14) when pin 29 is taken, e.g. by the CP2102's TXD")
     ap.add_argument("--only", nargs="*", help="demo names to run")
     ap.add_argument("--out", default=os.path.join(HERE, "captures"))
     ap.add_argument("--report", default=os.path.join(HERE, "capture_report.md"))
@@ -107,6 +110,7 @@ def main():
             continue
         ctx = Ctx()
         ctx.model, ctx.i2c_addr, ctx.rate, ctx.clock_hz = a.model, a.i2c_addr, a.rate, clock_hz
+        ctx.jumper_in = a.jumper_in
         if a.model:
             from tessera.bench import Bench, attach_model
             dev = Tessera()

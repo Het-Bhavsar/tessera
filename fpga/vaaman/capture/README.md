@@ -72,10 +72,15 @@ and `identify_fm0` could not run, because the pull-up and the jumper they need a
 | `i2s` | `uo[1]` SD, `uo[2]` BCLK, `uo[3]` WS | three stereo frames into a DAC model | analyzer only |
 | `mdio_write` | `uo[1]` MDC, `uio[0]` MDIO | a clause 22 write, decoded by a PHY model | the 4.7 kOhm pull-up on `uio[0]` |
 | `wiegand` | `uo[4]` D0, `uo[5]` D1 | a 26-bit card code: pulse widths, gaps and both parity bits | analyzer only |
-| `identify_fm0` | `uo[1]` | the chip stamps every edge of an FM0 frame, the SDK names the code and finds its table, the chip then receives a second frame with it; the analyzer's capture must give the same table | a jumper `uo[1]` to `ui[3]` |
+| `identify_fm0` | `uo[1]` | the chip stamps every edge of an FM0 frame, the SDK names the code and finds its table, the chip then receives a second frame with it; the analyzer's capture must give the same table | a jumper `uo[1]` to `ui[3]`, or to the `ui[N]` of `--jumper-in` |
 
 On the board `identify_fm0` runs slowly on purpose (60,000 clocks per chip): every edge time is one
 USB round trip to the PC.
+
+`ui[3]` is header pin 29, which the CP2102's TXD also uses, so the jumper and the UART adapter
+cannot both sit there. `--jumper-in N` lands the jumper on `ui[N]` instead — `5`, `6` and `7` are
+header pins 11, 12 and 14, all free — and `bringup/smoke.py --jumper --jumper-in N` takes the same
+option. The default is 3, the pin every report up to 31 Dec 2026 used.
 
 
 Not here, because a 24 MS/s analyzer cannot resolve them: USB full speed (12 Mbit/s) and

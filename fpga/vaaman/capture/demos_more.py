@@ -207,7 +207,8 @@ class Wiegand:
 
 # ---------------------------------------------------------------- what code is this?
 
-@demo("identify_fm0", {"line": uo(1)}, 0.005, needs="a jumper from uo[1] to ui[3]")
+@demo("identify_fm0", {"line": uo(1)}, 0.005,
+      needs="a jumper from uo[1] (pin 5) to ui[3] (pin 29), or to the ui[N] of --jumper-in")
 class IdentifyFm0:
     """Engine 1 sends a frame in FM0. Engine 0 stamps every edge it sees on ui[3]; the SDK works
     out the chip time and the table from those times and a known 8-bit start. Engine 0 is then
@@ -217,8 +218,11 @@ class IdentifyFm0:
     second = [0x600DF00D, 0x12345678]
 
     def prepare(self, dev, ctx):
+        # ui[3] is header pin 29, which the CP2102's TXD also wants: --jumper-in picks another
+        # input (5, 6, 7 = pins 11, 12, 14) so both can stay wired. The test is the same either way.
+        self.inp = ui(getattr(ctx, "jumper_in", 3))
         if ctx.model:
-            ctx.bench.net("jumper", [uo(1), ui(3)], push_pull=True)
+            ctx.bench.net("jumper", [uo(1), self.inp], push_pull=True)
         # one host round trip per edge: fast on the model, about a millisecond over USB
         self.chip = 400 if ctx.model else 60000
         self.quiet = 30 if ctx.model else 20000
@@ -226,7 +230,7 @@ class IdentifyFm0:
         bits = self.pre + [(0x9E3779B97F4A7C15 >> i) & 1 for i in range(56)]
         self.bits = bits
         self.words = [sum(b << i for i, b in enumerate(bits[w * 32:w * 32 + 32])) for w in range(2)]
-        self.cap = EdgeCapture(dev, 0, ui(3), idle=0)
+        self.cap = EdgeCapture(dev, 0, self.inp, idle=0)
         self.tx = LineTx(dev, 1, uo(1), code=LINE_CODES["fm0"], chip_clocks=self.chip)
 
     def go(self, dev, ctx):
@@ -237,7 +241,7 @@ class IdentifyFm0:
         self.got = None
         if self.best:
             b = self.best
-            rx = LineRx(dev, 0, ui(3), code=(b["table"], b["k"], b["toggle"]),
+            rx = LineRx(dev, 0, self.inp, code=(b["table"], b["k"], b["toggle"]),
                         chip_clocks=round(b["period"]), align=b["align"], eof_n=6)
             self.tx.send(self.second)
             self.got = rx.receive(2)

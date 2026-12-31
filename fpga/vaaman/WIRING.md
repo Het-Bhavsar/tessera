@@ -26,11 +26,21 @@ Host: the Windows PC ("homemate"), Pico 2 on COM7, Saleae Logic on USB. 48 MHz f
 | 32 | `uio[4]` | HanRun HR911105A jack P3 | 47 Ω then 100 nF in series — Ethernet TD+ |
 | 36 | `uio[5]` | jack P6 | 47 Ω — Ethernet TD− |
 | 9 | `ui[4]` | MAX3485 RO | Ethernet receive. Jack P1–A, P2–B, 100 Ω across A/B; VCC 3.3 V, DE and RE to GND, DI open |
+| 18 | `uo[7]` | CP2102 RXD | USB-serial adapter on COM6 |
+| 29 | `ui[3]` | CP2102 TXD | **this is why the pin 5 jumper cannot go here** |
+| 27 | ground | CP2102 GND | |
+
+**The CP2102 is wired (31 Dec 2026, from the board).** This file listed only eight wires until
+then and did not mention the adapter at all, which led to pin 29 being offered as free. All three of
+its wires are on: RXD 18, TXD 29, GND 27.
 
 **The `uo[1]` pin 5 → `ui[3]` pin 29 jumper is NOT fitted** (checked 31 Dec 2026: `smoke.py
 --jumper` times out on its first receive, and `smoke.py` without it is 12 of 12, which is the
 no-jumper score). This file said it was fitted until then. Fit it for `identify_fm0` and for the
 `--jumper` checks; take it off again for the UART test, which wants pin 29 for the CP2102 TXD.
+**Or keep both:** `smoke.py --jumper-in N` and `run.py --jumper-in N` put the jumper on `ui[N]`
+instead, so land it on a free input — `ui[5]` pin 11, `ui[6]` pin 12 or `ui[7]` pin 14 — and the
+CP2102 can stay wired. The default is still 3, which is pin 29, as every report so far used.
 
 The jack's other pins stay open. The transformer is inside the jack. A straight cable reaches the
 Vaaman's own Linux port, which is the far end for both Ethernet tests.
@@ -46,9 +56,12 @@ frame fails its checksum while all the damaged frames share a bit-identical 8-by
 
 ### Free right now
 
-`ui[3]` (29, the jumper is off), `ui[5]` (11), `ui[6]` (12), `ui[7]` (14), `uo[2]` (6), `uo[3]` (24), `uo[4]` (13), `uo[5]` (15),
-`uo[6]` (16), `uo[7]` (18), `uio[0]` (31), `uio[1]` (35), `uio[2]` (33), `uio[3]` (25), `uio[6]` (17),
+`ui[5]` (11), `ui[6]` (12), `ui[7]` (14), `uo[2]` (6), `uo[3]` (24), `uo[4]` (13), `uo[5]` (15),
+`uo[6]` (16), `uio[0]` (31), `uio[1]` (35), `uio[2]` (33), `uio[3]` (25), `uio[6]` (17),
 `uio[7]` (34).
+
+`ui[3]` (29) and `uo[7]` (18) are **not** free: the CP2102 is on them. Pins 13, 15, 16, 24 and 5
+carry no wire but do carry analyzer clips (`capture/wiring.json`).
 
 `uo[7:4]` also drive the board's user LEDs, so they show activity. Ground: pins 21, 22, 27, 37, 38.
 3.3 V: pins 39, 40.

@@ -118,11 +118,14 @@ def internal(dev):
     check("internal UART 3 Mbaud", got == msg, repr(got))
 
 
-def jumper(dev):
+def jumper(dev, inp=3):
+    """inp: the ui[N] the uo[1] jumper lands on. 3 is header pin 29; 5, 6, 7 are pins 11, 12,
+    14, for when pin 29 is taken (the CP2102's TXD wants it)."""
+    pin = ui(inp)
     for baud in (1_000_000, 3_000_000):
         clear(dev, 0, 1)
         tx = UartTx(dev, 0, uo(1), baud=baud)
-        rx = UartRx(dev, 1, ui(3), baud=baud)
+        rx = UartRx(dev, 1, pin, baud=baud)
         msg = bytes(range(0x41, 0x47))
         got = b""
         for i in range(0, len(msg), 3):
@@ -135,7 +138,7 @@ def jumper(dev):
     # UART programs reaches the line before the frame.
     from tessera.decode import to_words
     words = to_words([0x55, 0xD5, 0xDE, 0xAD, 0xBE, 0xEF, 0x01, 0x23])
-    rx = LineRx(dev, 1, ui(3), code="manchester", chip_clocks=3, align=1)
+    rx = LineRx(dev, 1, pin, code="manchester", chip_clocks=3, align=1)
     LineTx(dev, 2, uo(1), code="manchester", chip_clocks=3).send(words)
     got = rx.receive(2)
     check(f"jumper Manchester ({dev.clock_hz / 3e6:g} Mchip/s)", got == words, str([hex(g) for g in got]))
@@ -155,6 +158,8 @@ def main():
     ap.add_argument("--port")
     ap.add_argument("--model", action="store_true")
     ap.add_argument("--jumper", action="store_true")
+    ap.add_argument("--jumper-in", type=int, default=3, metavar="N",
+                    help="the ui[N] the uo[1] jumper lands on (default 3 = header pin 29)")
     ap.add_argument("--report", default="bringup_report.md")
     ap.add_argument("--mhz", type=float, default=60.0, help="chip clock the FPGA was built for")
     a = ap.parse_args()
@@ -162,14 +167,14 @@ def main():
         a.port, clock_hz=int(a.mhz * 1e6), spi_hz=1_000_000)   # safe at any clock; the sweep raises it
     if a.model and a.jumper:                       # the jumper, on the model's board
         from tessera.bench import Bench, attach_model
-        attach_model(Bench(), dev.model).net("jumper", [uo(1), ui(3)], push_pull=True)
+        attach_model(Bench(), dev.model).net("jumper", [uo(1), ui(a.jumper_in)], push_pull=True)
     link(dev)
     spi_sweep(dev, 200 if a.model else 2000)
     clock(dev)
     engines(dev)
     internal(dev)
     if a.jumper:
-        jumper(dev)
+        jumper(dev, a.jumper_in)
     report(a.report)
     sys.exit(0 if all(ok for _, ok, _ in results) else 1)
 
