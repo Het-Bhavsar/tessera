@@ -1,7 +1,7 @@
 # Logic-analyzer protocol check, 31 Dec 2026 — the demos of 22 Dec on the board
 
 First hardware run of `capture/demos_more.py`. Everything in it had only ever run on the Python
-chip model; **11 of the 13 now have a capture from the board, decoded by a model or a definition
+chip model; **12 of the 13 now have a capture from the board, decoded by a model or a definition
 nobody on this team wrote for Tessera**. Two could not run because the hardware they need is not
 fitted — that is a bench state, not a chip result, and neither is reported as a failure.
 
@@ -25,11 +25,37 @@ sigrok-cli 0.7.2 / libsigrok 0.5.2 under the `fx2lafw` driver. `bringup/smoke.py
 | 9 | `modbus_request` | FPGA | **PASS** | server model: request `1103006b0003`, 0 frames with a wrong CRC — the CRC-16 bytes come from the chip's CRC unit |
 | 10 | `i2s` | FPGA | **PASS** | DAC model: left `80000001 12345678 deadbeef`, right `7ffffffe 9abcdef0 00c0ffee`, 29,297 frames per second |
 | 11 | `wiegand` | FPGA | **PASS** | controller model: facility 90, card 49,980, both parity bits right, 26 pulses, no errors |
-| 12 | `mdio_write` | model only | **could not run** | no 4.7 kΩ pull-up on `uio[0]` and no analyzer clip on it either (see below). `run.py` skipped it |
-| 13 | `identify_fm0` | model only | **could not run** | the `uo[1]` pin 5 → `ui[3]` pin 29 jumper is **not fitted**: `smoke.py --jumper` times out on its first receive. Not attempted |
+| 12 | `mdio_write` | FPGA | **PASS** (later on 31 Dec) | PHY model on the capture: the clause 22 write of 0x1200 into register 0 decoded as `('w', 0, 4608)`. No PHY answers the read, as expected with none fitted |
+| 13 | `identify_fm0` | model only | **still fails** | the jumper is now fitted (to `ui[5]`, pin 11) and proven by `smoke.py`, but the demo ends in `bridge: 'D 0 2 12c' -> 'E timeout'`. See below |
 
 Six line codes, MIDI, LIN, Modbus RTU, I2S and Wiegand therefore move from `model` to `FPGA`.
-`mdio_write` and `identify_fm0` stay at `model`.
+MDIO joins them later the same day: **12 of the 13**. Only `identify_fm0` stays at `model`.
+
+## Later on 31 Dec: the pull-up, the jumper, and two things above that are wrong
+
+The bench was rewired after the first run, and three findings need correcting.
+
+**The analyzer's wires are labelled 1-8; sigrok calls them D0-D7.** Wire N is D(N-1). This had gone
+unnoticed, so the clip on wire 6 was recorded as D6 when sigrok sees it as D5. It is why
+`mdio_write` first failed with an empty data line: the chip was driving `uio[0]` correctly (260
+edges on it against 2,624 on MDC) while the capture was read from a channel with nothing on it.
+With `wiring.json` corrected the demo passes. **The channel map above was measured through the same
+off-by-one and should be re-measured before it is trusted again.**
+
+**The captures were not failing because the analyzer degrades.** This report first blamed them on an
+FX2 board that stops streaming. The real variable is the wait between arming sigrok and the protocol
+starting: at `--la-settle 0.05` the capture times out every time; at 0.25 s or more it fires
+reliably. One failure on 31 Dec was caused by passing 0.05 s. Re-run at `--rate 4e6 --la-settle
+0.5`, `midi` and `mdio_write` both captured first time. The streaming limit is real but is not what
+cost the retries.
+
+**`ui[3]` is header pin 29 and the CP2102's TXD is already on it**, so the jumper could not be
+fitted without unwiring the UART adapter. `--jumper-in N` now lands it on `ui[N]` instead. Fitted to
+`ui[5]` (pin 11), `bringup/smoke.py --jumper --jumper-in 5` passes **15 of 15** — UART at 1 and 3
+Mbaud and Manchester at 20 Mchip/s through the real pads — against 12 of 12 with no jumper. The
+jumper is therefore proven, but `identify_fm0` still fails with `bridge: 'D 0 2 12c' -> 'E
+timeout'`: the edge-capture read timing out over USB. It runs at 60,000 clocks per chip with one
+host round trip per edge. Not a wiring fault, and not yet explained.
 
 Raw machine-written reports and console logs, one per batch, are next to this file:
 `capture_report-line-codes-24MS.md`, `capture_report-protocols-16MS.md`,

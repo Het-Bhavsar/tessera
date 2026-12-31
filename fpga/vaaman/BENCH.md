@@ -39,6 +39,16 @@ clocks per chip; `uart_3M`; `new_line_coding`), **16 MS/s for everything else** 
 I2S, Wiegand, MDIO and `identify_fm0` are all a microsecond or more per symbol, and 16 MS/s streams far
 longer before it stops. A faster analyzer would retire this whole table.
 
+## The logic analyzer
+
+| Symptom | Cause | Fix |
+|---|---|---|
+| A demo reads the wrong pin, or a channel that should move sits flat | **The Saleae ribbon is labelled 1-8; sigrok names the same wires D0-D7.** Wire N is D(N-1), so the clip on wire 6 is D5, not D6 (found 31 Dec 2026) | Count from 0 in `wiring.json`. Confirm by driving one pin and seeing which channel follows: never assume the map |
+| `the analyzer did not deliver the capture` on every attempt | The wait between arming sigrok and the protocol starting is too short. At `--la-settle 0.05` it times out every time; 0.25 s and up fire reliably (measured 31 Dec 2026) | Use the default 0.25 s or more. `--rate 4e6 --la-settle 0.5` captured first time where 0.05 s failed 11 times running |
+| A capture arrives but ends early | A streaming USB analyzer does stop early, and the capture then holds only part of the run. A protocol that finished inside it still decodes | `finish()` records how short it was; the detail line says so. Not an error by itself |
+| A capture decodes wrongly, with a plausible-looking partial result | A truncated capture decoded faithfully: `wiegand` once read "5 pulses, parity wrong" from 23 ms of the 180 ms asked for | Check the capture length before believing a protocol fault |
+| `No devices found` | Either a stray process holds the analyzer, or it has dropped off USB (it did on 31 Dec and came back on a replug) | Kill any `sigrok-cli`; otherwise unplug and replug it. **One process on the analyzer at a time**, as with the serial port |
+
 ## Ethernet part tests
 
 | Symptom | Cause | Fix |

@@ -1,13 +1,14 @@
 {
   "//": "Logic-analyzer channel for each chip pin the demos use. Edit to match your wiring.",
   "//pins": "uo[n] and uio[n] are the Vaaman header pins in fpga/vaaman/pins.csv (signal uo_out[n] / uio[n]).",
-  "//measured": "31 Dec 2026: taken from the board, not from memory. Each pin was driven high on its own by engine 0 and the channel that followed it was recorded (fpga/vaaman/BENCH.md, 'the analyzer reads the wrong pin'). D6 and D7 have no clip on a board signal: they sit high and follow nothing, so uio[0] and uio[1] have no channel today and the demos that need them are skipped.",
+  "//measured": "31 Dec 2026: taken from the board, not from memory. Each pin was driven high on its own by engine 0 and the channel that followed it was recorded (fpga/vaaman/BENCH.md, 'the analyzer reads the wrong pin'). D6 and D7 have no clip on a board signal: they sit high and follow nothing, so uio[0] and uio[1] have no channel today and the demos that need them are skipped. 31 Dec later: the uo[1] jumper moved to ui[5] (pin 11) so the CP2102 can stay on pin 29; the wire-6 clip moved from pin 23 to pin 31 (uio[0]) and reads as D5, not D6.",
   "channels": {
     "uo[1]": "D0",
     "uo[2]": "D1",
-    "uo[3]": "D5",
     "uo[4]": "D2",
     "uo[5]": "D3",
-    "uo[6]": "D4"
-  }
+    "uo[6]": "D4",
+    "uio[0]": "D5"
+  },
+  "//labels": "The Saleae ribbon is labelled 1-8; sigrok names the same wires D0-D7. Wire N = D(N-1). The clip on wire 6 is D5."
 }
