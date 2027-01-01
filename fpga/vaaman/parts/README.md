@@ -23,7 +23,7 @@ it looks like a hardware fault. See [../BENCH.md](../BENCH.md) before concluding
 | `uart.py` | CP2102 USB-serial adapter | adapter on its own port. RXD pin 18, TXD pin 29, GND pin 27. **The pin 5 → 29 jumper must come off** (it shares pin 29) | 15/15 at 48 and 60 MHz; ISA v1 build 15/15 on 31 Dec |
 | `can.py` | two SN65HVD230 transceivers | CANH/CANL pair between the modules. **Conflicts with the Ethernet wiring on pin 36** | 22/22 at 48 and 60 MHz; arbitration with ACK fails above 250 kbit/s on the weak pull-up |
 | `i2c.py` | 24C02 EEPROM, or the Pico's own I2C block | **4.7 kΩ pull-ups to 3.3 V** on pin 31 (SDA) and pin 35 (SCL). Bridge 3.2 or later | pass 22 Dec; needs the 7-clock wait after every SCL rise (firmware) |
-| `spi.py` | none | four jumpers: pins 5-11, 6-12, 24-14, 13-25. Both ends are our own engines | model 9/9; not yet run on the board |
+| `spi.py` | none | four jumpers: pins 5-11, 6-12, 24-14, 13-25. Both ends are our own engines | 9/9 on 1 Jan: modes 0 to 3, both ways |
 | `hunt.py` | none, or a 24C02 | 4.7 kΩ pull-ups on the same two pins | ran 22 Dec without parts and with the Pico; `--eeprom` not yet |
 | `eth_send.py` | HanRun HR911105A jack, 2 × 47 Ω, 100 nF | **passwordless non-interactive ssh to the far end, sudo without a password, another way in than the port under test.** See below | 7/7 on 23, 29 and 31 Dec |
 | `eth_recv.py` | the above plus a MAX3485 as line receiver, 100 Ω across A/B | as `eth_send.py`. Polarity: `--not-inverted` matches the 29 Dec rework | 7/7 on 31 Dec: 12,000 of 12,000 one way, and both ways. Until then 2 to 5 damaged both ways: [our script's fault](reports/2026-12-31-60mhz-ethernet/eth_recv_report.md) |

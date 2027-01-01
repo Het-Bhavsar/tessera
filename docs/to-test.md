@@ -16,12 +16,11 @@ In this order. Details and wiring are in the sections named.
 
 | # | Test | Why it matters | Needs | Section |
 |---|---|---|---|---|
-| 1 | SPI both ways through jumpers, `parts/spi.py` | SPI data in and SPI target have never run on real pins | 3 jumpers | [7](#7-receiving-on-real-pins) |
-| 2 | The rest of the 21 Dec tests on the ISA v1 build: four SPI demos, `new_line_coding`, `three_at_once`, CAN | they passed on an older bitstream | a clip on pin 24; CAN needs rewiring | [4](#4-re-runs-on-the-current-bitstream) |
-| 3 | A wire nobody described | strongest reprogrammability evidence, on real devices | 2 × ESP32, 8 wires | [6](#6-real-devices-on-the-far-end) |
-| 4 | USB mouse on a real computer | the clearest demo for the video | cut USB cable, 4 resistors, a hub | [6](#6-real-devices-on-the-far-end) |
-| 5 | Good unit against bad unit | second reprogrammability demo; same ESP32 boards | 2 × ESP32, 7 wires | [6](#6-real-devices-on-the-far-end) |
-| 6 | GDS, precheck and gate level on the commit that is submitted | required for submission | the `gds` workflow is **disabled** on GitHub | [2](#2-simulation-formal-and-layout) |
+| 1 | CAN on the ISA v1 build, `parts/can.py` | the last of the 21 Dec re-runs | two SN65HVD230; Ethernet TD− off pin 36 | [4](#4-re-runs-on-the-current-bitstream) |
+| 2 | A wire nobody described | strongest reprogrammability evidence, on real devices | 2 × ESP32, 8 wires | [6](#6-real-devices-on-the-far-end) |
+| 3 | USB mouse on a real computer | the clearest demo for the video | cut USB cable, 4 resistors, a hub | [6](#6-real-devices-on-the-far-end) |
+| 4 | Good unit against bad unit | second reprogrammability demo; same ESP32 boards | 2 × ESP32, 7 wires | [6](#6-real-devices-on-the-far-end) |
+| 5 | GDS, precheck and gate level on the commit that is submitted | required for submission | the `gds` workflow is **disabled** on GitHub | [2](#2-simulation-formal-and-layout) |
 
 ## 2. Simulation, formal and layout
 
@@ -65,13 +64,13 @@ and register arithmetic since. Nothing suggests they would fail; they have just 
 
 - [x] `uart_3M` (31 Dec, used as a control)
 - [x] `uart_115200` (31 Dec)
-- [ ] `spi_mode0`, `spi_mode1`, `spi_mode2`, `spi_mode3`
+- [x] `spi_mode0`, `spi_mode1`, `spi_mode2`, `spi_mode3` (1 Jan)
 - [x] `ws2812` (31 Dec)
 - [x] `dmx512` (31 Dec, 4 MS/s)
 - [x] `nec_ir` (31 Dec, 4 MS/s)
 - [x] `usb_low_speed` (31 Dec, `--no-trigger`)
-- [ ] `new_line_coding` (needs 24 MS/s)
-- [ ] `three_at_once`
+- [x] `new_line_coding` (1 Jan, 24 MS/s)
+- [x] `three_at_once` (1 Jan)
 - [x] `live_reprogram` (31 Dec, `--no-trigger`)
 - [x] `parts/uart.py` with the CP2102: 15 of 15, with the analyzer at 8 MS/s (31 Dec)
 - [ ] `parts/can.py` with two SN65HVD230: 22 checks. **Ethernet TD− must come off pin 36 first**
@@ -79,9 +78,7 @@ and register arithmetic since. Nothing suggests they would fail; they have just 
 
 Reports: [captures](../fpga/vaaman/capture/reports/2026-12-31-60mhz-rerun/capture_report.md), [UART](../fpga/vaaman/parts/reports/2026-12-31-60mhz-uart/uart_report.md).
 
-Before the rest: `uo[3]` (pin 24) has **no analyzer clip** since the wire-6 clip moved to pin 31, and the four SPI demos,
-`new_line_coding` and `three_at_once` record it. Put a free clip on it and add the channel to `capture/wiring.json`; without an entry `run.py` skips
-the demo, and its summary counts "passed or skipped" together.
+[1 Jan captures](../fpga/vaaman/capture/reports/2027-01-01-60mhz-rerun/capture_report.md).
 
 ## 5. Protocols on the pins
 
@@ -97,7 +94,7 @@ the demo, and its summary counts "passed or skipped" together.
 | 10BASE-T receive | [x] | [x] | [x] real network port, 12,000 of 12,000 three times |
 | 10BASE-T both ways at once | [x] | [x] | [x] real network port, 12,000 of 12,000 each way (31 Dec) |
 | ARP, ping, UDP echo (IP station) | [x] | [x] | [x] a real computer, 1,400 of 1,400 pings |
-| SPI host, modes 0-3 | [x] | [x] | [ ] any SPI flash or sensor |
+| SPI host, modes 0-3 | [x] | [x] both ways | [ ] any SPI flash or sensor |
 | WS2812 | [x] | [x] | [ ] LED strip |
 | DMX512 | [x] | [x] both ways, own sender | [ ] fixture, or MAX3485 to MAX3485 |
 | NEC infrared | [x] | [x] both ways, own sender | [ ] IR LED and receiver |
@@ -108,7 +105,7 @@ the demo, and its summary counts "passed or skipped" together.
 | I2S | [x] | [x] | [ ] I2S DAC |
 | MDIO | [x] | [x] write | [ ] Ethernet PHY |
 | Wiegand | [x] | [x] | [ ] access controller (5 V, level shift) |
-| SPI target | [x] | [ ] | [ ] second Pico 2 as host |
+| SPI target | [x] | [x] modes 0-3, own host | [ ] second Pico 2 as host |
 | JTAG | [x] | [ ] | [ ] any JTAG part |
 | SWD | [x] | [ ] | [ ] second Pico 2 as target |
 | PS/2 | [x] | [ ] | [ ] keyboard (5 V, level shift) |
@@ -123,9 +120,9 @@ the demo, and its summary counts "passed or skipped" together.
 Line codes and features:
 
 - [x] Six atlas codes at 7.5 Mchip/s: FM0, Miller, biphase-mark, differential Manchester, pulse width, one with no name (31 Dec)
-- [x] A line code defined in the test, not in the chip (21 Dec, ISA v0 build)
+- [x] A line code defined in the test, not in the chip (1 Jan)
 - [x] Naming an unknown code (FM0) and receiving a second frame with the table it found (31 Dec, 4 of 4)
-- [x] Three protocols on three engines at once (21 Dec, ISA v0 build)
+- [x] Three protocols on three engines at once (1 Jan)
 - [x] Reprogramming one engine while two others run (31 Dec)
 - [x] The ten codes of `loopback.py`, sent, named from their edges and received through a jumper ([31 Dec](../fpga/vaaman/parts/reports/2026-12-31-60mhz-loopback/loopback_report.md))
 - [x] Setting itself to an unknown bit rate: 4 of 4, 12 to 400 clocks per chip (31 Dec, same report)
@@ -171,7 +168,7 @@ The captures mostly check what the chip *sends*. A script has to be written for 
 - [x] Manchester at 20 Mchip/s
 - [x] FM0 (through `identify_fm0`)
 - [x] CAN, I2C, 10BASE-T
-- [ ] SPI data in (MISO) and SPI target, all four modes: `parts/spi.py`, written 31 Dec, 9 of 9 on the model. Jumpers: 5-11 (fitted), 6-12, 24-14, 13-25
+- [x] SPI data in (MISO) and SPI target, all four modes at 1.875 and 2.5 MHz: `parts/spi.py`, 9 of 9 ([1 Jan](../fpga/vaaman/parts/reports/2027-01-01-60mhz-spi/spi_report.md))
 - [x] DMX512, 50 of 50; NEC infrared, 20 of 20; MIDI, 200 of 200: `parts/loopback.py`, one jumper, our own sender ([31 Dec](../fpga/vaaman/parts/reports/2026-12-31-60mhz-loopback/loopback_report.md))
 - [ ] USB low speed
 - [ ] LIN and Modbus answers
@@ -189,7 +186,7 @@ The captures mostly check what the chip *sends*. A script has to be written for 
 
 - [x] Wiring, preconditions and symptoms written down ([WIRING](../fpga/vaaman/WIRING.md), [parts](../fpga/vaaman/parts/README.md), [BENCH](../fpga/vaaman/BENCH.md))
 - [x] Analyzer channel map measured again: D0-D5 as in `wiring.json`, D6 and D7 free ([31 Dec](../fpga/vaaman/capture/reports/2026-12-31-60mhz-rerun/channel-map.log))
-- [ ] Clip on `uo[3]` (pin 24), entry in `wiring.json`
+- [x] Clip on `uo[3]` (pin 24), entry in `wiring.json` (1 Jan)
 - [ ] Look over the header for wires `WIRING.md` does not list (it has been wrong twice)
 - [ ] Photo of today's wiring for the write-up
 

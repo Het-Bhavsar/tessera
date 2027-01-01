@@ -8,7 +8,7 @@ not say which resistor goes where, so this table is the record and the photograp
 Keep it honest: when a wire moves, change this file in the same commit. A wrong entry here is worse
 than no entry, because the next session will trust it.
 
-## State on 31 Dec 2026
+## State on 1 Jan 2027
 
 Bitstream `tessera_vaaman_60mhz_isa1_efdfd15_seed0.hex` (ISA v1, VERSION 6), 60 MHz, on the Vaaman.
 Host: the Windows PC ("homemate"), Pico 2 on COM7, Saleae Logic on USB. 48 MHz fallback bitstream at
@@ -30,6 +30,9 @@ Host: the Windows PC ("homemate"), Pico 2 on COM7, Saleae Logic on USB. 48 MHz f
 | 29 | `ui[3]` | CP2102 TXD | **this is why the pin 5 jumper cannot go here** |
 | 27 | ground | CP2102 GND | |
 | 5 → 11 | `uo[1]` → `ui[5]` | jumper | **fitted 31 Dec 2026** on pin 11, not pin 29: the CP2102's TXD holds pin 29. Run with `--jumper-in 5` |
+| 6 → 12 | `uo[2]` → `ui[6]` | jumper | **fitted 1 Jan 2027** for `parts/spi.py` (MOSI) |
+| 24 → 14 | `uo[3]` → `ui[7]` | jumper | the same (SCK) |
+| 13 → 25 | `uo[4]` → `uio[3]` | jumper | the same (MISO) |
 | 31 | `uio[0]` | 4.7 kΩ to 3.3 V (pin 39/40) | **fitted 31 Dec 2026** for `mdio_write` |
 
 **The CP2102 is wired (31 Dec 2026, from the board).** This file listed only eight wires until
@@ -61,16 +64,14 @@ frame fails its checksum while all the damaged frames share a bit-identical 8-by
 
 ### Free right now
 
-`ui[6]` (12), `ui[7]` (14), `uo[2]` (6), `uo[3]` (24), `uo[4]` (13), `uo[5]` (15),
-`uo[6]` (16), `uio[0]` (31), `uio[1]` (35), `uio[2]` (33), `uio[3]` (25), `uio[6]` (17),
-`uio[7]` (34).
+`uo[5]` (15), `uo[6]` (16), `uio[1]` (35), `uio[2]` (33), `uio[6]` (17), `uio[7]` (34).
 
 `ui[3]` (29) and `uo[7]` (18) are **not** free: the CP2102 is on them. `ui[5]` (11) now carries the
 jumper and `uio[0]` (31) the MDIO pull-up and its clip.
 
 **Analyzer channel numbering:** the ribbon is labelled 1-8, sigrok names the same wires D0-D7, so
-wire N is D(N-1). Getting this wrong is what made `mdio_write` look like a chip fault on 31 Dec. Pins 13, 15, 16, 24 and 5
-carry no wire but do carry analyzer clips (`capture/wiring.json`).
+wire N is D(N-1). Getting this wrong is what made `mdio_write` look like a chip fault on 31 Dec. Pins 15 and 16
+carry no wire but do carry analyzer clips (`capture/wiring.json`); 5, 12, 24 and 31 carry both.
 
 `uo[7:4]` also drive the board's user LEDs, so they show activity. Ground: pins 21, 22, 27, 37, 38.
 3.3 V: pins 39, 40.
@@ -107,20 +108,20 @@ Channel map lives in [`capture/wiring.json`](capture/wiring.json) and must match
 **Measured on the board on 31 Dec 2026** — each pin driven high on its own by engine 0, and the
 channel that followed it recorded — after six of the eight entries turned out to be wrong:
 
-| Channel | Pin | | Channel | Pin |
-|---|---|---|---|---|
-| D0 | `uo[1]` | | D4 | `uo[6]` |
-| D1 | `uo[2]` | | D5 | `uio[0]` (moved from `uo[3]`) |
-| D2 | `uo[4]` | | D6 | nothing (sits high) |
-| D3 | `uo[5]` | | D7 | nothing (sits high) |
+| Channel | Wire | Pin | | Channel | Wire | Pin |
+|---|---|---|---|---|---|---|
+| D0 | 1 | `uo[1]` (5) | | D4 | 5 | `uo[6]` (16) |
+| D1 | 2 | `uo[2]`, clipped on pin 12, the far end of its jumper | | D5 | 6 | `uio[0]` (31) |
+| D2 | 3 | **off since 1 Jan**; belongs on `uo[4]` (13 or 25) for `usb_low_speed` and `live_reprogram` | | D6 | 7 | `uo[3]` (24), since 1 Jan |
+| D3 | 4 | `uo[5]` (15) | | D7 | 8 | free |
 
 The clips were most likely moved during the Ethernet rework of 29–30 Dec; only the map is
 established, not the cause. What this file claimed before was D0 `uo[1]`, D1 `uo[2]`, D2 `uo[3]`,
 D3 `uo[4]`, D4 `uo[5]`, D5 `uio[0]`, D6 `uio[1]`, D7 `uo[6]` — wrong from D2 on, which is why the
 line-code demos, every one of which triggers on `uo[3]`, captured nothing.
 
-**`uo[3]` and `uio[1]` have no clip today** (the wire-6 clip moved from pin 24 to pin 31 later on 31 Dec), so
-they have no entry in `wiring.json` and `run.py` skips the demos that need them. D6 and D7 are free for them.
+**`uo[4]` and `uio[1]` have no clip today**, so they have no entry in `wiring.json` and `run.py` skips the demos
+that need them. Wires 3 (D2) and 8 (D7) are free for them.
 
 Analyzer ground to board ground. `demos_more.py` needs this map, plus 4.7 kΩ on `uio[0]` **and a
 clip on it** for `mdio_write`, and the `uo[1]` jumper for `identify_fm0`. All are fitted as of
