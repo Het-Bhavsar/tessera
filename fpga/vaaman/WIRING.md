@@ -32,7 +32,7 @@ Host: the Windows PC ("homemate"), Pico 2 on COM7, Saleae Logic on USB. 48 MHz f
 | 5 → 11 | `uo[1]` → `ui[5]` | jumper | **fitted 31 Dec 2026** on pin 11, not pin 29: the CP2102's TXD holds pin 29. Run with `--jumper-in 5` |
 | 6 → 12 | `uo[2]` → `ui[6]` | jumper | **fitted 1 Jan 2027** for `parts/spi.py` (MOSI) |
 | 24 → 14 | `uo[3]` → `ui[7]` | jumper | the same (SCK) |
-| 13 → 25 | `uo[4]` → `uio[3]` | jumper | the same (MISO) |
+| 13 → 25 | `uo[4]` → `uio[3]` | jumper | the same (MISO). **Take it off before `bringup/fullload.py`**, which drives both pins |
 | 31 | `uio[0]` | 4.7 kΩ to 3.3 V (pin 39/40) | **fitted 31 Dec 2026** for `mdio_write` |
 
 **The CP2102 is wired (31 Dec 2026, from the board).** This file listed only eight wires until

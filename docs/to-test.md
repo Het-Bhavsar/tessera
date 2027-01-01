@@ -51,6 +51,7 @@ Vaaman FPGA, 60 MHz, build `tessera_vaaman_60mhz_isa1_efdfd15_seed0.hex` (ISA v1
 - [x] FIFO limits, dropped-word flag and flush: 12 of 12 (21 Dec, ISA v0 build)
 - [x] 30-minute stress run: 1,332,577 words, 0 errors (21 Dec, **48 MHz, ISA v0 build**)
 - [x] 30-minute stress run at 60 MHz: 54,324 reloads, 1,738,292 words, 0 errors, no reset ([31 Dec](../fpga/vaaman/bringup/reports/2026-12-31-60mhz-stress.md))
+- [x] `stress.py` for another 30 minutes with a new seed: 55,483 reloads, 1,774,826 words, 0 errors, no reset ([1 Jan](../fpga/vaaman/bringup/reports/2027-01-01-60mhz-stress.md))
 - [ ] The reset that ended an earlier long run after about 16 minutes: cause still unknown, not seen in the run above. If it comes back: check `rst_n` (pin 23, Pico GP20) and the board's supply, and put an analyzer clip on pin 23
 - [x] All three engines at full load for 30 minutes: coder, decoder, links, CRC, data memory and pins busy at once, 18 billion bits per engine out on a pad and back, 0 errors ([1 Jan](../fpga/vaaman/bringup/reports/2027-01-01-60mhz-fullload.md))
 - [ ] Overnight run of `stress.py` or `fullload.py` (optional)

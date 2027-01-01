@@ -427,7 +427,7 @@ async def test_usb_receive(dut):
     for speed, low, bit in (("full", False, 5), ("low", True, 40)):
         dp, dm = 3, 4
         pin = dm if low else dp
-        host = await setup_engine(dut, 0, UsbRx.program, UsbRx.regs(pin, bit))
+        host = await setup_engine(dut, 0, UsbRx.program, UsbRx.regs(pin, bit), TAIL=4 * bit)
         bench = Bench()
         bench.net("dp", dp, push_pull=True)
         bench.net("dm", dm, push_pull=True)
@@ -454,7 +454,7 @@ async def test_usb_receive(dut):
         task.cancel()
     # chip to chip at full speed: uo pins 10/11 looped to ui 3/4 on the board
     bit, p = 5, 10
-    host = await setup_engine(dut, 0, UsbRx.program, UsbRx.regs(3, bit))
+    host = await setup_engine(dut, 0, UsbRx.program, UsbRx.regs(3, bit), TAIL=4 * bit)
     bench = Bench()
     bench.net("a", [p, 3])
     bench.net("b", [p + 1, 4])

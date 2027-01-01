@@ -19,7 +19,8 @@ After each block the engine compares its data with a value worked out beforehand
 hits all three engines alike is seen too. Meanwhile the host reads and writes a register without a pause. The
 host only learns the counts at the end; one event line per engine shows it that blocks go by.
 
-Pins driven: uio[2], uio[3], uio[6] and uo[1] to uo[6]. Nothing that drives them may be connected."""
+Pins driven: uio[2], uio[3], uio[6] and uo[1] to uo[6]. Nothing that drives them may be connected,
+and no jumper may join two of them: take off 13-25 (uo[4] to uio[3]) of parts/spi.py first."""
 
 import argparse
 import os
