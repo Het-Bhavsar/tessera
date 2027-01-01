@@ -72,9 +72,9 @@ bug hunters and the unknown wire) the final chip netlist:
 | **Bug hunter** | finds a fault in an I2C memory and cuts it down to the fewest steps, with no computer: 98 of 111 broken memories caught, no false alarm. On the FPGA: 4 of 4 faults planted in a separate device ([hunt/](hunt/README.md)) |
 | **An unknown wire** | told only the first byte of a frame, it finds the coding and the speed, hears the commands, speaks them to a good and a bad device and cuts the bug down. 400 of 400 randomly invented codings worked out ([hunt/](hunt/README.md#a-wire-nobody-described)). The search for the coding runs in the SDK, the rest on the chip |
 | **Good unit against bad unit** | connect one that works and one that does not (SPI or UART): it finds the shortest sequence they answer differently. 11 of 11 planted faults found and cut down ([hunt/](hunt/README.md#a-good-unit-and-a-bad-one)) |
-| I2C EEPROM, 256 bytes | an outside host writes and reads it at 400 kHz, and the data stays |
+| I2C EEPROM, 256 bytes | an outside host writes and reads it at 400 kHz, and the data stays. On the FPGA a Pico 2 did it: 200 of 200 rounds at 100 and at 400 kHz |
 | SPI flash | answers "read ID" and "read data" from its own memory, clock up to 1.25 MHz |
-| Receiver for an unknown speed | measures the bit rate of the signal, sets it, then receives; 3 speeds tried |
+| Receiver for an unknown speed | measures the bit rate of the signal, sets it, then receives; 3 speeds tried. On the FPGA, through a jumper: 4 of 4 speeds |
 | Sensor logger | one engine reads an I2C sensor on a timer, another prints the value on a UART |
 | UART-to-UART bridge | bytes go from one engine to the other inside the chip |
 
@@ -103,28 +103,28 @@ to the chip. The eight marked "random" were **picked by a public random number**
 
 | Protocol | What it is used for | What we tested | Tested in |
 |---|---|---|---|
-| UART | serial ports, debug consoles | send at 3 Mbaud, 1 Mbaud and 115,200 baud; receive | simulation, gate level |
-| SPI host | flash memory, sensors, displays | all 4 modes at 3.75 MHz, sending and receiving at once | simulation, gate level |
+| UART | serial ports, debug consoles | send at 3 Mbaud, 1 Mbaud and 115,200 baud; receive | simulation, gate level; also on the FPGA: with a CP2102 USB-serial adapter, both ways up to 921,600 baud ([15 of 15 checks](fpga/vaaman/parts/reports/2026-12-31-60mhz-uart/uart_report.md)), and 3 Mbaud on a logic analyzer |
+| SPI host | flash memory, sensors, displays | all 4 modes at 3.75 MHz, sending and receiving at once | simulation, gate level; also on the FPGA: sending in all 4 modes, read back from a logic-analyzer capture |
 | SPI device ⭐ | the chip acting as the sensor | all 4 modes, answering an outside host | simulation, gate level |
-| I2C | sensors, EEPROMs | writing to a device at 100 and 400 kHz | simulation, gate level |
+| I2C | sensors, EEPROMs | writing to a device at 100 and 400 kHz | simulation, gate level; also on the FPGA: with a Pico 2's own I2C block at 100 and 400 kHz, [200 of 200 write-and-read-back rounds](fpga/vaaman/parts/reports/2026-12-22-60mhz-i2c/i2c_report.md) at each speed |
 | I2C, full transactions ⭐ | reading sensor registers | reads with repeated start, no reply from a device, a device that holds the clock low to slow things down | simulation, gate level |
 | JTAG ⭐ | chip testing and debugging | read a chip ID, read/write a register, bypass | simulation, gate level |
 | SWD ⭐ | debugging ARM microcontrollers | connect, read the debug ID, read/write a register, error reply | simulation, gate level |
 | PS/2 ⭐ | keyboards and mice | acting as a keyboard, and as a computer that sends commands to a keyboard | simulation, gate level |
-| CAN ⭐ | cars and industrial machines | 500 kbit/s frames with checksum and acknowledge; two senders at once, the higher-priority one wins | simulation, gate level |
-| USB ⭐ | USB devices (signal level, no USB transceiver on chip) | low and full speed packets, sending and receiving whole packets (up to 64 data bytes) | simulation, gate level |
-| 10BASE-T Ethernet ⭐ | wired networking (needs an external transformer) | sending frames with checksum and link pulses; receiving frames and checking the checksum; whole frames up to 1,518 bytes over the 4-lane link (first 64 bytes on one lane) | simulation, gate level; also on the FPGA, both ways with a real network port (first 64 bytes, length and checksum of each frame) |
-| WS2812 ⭐ | addressable RGB LED strips | 4 LEDs, every pulse width inside the datasheet limits | simulation, gate level |
-| DMX512 ⭐ | stage lighting | full packets, received by a second engine | simulation, gate level |
+| CAN ⭐ | cars and industrial machines | 500 kbit/s frames with checksum and acknowledge; two senders at once, the higher-priority one wins | simulation, gate level; also on the FPGA: through two real CAN transceivers, up to 1 Mbit/s, both nodes being our own engines ([22 of 22 checks](fpga/vaaman/parts/reports/2026-12-21-60mhz-can/can_report.md)) |
+| USB ⭐ | USB devices (signal level, no USB transceiver on chip) | low and full speed packets, sending and receiving whole packets (up to 64 data bytes) | simulation, gate level; also on the FPGA: low-speed packets out, read back from a logic-analyzer capture |
+| 10BASE-T Ethernet ⭐ | wired networking (needs an external transformer) | sending frames with checksum and link pulses; receiving frames and checking the checksum; whole frames up to 1,518 bytes over the 4-lane link (first 64 bytes on one lane) | simulation, gate level; also on the FPGA, both ways with a real network port, 12,000 of 12,000 frames each way at once (received frames: first 64 bytes, length and checksum of each frame) |
+| WS2812 ⭐ | addressable RGB LED strips | 4 LEDs, every pulse width inside the datasheet limits | simulation, gate level; also on the FPGA: read back from a logic-analyzer capture |
+| DMX512 ⭐ | stage lighting | full packets, received by a second engine | simulation, gate level; also on the FPGA: sending on a logic analyzer, and receiving our own sender [through a jumper](fpga/vaaman/parts/reports/2026-12-31-60mhz-loopback/loopback_report.md), 50 of 50 packets |
 | 1-Wire ⭐ | temperature sensors like the DS18B20 | reset, read the sensor's ID, read its memory, checksum on chip | simulation, gate level |
 | DALI ⭐ | building lighting control | commands to a lamp and its replies | simulation (full speed), gate level (sped up 20×) |
-| NEC infrared ⭐ | TV remotes | the 38 kHz carrier and the command code, sending and receiving | simulation (full speed), gate level (sped up 20×) |
-| MIDI ⭐ | musical instruments | messages out to a synth model and in from a keyboard model, with running status | simulation, gate level; also on the FPGA, read back from a logic-analyzer capture by an independent model (31 Dec 2026): two notes at 31,250 baud, the second on running status |
+| NEC infrared ⭐ | TV remotes | the 38 kHz carrier and the command code, sending and receiving | simulation (full speed), gate level (sped up 20×); also on the FPGA, full speed: sending on a logic analyzer, and receiving our own sender [through a jumper](fpga/vaaman/parts/reports/2026-12-31-60mhz-loopback/loopback_report.md), 20 of 20 frames |
+| MIDI ⭐ | musical instruments | messages out to a synth model and in from a keyboard model, with running status | simulation, gate level; also on the FPGA, read back from a logic-analyzer capture by an independent model (31 Dec 2026): two notes at 31,250 baud, the second on running status; 200 of 200 messages received from our own sender [through a jumper](fpga/vaaman/parts/reports/2026-12-31-60mhz-loopback/loopback_report.md) |
 | LIN ⭐ | car body electronics | master frames with a 13-bit break; a slave model takes one frame and answers another | simulation, gate level; also on the FPGA, read back from a logic-analyzer capture by an independent model (31 Dec 2026): a frame on the wire, break measured at 13.00 bit times |
 | Modbus RTU ⭐ | industrial equipment (RS-485) | read and write registers of a server model; CRC-16 made and checked on chip, 3.5-character gaps | simulation, gate level; also on the FPGA, read back from a logic-analyzer capture by an independent model (31 Dec 2026): a request on the wire, its CRC-16 accepted by a server model |
 | SMBus ⭐ | battery and power chips | Read Word and Write Byte with error checking (PEC) from the chip's CRC unit | simulation, gate level |
 | I2S ⭐ | digital audio | stereo frames, 32 bits per channel, to a DAC model; every clock edge on an exact grid | simulation, gate level; also on the FPGA, read back from a logic-analyzer capture by an independent model (31 Dec 2026): three stereo frames into a DAC model, 29,297 frames per second |
-| MDIO ⭐ | Ethernet PHY registers | read and write a PHY model's registers on one open-drain pin | simulation, gate level |
+| MDIO ⭐ | Ethernet PHY registers | read and write a PHY model's registers on one open-drain pin | simulation, gate level; also on the FPGA: a write, read back from a logic-analyzer capture; no PHY connected |
 | Wiegand ⭐ | door card readers | a 26-bit card code with both parity bits, 50 µs pulses | simulation, gate level; also on the FPGA, read back from a logic-analyzer capture by an independent model (31 Dec 2026): 26 pulses, both parity bits right, read by a controller model |
 | DHT22 ⭐ | temperature and humidity sensors | a full reading from a sensor model, checksum checked | simulation, gate level |
 | S/PDIF ⭐ random | digital audio | plays stereo samples from its own memory | Verilog, read by sigrok |
@@ -135,10 +135,10 @@ to the chip. The eight marked "random" were **picked by a public random number**
 | USB Power Delivery ⭐ random | USB-C chargers | both ways in one processor: agrees on 9 V with a charger, answers each message in 27 µs (195 allowed), repeats what is not acknowledged | Verilog, read by sigrok |
 | Commodore IEC ⭐ random | C64 disk drives | a command to one of two drives, with all handshakes | Verilog, read by sigrok |
 | HDMI-CEC ⭐ random | TVs and players | acknowledged, broadcast and unanswered messages | Verilog, read by sigrok |
-| Naming an unknown line code ⭐ | reverse engineering a signal nobody documented | one engine stamps every edge; the SDK works out the chip time, the 16-bit table and the bits; the table is loaded the next frame is received (FM0 and Miller) | simulation, gate level |
-| A brand-new line coding ⭐ | showing that the chip can learn new formats | a coding defined inside the test itself, sent by one engine and received by another | simulation, gate level |
+| Naming an unknown line code ⭐ | reverse engineering a signal nobody documented | one engine stamps every edge; the SDK works out the chip time, the 16-bit table and the bits; the table is loaded the next frame is received (FM0 and Miller) | simulation, gate level; also on the FPGA: ten codes from our own sender named and then received [through a jumper](fpga/vaaman/parts/reports/2026-12-31-60mhz-loopback/loopback_report.md), 10 of 10 |
+| A brand-new line coding ⭐ | showing that the chip can learn new formats | a coding defined inside the test itself, sent by one engine and received by another | simulation, gate level; also on the FPGA: sent, and read back from a logic-analyzer capture |
 | Line codes from the atlas ⭐ | FM0 (RFID tag replies), Miller / MFM (floppy disks), biphase-mark (S/PDIF), differential Manchester, pulse width, and two codings with no name | 10 codes sent by one engine and received by another; only the table changes | simulation, gate level; six of them also on the FPGA at 7.5 Mchip/s, each capture checked chip by chip against the code's own definition (31 Dec 2026) |
-| Three protocols at once | real systems | UART, SPI and a UART receiver on three engines together | simulation, gate level |
+| Three protocols at once | real systems | UART, SPI and a UART receiver on three engines together | simulation, gate level; also on the FPGA: UART, SPI and WS2812 sent together |
 
 DALI and NEC run 20 times faster in the Verilog tests only to keep the test time short; the programs
 are the same. More detail on every row: [protocols.md](docs/protocols.md).
@@ -177,10 +177,11 @@ The same 16 bits sent with six different table settings:
 | Random-protocol test | A public random number picked 8 protocols from a list of 29. We wrote them as programs, and sigrok, an outside logic-analyzer tool, had to read them back. | 8 of 8 pass; 8 of 8 broken versions refused ([blind/](blind/README.md)) |
 | Linux tests | A real Linux kernel as the other end: its network stack pings the Verilog, its USB and mouse drivers enumerate it. | both pass ([linux/](linux/README.md)) |
 | Line Code Atlas | Every wire format the line coder's table can describe, run through the Verilog coder and decoder and compared with a separate rule-based predictor. | 139,808 formats, 15,099,264 runs, 0 differences; 96,230 formats carry any data ([atlas](docs/line-code-atlas.md)) |
+| FPGA tests | The same design on a board at 60 MHz, with real parts and a real network port on its pins. | 30 minutes at full load with 0 errors; 1,400 of 1,400 pings; 27 of 27 recorded demos ([all results](#hardware-status)) |
 | Gate-level tests | The same tests on the final chip netlist from the layout, with the real cell models. | 65 of 65 pass on the current layout (22 Dec, commit `bd39b2a`), including the test that reloads one processor while the other two keep running. The reference-model comparison needs internal signals, so it runs only on the Verilog |
 | Formal proofs | A tool checks every possible input, not just test cases: FIFOs, checksum unit, line coder and decoder. | 5 of 5 proved. A sixth check covers every table at once: what the coder sends, the decoder gives back (first 8 bits of any message) |
 | Final netlist = Verilog | A proof, for every state and input, that the netlist of the finished layout does the same as the Verilog. | proved: 4,564 points; 100 of 100 netlists with one changed gate or swapped wires are refused ([how](formal/netlist/README.md)) |
-| SDK tests | The Python software (assembler, drivers, models, command line, the README's own examples). | 293 pass (the built package was last checked at 156, on Python 3.11, 3.12 and 3.13) |
+| SDK tests | The Python software (assembler, drivers, models, command line, the README's own examples). | 294 pass (the built package was last checked at 156, on Python 3.11, 3.12 and 3.13) |
 | Layout checks | Design rules, layout vs. circuit, antenna rules, Tiny Tapeout's final check. | all pass, 0 errors |
 | Power supply drop | How much the supply voltage sags across the chip. | 0.31 mV at most (about 0.03 %) |
 
@@ -209,21 +210,44 @@ Reaching 60 MHz at the worst case took several rounds of changes; each step and 
 Computer ──USB── Raspberry Pi Pico 2 ──SPI── Vaaman FPGA board (runs the chip design) ── protocol pins
 ```
 
-The real chip will be made later. Until then we run the same design on an FPGA board.
+The real chip will be made later. Until then we run the same design on an FPGA board, at the chip's own 60 MHz.
 
-| Part | Ready | Tested on real hardware |
+![The bench on 31 December 2026](docs/images/bench/ethernet-31dec.jpg)
+
+*The bench on 31 December 2026, the day a computer first pinged the chip on the board. Top: the Vaaman FPGA board running the
+chip design. The grey cable goes from its own computer's network port to the jack at the bottom left, which is wired to the
+chip's pins through a few resistors and a capacitor. Red: the MAX3485 module that turns the incoming signal into a logic level. Beside
+it, the Pico 2 that links the chip to the PC. Right: the logic analyzer.*
+
+| What ran on the board | Result |
+|---|---|
+| A computer pings the chip, which answers by itself | [1,400 of 1,400 pings](fpga/vaaman/parts/reports/2026-12-31-60mhz-ethernet/eth_ping_report.md), also ARP and UDP echo |
+| Ethernet with a real network port, sending and receiving at once | [12,000 of 12,000 frames each way](fpga/vaaman/parts/reports/2026-12-31-60mhz-ethernet/eth_recv_report.md); 20 of 20 frames with a wrong checksum [refused](fpga/vaaman/parts/reports/2026-12-31-60mhz-ethernet/eth_send_report.md) |
+| All three engines at full load for 30 minutes | [0 errors](fpga/vaaman/bringup/reports/2027-01-01-60mhz-fullload.md) in 18 billion bits per engine, sent out on a pin and read back |
+| One engine reprogrammed 54,324 times in 30 minutes, all three passing data | [0 errors](fpga/vaaman/bringup/reports/2026-12-31-60mhz-stress.md) in 1,738,292 words |
+| 27 protocol demos recorded with a [logic analyzer](fpga/vaaman/capture/README.md) and decoded | 27 of 27: [13](fpga/vaaman/capture/reports/2026-12-21-60mhz/capture_report.md), [I2C](fpga/vaaman/parts/reports/2026-12-22-60mhz-i2c/capture_report.md) and [13 more](fpga/vaaman/capture/reports/2026-12-31-60mhz-more/capture_report.md). In one of them an engine is reprogrammed four times while the other two keep transmitting |
+| UART with a CP2102 USB-serial adapter | [15 of 15 checks](fpga/vaaman/parts/reports/2026-12-31-60mhz-uart/uart_report.md), up to 921,600 baud |
+| CAN through two SN65HVD230 transceivers | [22 of 22 checks](fpga/vaaman/parts/reports/2026-12-21-60mhz-can/can_report.md), up to 1 Mbit/s |
+| I2C with a Pico 2, as controller and as memory | [200 of 200 rounds](fpga/vaaman/parts/reports/2026-12-22-60mhz-i2c/i2c_report.md) each way, at 100 and 400 kHz |
+| Bug hunt in a separate device (a Pico 2 playing a faulty memory) | [4 of 4 planted faults found](fpga/vaaman/parts/reports/2026-12-22-60mhz-i2c/hunt_pico_report.md), no false alarm |
+| Receiving through one jumper, from our own sender: DMX512, infrared, MIDI, unknown bit rates, ten line codes | [17 of 17 checks](fpga/vaaman/parts/reports/2026-12-31-60mhz-loopback/loopback_report.md) |
+
+The logic-analyzer demos of 21 December and the CAN test ran on an earlier build of the design; seven of those 13 demos have been
+[repeated on the current one](fpga/vaaman/capture/reports/2026-12-31-60mhz-rerun/capture_report.md).
+
+**Not run on the board yet:** the four-lane host link, the USB mouse on a real computer, comparing a good unit with a bad one,
+the unknown wire, and the eight random protocols. One long stress run ended after 16 minutes with the chip
+reset; the cause is not known, and it has not happened again. The full list: [to-test.md](docs/to-test.md).
+
+| | | |
 |---|---|---|
-| [FPGA build](fpga/vaaman/README.md) for the Vicharak Vaaman board | built and simulated | yes, at 48 and 60 MHz |
-| [Pico 2 bridge](host/pico2-bridge/README.md) (USB to the chip's SPI port, one or four lanes) | built and tested in software | one lane: yes; four lanes: not yet |
-| [Bring-up script](fpga/vaaman/README.md#bring-up-in-order) (checks the link, clock and engines) | runs on the model | [all 14 checks pass](fpga/vaaman/bringup/reports/2026-12-21-48mhz.md), 21 Dec 2026 |
-| [Logic-analyzer checks](fpga/vaaman/capture/README.md): 14 demos recorded and decoded, one of them reprogramming an engine four times while the other two keep transmitting | 14 of 14 pass on the model | [13 of 13 run pass](fpga/vaaman/capture/reports/2026-12-21-48mhz-bridge31/capture_report.md), 21 Dec 2026 |
-| [Ethernet into a real network port](fpga/vaaman/parts/eth_send.py) (sending) | passes on the model | [200 of 200 frames right, 20 of 20 bad ones refused](fpga/vaaman/parts/reports/2026-12-23-60mhz-ethernet/eth_send_report.md), 23 Dec 2026 |
-| [Ethernet from a real network port](fpga/vaaman/parts/eth_recv.py) (receiving) | passes on the model | 12,000 of 12,000 frames right; then, while also sending, 11,949 of 12,000 and in a second run 25,000 of 25,000. The 51 bad ones came in one second, all noticed; probably a touched wire ([report](fpga/vaaman/parts/reports/2026-12-23-60mhz-ethernet/eth_recv_report.md)), 23 Dec 2026 |
-| [I2C both ways with a Pico 2](fpga/vaaman/parts/i2c.py) | passes on the model | [200 of 200 rounds each way](fpga/vaaman/parts/reports/2026-12-22-60mhz-i2c/i2c_report.md), 22 Dec 2026 |
-| [Bug hunt in a separate device](fpga/vaaman/parts/hunt.py) | passes on the model | [4 of 4 planted faults, no false alarm](fpga/vaaman/parts/reports/2026-12-22-60mhz-i2c/hunt_pico_report.md), 22 Dec 2026 |
+| ![UART test setup](docs/images/bench/uart-analyzer-21dec.jpg) | ![Ethernet sender](docs/images/bench/ethernet-send-23dec.jpg) | ![Parts used](docs/images/bench/parts.jpg) |
+| 21 Dec: first day on the board. CP2102 adapter in the USB hub, logic analyzer, and the Pico 2 at the bottom | 23 Dec: sending Ethernet takes a network jack, two resistors and a capacitor | The outside parts: MAX3485 and CAN transceiver modules (top), network jack and CP2102 (bottom) |
 
-Dated hardware reports are in [`fpga/vaaman/bringup/reports/`](fpga/vaaman/bringup/reports) and
-[`fpga/vaaman/capture/reports/`](fpga/vaaman/capture/reports).
+To repeat it: [FPGA build](fpga/vaaman/README.md), [Pico 2 bridge](host/pico2-bridge/README.md),
+[bring-up script](fpga/vaaman/README.md#bring-up-in-order), [tests with real parts](fpga/vaaman/parts/README.md).
+Dated hardware reports are in [`bringup/reports/`](fpga/vaaman/bringup/reports),
+[`capture/reports/`](fpga/vaaman/capture/reports) and [`parts/reports/`](fpga/vaaman/parts/reports).
 
 ## Try it
 
