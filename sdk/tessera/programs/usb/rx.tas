@@ -13,14 +13,16 @@
 ; Config: LC_CFG = nrzi (toggle), idle 1, stuff 6 mode 0, pin field 31 (the coder drives
 ; nothing); LC_DIV = clocks per bit | RX pin = the line that is high for J (D+ at full speed,
 ; D- at low speed), eof_n = 8; IN base = that same pin; JMP_PIN = RXEOF (virtual pin 24);
-; IN shift left.
+; IN shift left. Needs: TAIL = 4 bit times in clocks.
 
 pkt:    wait 1 pin 0                ; bus idle (J) before arming: the next edge is SYNC
         lc rxon
 word:   set x, 1
         mov isr, x                  ; marker for this word
         set y, 2
-byte:   jmp pin, last               ; end of frame: push what this word holds
+byte:   set t, TAIL                 ; "in line" alone waits for ever if the frame ends with no bit left:
+        waitt 0                     ; that end is known 2 bit times after the last bit
+        jmp pin, last               ; end of frame: push what this word holds
         in line, 8
         jmp y--, byte
         push block                  ; a full word (3 bytes)

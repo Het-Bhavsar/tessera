@@ -236,6 +236,89 @@ def test_usb_receive_full_and_low_speed():
             assert (p["name"], p["data"], p["crc_ok"]) == ("DATA1", big, True)
 
 
+def test_usb_receiver_ends_every_packet():
+    """Packets whose last bits are ones: the end of packet completes six of them, a stuff bit goes, and the
+    frame ends with no bit left over. The receiver waited there for the next packet (1 Jan 2027, on the board)."""
+    from tessera.decode import usb_packet_bits
+    from tessera.protocols import UsbRx, UsbTx
+    tails, todo = set(), []
+    for addr in range(128):
+        for endp in range(16):
+            tail = tuple(usb_packet_bits(0xD, addr, endp)[-6:])
+            if tail not in tails:
+                tails.add(tail)
+                todo.append((addr, endp))
+    dev, b = board()
+    b.net("j", [uo(1), ui(3)], push_pull=True)
+    rx, tx = UsbRx(dev, 0, ui(3)), UsbTx(dev, 1, uo(1))
+    tx.handshake()                                   # the line comes to rest: not checked
+    dev.wait(40 * tx.bit)
+    while dev.status(0)["rx_count"]:
+        dev.pop(0)
+    for addr, endp in todo:
+        tx.token("SETUP", addr, endp)
+        p = rx.receive()
+        assert (p["name"], p["addr"], p["endp"], p["crc_ok"]) == ("SETUP", addr, endp, True)
+    assert len(todo) >= 60
+
+
+def test_cec_bytes_follow_without_waiting_for_the_host():
+    from tessera.protocols.drawn import CecInitiator
+    dev, b = board()
+    tick = 150                                        # 20 times as fast as on a real wire
+
+    class Tv(Device):
+        """Address 0: acknowledges its own messages, and measures how long the line is low."""
+        def __init__(self):
+            super().__init__()
+            self.prev, self.fall, self.lows, self.n, self.head, self.hold = 1, 0, [], 0, 0, 0
+
+        def clock(self, lv, now):
+            v = lv["cec"]
+            if self.hold and now >= self.hold:
+                self.drive["cec"], self.hold = None, 0
+            if self.prev and not v:
+                self.fall = now
+                if self.n % 10 == 9 and self.head & 15 == 0:
+                    self.drive["cec"], self.hold = 0, now + 30 * tick
+            elif v and not self.prev:
+                low = (now - self.fall) / tick
+                self.lows.append(low)
+                if low > 60:
+                    self.n = self.head = 0
+                else:
+                    if self.n < 8:
+                        self.head = self.head << 1 | (low < 20)
+                    self.n += 1
+            self.prev = v
+
+    b.net("cec", uio(0), pull=1)
+    tv = b.add(Tv())
+    dev.t.clock_hz = tick * 20_000
+    cec = CecInitiator(dev, 1, uio(0))
+    assert cec.send([0x40, 0x82, 0x10, 0x00])
+    assert not cec.send([0x45, 0x8F, 0x11, 0x22])     # nobody at address 5: given up after one byte
+    assert cec.send([0x40, 0x04])
+    assert len(tv.lows) == (1 + 40) + (1 + 10) + (1 + 20)
+    assert all(min(abs(x - w) for w in (12, 30, 74)) < 0.2 for x in tv.lows), tv.lows
+
+
+@pytest.mark.parametrize("speed", ("low", "full"))
+def test_usb_data_packet_without_data_has_its_crc(speed):
+    from tessera.protocols import UsbRx, UsbTx
+    dev, b = board()
+    b.net("j", [uo(1), ui(3)], push_pull=True)
+    rx, tx = UsbRx(dev, 0, ui(3), speed), UsbTx(dev, 1, uo(1), speed)
+    tx.handshake()                                   # the line comes to rest: not checked
+    dev.wait(40 * tx.bit)
+    while dev.status(0)["rx_count"]:
+        dev.pop(0)
+    for data in (b"", b"\x01", b""):
+        tx.data(data)
+        p = rx.receive()
+        assert (p["name"], p["data"], p["crc_ok"]) == ("DATA0", data, True)
+
+
 @pytest.mark.parametrize("inverted", (False, True))
 def test_10base_t_receive_and_loopback(inverted):
     from tessera.devices import EthPhy

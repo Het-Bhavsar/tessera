@@ -390,3 +390,4 @@ class LiveReprogram:
 # The demos added on 22 Dec 2026 (atlas line codes, newer protocols, the identifier) live in
 # demos_more.py and register themselves in DEMOS when it is imported.
 import demos_more  # noqa: E402,F401
+import demos_wires  # noqa: E402,F401  (1 Jan 2027: what the chip sends with no device on the wires)

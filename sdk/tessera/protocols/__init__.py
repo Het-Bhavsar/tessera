@@ -641,7 +641,7 @@ class UsbTx(Driver):
         p.line(head)                                            # preload SYNC + PID
         p.emit(f"set t, {nwire * bit + cls.C}")
         p.emit("lc on")
-        if body:
+        if width:                                               # also with no data: the CRC still goes out
             p.line(body, crc=True)
             p.emit("mov x, crc")
             p.emit("mov osr, x")
@@ -702,7 +702,7 @@ class UsbRx(Driver):
         super().__init__(dev, eng)
         need_deep_rx(dev, eng, "UsbRx")
         self.bit = dev.clocks(UsbTx.SPEEDS[speed])
-        dev.load(eng, self.program)
+        dev.load(eng, self.program, TAIL=4 * self.bit)
         dev.configure(eng, **self.regs(pin, self.bit))
         self._start()
 

@@ -273,13 +273,17 @@ class CecInitiator(Driver):
     def send(self, data):
         """Header byte (from << 4 | to) and up to 15 more. True if every byte was acknowledged."""
         data, go = bytes(data), int(data[0] & 15 == 15)
+        words = [b << 24 | last << 23 | 1 << 22 | go << 21 | last << 20
+                 for b, last in zip(data, [0] * (len(data) - 1) + [1])]
+        # One word ahead: a byte that waits for the host would start with a shortened bit.
+        for w in words[:2]:
+            self.dev.push(self.eng, w, tries=100_000)
         for k, b in enumerate(data):
-            last = int(k == len(data) - 1)
-            self.dev.push(self.eng, b << 24 | last << 23 | 1 << 22 | go << 21 | last << 20)
             r = self.dev.drain(self.eng, 1, tries=100_000)[0]
             if r >> 2 != b or r & 1 != go:
-                # the engine drops words up to the end of the message: give it one
-                if not last:
-                    self.dev.push(self.eng, 1 << 20)
+                for w in words[k + 2:]:                 # the engine drops the rest of the message
+                    self.dev.push(self.eng, w, tries=100_000)
                 return False
+            for w in words[k + 2:k + 3]:
+                self.dev.push(self.eng, w, tries=100_000)
         return True

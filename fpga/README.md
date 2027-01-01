@@ -42,6 +42,8 @@ with an emulated 24 MS/s analyzer (this runs in CI on every push).
 | UART | `capture`: `uart_3M`, `uart_115200`; `parts/uart.py` with a CP2102 | pass | pass |
 | SPI host, modes 0-3 | `capture`: `spi_mode0` ... `spi_mode3` | pass | pass |
 | SPI both ways, host and device | [`parts/spi.py`](vaaman/parts/spi.py): four jumpers, both ends ours | pass | pass, modes 0 to 3, 1 Jan ([report](vaaman/parts/reports/2027-01-01-60mhz-spi/spi_report.md)) |
+| SPI flash, USB, LIN, Modbus, DALI and DHT22, answering or received | [`parts/jumpers.py`](vaaman/parts/jumpers.py): jumpers, both ends ours | pass | pass, 1 Jan ([report](vaaman/parts/reports/2027-01-01-60mhz-jumpers/jumpers_report.md)) |
+| JTAG, SWD, 1-Wire, Microwire, HDMI-CEC, Morse, USB-PD, S/PDIF, sending | [`capture/demos_wires.py`](vaaman/capture/demos_wires.py) | pass | pass, 1 Jan, no device on the wires ([report](vaaman/capture/reports/2027-01-01-60mhz-wires/capture_report.md)) |
 | WS2812 | `capture`: `ws2812` | pass | pass |
 | DMX512 | `capture`: `dmx512` (send); [`parts/loopback.py`](vaaman/parts/loopback.py) (receive, own sender) | pass | pass |
 | NEC infrared | `capture`: `nec_ir` (send); `parts/loopback.py` (receive, own sender) | pass | pass |
@@ -59,7 +61,7 @@ with an emulated 24 MS/s analyzer (this runs in CI on every push).
 | MDIO | `capture`: `mdio_write` | pass | write passes, no PHY connected ([report](vaaman/parts/reports/2026-12-22-60mhz-i2c/capture_report.md)) |
 | Wiegand | `capture`: `wiegand` | pass | pass, 31 Dec ([report](vaaman/capture/reports/2026-12-31-60mhz-more/capture_report.md)) |
 | Naming an unknown line code, then receiving it | `capture`: `identify_fm0`; `parts/loopback.py`: ten codes | pass | pass, 31 Dec ([report](vaaman/capture/reports/2026-12-31-60mhz-more/capture_report.md)) |
-| JTAG, SWD, PS/2, 1-Wire, DALI, SMBus, DHT22 | none yet: each needs a device on the far end | - | - |
+| PS/2, SMBus | none yet: two open-drain wires, so a second pull-up | - | - |
 | **USB mouse, plugged into a real computer** | [`parts/usb_mouse.py`](vaaman/parts/usb_mouse.py): the wiring and what to send back are at the top of the file | pass | **not run yet**: needs a bitstream of the ISA v1 design, a cut USB cable and 4 resistors |
 | **Bug hunt** | [`parts/hunt.py`](vaaman/parts/hunt.py): two pull-up resistors, no other part; or the Pico 2 as the memory; or a real 24C02 | pass | pass without a part ([report](vaaman/parts/reports/2026-12-22-60mhz-i2c/hunt_report.md)); pass on the Pico 2, a separate device: 4 of 4 planted faults found and cut down, no false alarm ([report](vaaman/parts/reports/2026-12-22-60mhz-i2c/hunt_pico_report.md)); 24C02 not tried |
 | **Two firmware versions compared** | [`parts/twin.py`](vaaman/parts/twin.py): two ESP32 boards with [`meter.ino`](vaaman/parts/meter/meter.ino), 7 wires | pass (Verilog) | **not run yet**. The sketch compiles in CI |

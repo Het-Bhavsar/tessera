@@ -78,7 +78,8 @@ and register arithmetic since. Nothing suggests they would fail; they have just 
 
 Reports: [captures](../fpga/vaaman/capture/reports/2026-12-31-60mhz-rerun/capture_report.md), [UART](../fpga/vaaman/parts/reports/2026-12-31-60mhz-uart/uart_report.md).
 
-[1 Jan captures](../fpga/vaaman/capture/reports/2027-01-01-60mhz-rerun/capture_report.md).
+[1 Jan captures](../fpga/vaaman/capture/reports/2027-01-01-60mhz-rerun/capture_report.md). Eight protocols captured for the first time:
+[1 Jan, second set](../fpga/vaaman/capture/reports/2027-01-01-60mhz-wires/capture_report.md).
 
 ## 5. Protocols on the pins
 
@@ -98,24 +99,25 @@ Reports: [captures](../fpga/vaaman/capture/reports/2026-12-31-60mhz-rerun/captur
 | WS2812 | [x] | [x] | [ ] LED strip |
 | DMX512 | [x] | [x] both ways, own sender | [ ] fixture, or MAX3485 to MAX3485 |
 | NEC infrared | [x] | [x] both ways, own sender | [ ] IR LED and receiver |
-| USB low speed | [x] | [x] packets out | [ ] computer (section 6) |
+| USB low speed | [x] | [x] both ways, own sender | [ ] computer (section 6) |
 | MIDI | [x] | [x] both ways, own sender | [ ] synthesizer or USB-MIDI adapter |
-| LIN | [x] | [x] | [ ] LIN transceiver and node |
-| Modbus RTU | [x] | [x] | [ ] MAX3485 and a Modbus device |
+| LIN | [x] | [x] both ways, own answers | [ ] LIN transceiver and node |
+| Modbus RTU | [x] | [x] both ways, own answers | [ ] MAX3485 and a Modbus device |
 | I2S | [x] | [x] | [ ] I2S DAC |
 | MDIO | [x] | [x] write | [ ] Ethernet PHY |
 | Wiegand | [x] | [x] | [ ] access controller (5 V, level shift) |
 | SPI target | [x] | [x] modes 0-3, own host | [ ] second Pico 2 as host |
-| JTAG | [x] | [ ] | [ ] any JTAG part |
-| SWD | [x] | [ ] | [ ] second Pico 2 as target |
+| JTAG | [x] | [x] sending, TDO through a jumper | [ ] any JTAG part |
+| SWD | [x] | [x] sending | [ ] second Pico 2 as target |
 | PS/2 | [x] | [ ] | [ ] keyboard (5 V, level shift) |
-| 1-Wire | [x] | [ ] | [ ] DS18B20 |
-| DALI | [x] | [ ] | [ ] DALI gear and bus interface |
+| 1-Wire | [x] | [x] sending | [ ] DS18B20 |
+| DALI | [x] | [x] both ways, own answers | [ ] DALI gear and bus interface |
 | SMBus | [x] | [ ] | [ ] SMBus sensor |
-| DHT22 | [x] | [ ] | [ ] DHT22 |
-| USB full speed | [x] | [ ] needs an analyzer faster than 24 MS/s | [ ] |
-| SPI flash (chip is the device) | [x] | [ ] | [ ] outside SPI host |
-| S/PDIF, AUD, Morse, AC'97, Microwire, USB-PD, IEC, HDMI-CEC | [x] | [ ] | [ ] |
+| DHT22 | [x] | [x] reading, own sender | [ ] DHT22 |
+| USB full speed | [x] | [x] received by our own engine; an analyzer needs more than 24 MS/s | [ ] |
+| SPI flash (chip is the device) | [x] | [x] own host | [ ] outside SPI host |
+| S/PDIF, Morse, Microwire, USB-PD, HDMI-CEC | [x] | [x] sending | [ ] |
+| AUD, AC'97, IEC | [x] | [ ] AUD needs 6 clips, IEC two more pull-ups, AC'97 a codec | [ ] |
 
 Line codes and features:
 
@@ -170,8 +172,8 @@ The captures mostly check what the chip *sends*. A script has to be written for 
 - [x] CAN, I2C, 10BASE-T
 - [x] SPI data in (MISO) and SPI target, all four modes at 1.875 and 2.5 MHz: `parts/spi.py`, 9 of 9 ([1 Jan](../fpga/vaaman/parts/reports/2027-01-01-60mhz-spi/spi_report.md))
 - [x] DMX512, 50 of 50; NEC infrared, 20 of 20; MIDI, 200 of 200: `parts/loopback.py`, one jumper, our own sender ([31 Dec](../fpga/vaaman/parts/reports/2026-12-31-60mhz-loopback/loopback_report.md))
-- [ ] USB low speed
-- [ ] LIN and Modbus answers
+- [x] USB low and full speed, 1,000 of 1,000 packets each: `parts/jumpers.py` ([1 Jan](../fpga/vaaman/parts/reports/2027-01-01-60mhz-jumpers/jumpers_report.md))
+- [x] LIN answers 50 of 50, Modbus answers 100 of 100, DALI answers 30 of 30, DHT22 50 of 50, SPI flash reads 200 of 200: the same script
 
 ## 8. Faults to provoke
 
