@@ -1,0 +1,30 @@
+[PASS] link: 
+    receive: 2317 right of 2317, 0 damaged
+    receive: 4913 right of 4913, 0 damaged
+    receive: 7518 right of 7518, 0 damaged
+    receive: 10115 right of 10115, 0 damaged
+[PASS] receive: 12000 of 12000 right, 0 with a checksum error, 0 wrong with a good checksum, 0 twice; 0 frames of the computer's own
+    receive: the computer's port counted 0 failed transmissions
+[PASS] the link never dropped, the computer never restarted: up since 2026-12-31 17:46:52
+[PASS] link, full duplex: 
+    both ways: receive: 688 right of 688, 0 damaged
+    both ways: receive: 1412 right of 1412, 0 damaged
+    both ways: receive: 2204 right of 2204, 0 damaged
+    both ways: receive: 2931 right of 2931, 0 damaged
+    both ways: receive: 3643 right of 3643, 0 damaged
+    both ways: receive: 4402 right of 4402, 0 damaged
+    both ways: receive: 5135 right of 5135, 0 damaged
+    both ways: receive: 5870 right of 5870, 0 damaged
+    both ways: receive: 6527 right of 6527, 0 damaged
+    both ways: receive: 7269 right of 7269, 0 damaged
+    both ways: receive: 8010 right of 8010, 0 damaged
+    both ways: receive: 8723 right of 8723, 0 damaged
+    both ways: receive: 9486 right of 9486, 0 damaged
+    both ways: receive: 10200 right of 10200, 0 damaged
+    both ways: receive: 10947 right of 10947, 0 damaged
+    both ways: receive: 11690 right of 11690, 0 damaged
+[PASS] both ways: receive: 12000 of 12000 right, 0 with a checksum error, 0 wrong with a good checksum, 0 twice; 0 frames of the computer's own
+    both ways: receive: the computer's port counted 0 failed transmissions
+[PASS] both ways: send: 12000 of 12000 right, 12000 received, 0 CRC errors
+[PASS] both ways: no link drop, no restart: up since 2026-12-31 17:46:52
+wrote C:\Users\sevak\reg31\eth_recv3_report.md

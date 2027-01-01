@@ -177,7 +177,7 @@ done by Krupal, with Claude Code. Entry by entry, with how each was checked: [ai
 - Unknown wire: 1 to 3 bytes after the first; the first edge must come in the first two time slots; at most 6 quiet slots
   in a message. Block codes such as 8b/10b, and three-level codes, do not fit the table.
 - During a stress run on the board the chip was once found reset, after 16 minutes. We suspect the wiring and have not shown it.
-  A later run of the full 30 minutes passed without a reset.
+  Two later runs of 30 minutes, one with all three engines at full load, passed without a reset.
 - 10BASE-T needs a clock within 100 ppm. Tiny Tapeout measured its demo board at +92 ppm: too close. Use a separate oscillator.
 - USB and Ethernet need outside parts for the electrical levels. The USB mouse leaves two standard requests unanswered,
   so it could not be certified.

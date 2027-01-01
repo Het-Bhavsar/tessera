@@ -156,7 +156,7 @@ def board(a):
         phase("receive", 0, a.frames)
         after = state()
         check("the link never dropped, the computer never restarted", before == after, f"up since {after[1]}")
-        far.sh(f"sudo ethtool -s {a.iface} speed 10 duplex full autoneg off")
+        far.full_duplex()
         time.sleep(3)
         tx.send(b"\xff" * 6, SRC, KIND, b"link")
         if not check("link, full duplex", far.carrier(True)):

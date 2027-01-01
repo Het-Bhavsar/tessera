@@ -1,0 +1,35 @@
+carrier True
+== half duplex, as the test starts | phy says half
+ST GMAC Registers
+GMAC Registers
+Reg0  0x0061840C
+Reg1  0x00000404
+Reg2  0x00000001
+Reg3  0x00000000
+
+[17445.038552] rk_gmac-dwmac fe300000.ethernet eth0: Link is Up - 10Mbps/Half - flow control off
+== old way: full duplex asked for while the link is up | phy says full
+ST GMAC Registers
+GMAC Registers
+Reg0  0x0061840C
+Reg1  0x00000404
+Reg2  0x00000001
+Reg3  0x00000000
+
+[17445.038552] rk_gmac-dwmac fe300000.ethernet eth0: Link is Up - 10Mbps/Half - flow control off
+old way sent 142 
+  before ['4', '4', '     mmc_tx_framecount_gb: 73519', '     mmc_tx_singlecol_g: 0', '     mmc_tx_multicol_g: 0', '     mmc_tx_latecol: 0', '     mmc_tx_exesscol: 0', '     mmc_tx_framecount_g: 73515', ''] 
+  after  ['111', '1609', '     mmc_tx_framecount_gb: 73626', '     mmc_tx_singlecol_g: 0', '     mmc_tx_multicol_g: 0', '     mmc_tx_latecol: 0', '     mmc_tx_exesscol: 0', '     mmc_tx_framecount_g: 73515', '']
+carrier True
+== new way: port down and up | phy says full
+ST GMAC Registers
+GMAC Registers
+Reg0  0x00618C0C
+Reg1  0x00000404
+Reg2  0x00000001
+Reg3  0x00000000
+
+[17486.307367] rk_gmac-dwmac fe300000.ethernet eth0: Link is Up - 10Mbps/Full - flow control off
+new way sent 4695 
+  before ['111', '1609', '     mmc_tx_framecount_gb: 0', '     mmc_tx_singlecol_g: 0', '     mmc_tx_multicol_g: 0', '     mmc_tx_latecol: 0', '     mmc_tx_exesscol: 0', '     mmc_tx_framecount_g: 0', ''] 
+  after  ['111', '1609', '     mmc_tx_framecount_gb: 4695', '     mmc_tx_singlecol_g: 0', '     mmc_tx_multicol_g: 0', '     mmc_tx_latecol: 0', '     mmc_tx_exesscol: 0', '     mmc_tx_framecount_g: 4695', '']

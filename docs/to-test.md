@@ -1,7 +1,7 @@
 # What is tested, and what is left
 
 The working checklist. A box is ticked only when a report or a CI run shows it; the evidence itself is in
-[verification.md](verification.md). State on **31 Dec 2026**, late evening.
+[verification.md](verification.md). State on **1 Jan 2027**.
 
 - `[x]` passed, with evidence
 - `[ ]` not run, or not passed. **PARTLY** = some of it passed; the line says what is missing
@@ -53,7 +53,8 @@ Vaaman FPGA, 60 MHz, build `tessera_vaaman_60mhz_isa1_efdfd15_seed0.hex` (ISA v1
 - [x] 30-minute stress run: 1,332,577 words, 0 errors (21 Dec, **48 MHz, ISA v0 build**)
 - [x] 30-minute stress run at 60 MHz: 54,324 reloads, 1,738,292 words, 0 errors, no reset ([31 Dec](../fpga/vaaman/bringup/reports/2026-12-31-60mhz-stress.md))
 - [ ] The reset that ended an earlier long run after about 16 minutes: cause still unknown, not seen in the run above. If it comes back: check `rst_n` (pin 23, Pico GP20) and the board's supply, and put an analyzer clip on pin 23
-- [ ] Overnight stress run (optional)
+- [x] All three engines at full load for 30 minutes: coder, decoder, links, CRC, data memory and pins busy at once, 18 billion bits per engine out on a pad and back, 0 errors ([1 Jan](../fpga/vaaman/bringup/reports/2027-01-01-60mhz-fullload.md))
+- [ ] Overnight run of `stress.py` or `fullload.py` (optional)
 - [ ] Quad host link on hardware. Needs `uo_out[5:7]` moved off the user LEDs in `pins.csv`, an FPGA rebuild and 6 more wires
 - [ ] Host SPI pad timing measured (only estimated today; the bring-up picks the fastest clean rate)
 
@@ -72,7 +73,7 @@ and register arithmetic since. Nothing suggests they would fail; they have just 
 - [ ] `new_line_coding` (needs 24 MS/s)
 - [ ] `three_at_once`
 - [x] `live_reprogram` (31 Dec, `--no-trigger`)
-- [ ] **PARTLY: `parts/uart.py` with the CP2102.** All 12 UART checks pass (31 Dec). Missing: the three that need the analyzer (LED frames meanwhile)
+- [x] `parts/uart.py` with the CP2102: 15 of 15, with the analyzer at 8 MS/s (31 Dec)
 - [ ] `parts/can.py` with two SN65HVD230: 22 checks. **Ethernet TD− must come off pin 36 first**
 - [x] `stress.py` FIFO checks: 12 of 12 (31 Dec)
 
@@ -94,7 +95,7 @@ the demo, and its summary counts "passed or skipped" together.
 | CAN 2.0A | [x] | [x] | [x] two SN65HVD230 transceivers; the far node was our own engine |
 | 10BASE-T send | [x] | [x] | [x] real network port, 200 of 200 |
 | 10BASE-T receive | [x] | [x] | [x] real network port, 12,000 of 12,000 three times |
-| 10BASE-T both ways at once | [x] | [ ] | [ ] **PARTLY**: 11,998 of 12,000 on 31 Dec; the damage is most likely the computer's |
+| 10BASE-T both ways at once | [x] | [x] | [x] real network port, 12,000 of 12,000 each way (31 Dec) |
 | ARP, ping, UDP echo (IP station) | [x] | [x] | [x] a real computer, 1,400 of 1,400 pings |
 | SPI host, modes 0-3 | [x] | [x] | [ ] any SPI flash or sensor |
 | WS2812 | [x] | [x] | [ ] LED strip |
@@ -158,8 +159,7 @@ Line codes and features:
 ### Ethernet
 
 - [x] Link comes up from the chip's own pulses; 20 of 20 frames with a wrong checksum refused (23 Dec)
-- [ ] **PARTLY: sending and receiving at once.** 23 Dec: 11,949 of 12,000, then 25,000 of 25,000. 29 Dec: 11,995 of 12,000. 31 Dec: 11,997 and 11,998. Every bad frame was noticed by its checksum. They most likely leave the computer damaged: its port counted 2 failed sends for 2 damaged frames, and 0 of 24,000 were damaged in `eth_duplex.py` ([report](../fpga/vaaman/parts/reports/2026-12-31-60mhz-ethernet/eth_recv_report.md))
-  - Next: repeat against another computer's network port
+- [x] Sending and receiving at once: 12,000 of 12,000 each way (31 Dec). The 2 to 5 damaged frames of earlier runs came from our script, which left the computer's port in half duplex ([report](../fpga/vaaman/parts/reports/2026-12-31-60mhz-ethernet/eth_recv_report.md))
 - [x] A computer pings the chip on the board, `parts/eth_ping.py`: 1,400 of 1,400 pings, ARP, UDP echo of 0 to 250 bytes ([31 Dec](../fpga/vaaman/parts/reports/2026-12-31-60mhz-ethernet/eth_ping_report.md))
 - [ ] Whole frames received on the board (needs the quad host link, section 3)
 

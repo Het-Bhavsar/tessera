@@ -63,8 +63,8 @@ All five are long frames: 473 to 1,504 bytes, when about 39 % of the frames sent
 is about 1 in 100, so this is suggestive, not settled. A longer frame is on the wire longer and so
 more exposed to whatever interferes.
 
-> **Corrected 31 Dec:** the cause given below does not hold. The damaged frames most likely left the computer
-> damaged: [31 Dec report](../2026-12-31-60mhz-ethernet/eth_recv_report.md).
+> **Corrected 31 Dec:** the cause given below does not hold. The script left the computer's port in half duplex, and it cut
+> its own frames short: [31 Dec report](../2026-12-31-60mhz-ethernet/eth_recv_report.md).
 
 Probable cause, not proven: the chip's own transmitter. Half duplex, where the chip stays quiet
 while a frame comes in, gave 0 in 12,000; full duplex, where engine 1 drives TD+/TD- on the same jack

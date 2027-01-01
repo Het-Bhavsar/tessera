@@ -178,7 +178,8 @@ def parallel(dev, ser, baud, seconds, rng, la, vcd):
     quiet(dev, ser)
     if la:
         chan = LED if dev.model else "D4"
-        la.arm({"led": chan}, 0.25, vcd, trigger=(chan, "e"))
+        # no trigger: waiting for one can lose the capture (BENCH.md)
+        la.arm({"led": chan}, 0.25 + (0 if dev.model else la.settle), vcd)
     # the flush empties the line coder: bits left from a frame cut short would block engine 2
     dev.start(0b111, restart_mask=0b110, flush_mask=0b110)
 
@@ -191,13 +192,16 @@ def parallel(dev, ser, baud, seconds, rng, la, vcd):
         got += to_chip(dev, ser, part)
         counts += ser.read(ser.in_waiting)
     dev.stop(0b111)
+    if la:
+        trans, stop = la.finish()
+        if len(trans["led"]) < 2:
+            raise RuntimeError("the analyzer did not deliver the capture: it stopped before engine 2 started")
     label = f"{baud} baud, parallel"
     bad = [k for k, v in enumerate(counts) if v != k & 0xFF]
     check(f"{label}: engine 1 to part", counts and not bad, f"{len(counts)} counter bytes, {len(bad)} wrong"
           + (f", from byte {bad[0]} to {bad[-1]}: {counts[bad[0]:bad[0] + 8].hex(' ')} ..." if bad else ""))
     check(f"{label}: part to engine 0", got == sent, f"{len(got)} of {len(sent)} bytes, {differ(got, sent)} wrong")
     if la:
-        trans, stop = la.finish()
         sig = to_clock_grid(trans["led"], stop, dev.clock_hz)
         leds = replay(Ws2812Chain("led", 1, clock_hz=dev.clock_hz), "led", sig)
         n = [g << 16 | r << 8 | b for ((r, g, b),) in leds.frames]
@@ -214,6 +218,7 @@ def main():
     ap.add_argument("--model", action="store_true")
     ap.add_argument("--mhz", type=float, default=60.0, help="chip clock the FPGA was built for")
     ap.add_argument("--la", help="sigrok driver, e.g. fx2lafw: also check engine 2 on the analyzer")
+    ap.add_argument("--rate", type=int, default=8_000_000, help="analyzer samples per second")
     ap.add_argument("--seconds", type=float, default=10, help="length of each parallel run")
     ap.add_argument("--vcd", default="uart_parallel", help="capture file prefix")
     ap.add_argument("--report", default="uart_report.md")
@@ -231,7 +236,7 @@ def main():
     else:
         import serial
         dev = Tessera.serial(a.port, clock_hz=clock_hz, spi_hz=clock_hz // 8)
-        ser, la = serial.Serial(a.uart, 115200, timeout=1), SigrokLA(a.la) if a.la else None
+        ser, la = serial.Serial(a.uart, 115200, timeout=1), SigrokLA(a.la, a.rate, settle=0.12) if a.la else None
     dev.info()                                  # stops here if the FPGA is not loaded
     rng = random.Random(1)
     data = bytes(range(256)) + rng.randbytes(0 if a.model else 3840)
@@ -239,7 +244,13 @@ def main():
         ser.baudrate = baud
         for test, args in ((alone, (data,)), (parallel, (a.seconds, rng, la, f"{a.vcd}_{baud}.vcd"))):
             try:
-                test(dev, ser, baud, *args)
+                for left in (4, 3, 2, 1, 0):    # again only if nothing was recorded, never after a wrong result
+                    try:
+                        test(dev, ser, baud, *args)
+                        break
+                    except RuntimeError as e:
+                        if "did not deliver" not in str(e) or not left:
+                            raise
             except Exception as e:              # report it and go on with the next check
                 if getattr(la, "proc", None) and la.proc.poll() is None:
                     la.proc.kill()              # a stuck capture would keep the analyzer busy

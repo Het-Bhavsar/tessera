@@ -64,6 +64,7 @@ longer before it stops. A faster analyzer would retire this whole table.
 | The far end sits at 10 Mb/s half duplex after a run | A killed run never reaches `far.close()`, which is what restores autonegotiation | `sudo ethtool -s eth0 autoneg on` on the far end, or finish a run cleanly |
 | Every frame fails its checksum, and the damaged frames share a bit-identical 8-byte head | Receive polarity is wrong. A real signal fault scatters damage; a polarity error damages every frame identically at the head | Add or drop `--not-inverted`. See [WIRING.md](WIRING.md) |
 | The chip as an IP station answers nothing, link is up | The MAX3485 rests high on a quiet line; the decoder was set for a line that rests low (31 Dec 2026) | `IpEcho(rest_high=True)`, as `eth_ping.py` does |
+| A few long frames arrive cut short, only while the chip also sends; the computer's `tx_errors` and `collisions` go up | Full duplex was set with the link up: Linux says full, the Vaaman's MAC stays at half (31 Dec 2026) | Take the port down and up after `ethtool`, as `Linux.full_duplex()` does. `sudo ethtool -d eth0`: Reg0 bit 11 must be 1 |
 | Receive fails wholesale after rework | The P2/P3 jack resistors shorting (found 29 Dec) | Check those two resistors first |
 
 ### Preconditions for `eth_send.py` and `eth_recv.py`
@@ -100,8 +101,4 @@ own commit. Use the 60 MHz bitstream; the 48 MHz one is the fallback if timing i
 
 - A long stress run stopped after about 16 minutes and 860,324 words with no error, and the chip was then
   found reset. Wiring suspected, **not confirmed**. A full 30 minutes passed on 31 Dec with no reset
-- Ethernet both ways at once: 2 to 5 damaged frames of 12,000 in each of three runs, all cut short, all
-  caught by the checksum. The computer's own `tx_errors` counter moved by the same number in the run
-  that recorded it, and 24,000 long frames in `eth_duplex.py` came through whole. Most likely the
-  computer's failed sends; a different computer on the far end would settle it
 - The quad host link has never run on any hardware

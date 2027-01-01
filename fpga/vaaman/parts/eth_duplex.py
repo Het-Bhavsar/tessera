@@ -109,8 +109,8 @@ def board(a):
         print(f"    {kind}: {n - len(tally.good)} of {n} not right; so far {t[1]} of {t[0]}", flush=True)
     try:
         far.sh(f"sudo nmcli device set {a.iface} managed no || true; "
-               f"sudo sysctl -q net.ipv6.conf.{a.iface}.disable_ipv6=1; sudo ip link set {a.iface} up; "
-               f"sudo ethtool -s {a.iface} speed 10 duplex full autoneg off")
+               f"sudo sysctl -q net.ipv6.conf.{a.iface}.disable_ipv6=1; sudo ip link set {a.iface} up")
+        far.full_duplex()
         time.sleep(3)
         for _ in range(a.rounds):
             for kind in totals:

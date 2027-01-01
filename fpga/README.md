@@ -7,7 +7,7 @@ PC and the board and speaks the chip's host link. Everything for the board is in
 Only one thing differs from the chip: the program memories are FPGA block RAM instead of the chip's
 SRAM blocks. Processors, line coder, CRC unit, clock counter and host link are the same files as in `src/`.
 
-## Where it stands (31 Dec 2026)
+## Where it stands (1 Jan 2027)
 
 | What | Result | Evidence |
 |---|---|---|
@@ -17,6 +17,7 @@ SRAM blocks. Processors, line coder, CRC unit, clock counter and host link are t
 | Protocol demos on the pins, recorded with a logic analyzer | 13 of 13 at 60 MHz and at 48 MHz | [60 MHz capture report](vaaman/capture/reports/2026-12-21-60mhz/capture_report.md) |
 | Reprogramming one processor while two keep running | passes at both speeds | same report, `live_reprogram` |
 | Stress run | 30 minutes at 48 MHz: 1,332,577 words, 0 errors. 30 minutes at 60 MHz on the ISA v1 build: 1,738,292 words, 0 errors | [48 MHz](vaaman/bringup/reports/2026-12-21-48mhz-stress.md), [60 MHz](vaaman/bringup/reports/2026-12-31-60mhz-stress.md) |
+| All three engines at full load | 30 minutes at 60 MHz: 18 billion bits per engine through coder, pad and decoder, with links, CRC and memory busy, 0 errors | [full-load report](vaaman/bringup/reports/2027-01-01-60mhz-fullload.md) |
 | A real part: CP2102 USB-serial adapter | 15 of 15 at both speeds, up to 921,600 baud | [UART report](vaaman/parts/reports/2026-12-21-60mhz-uart/uart_report.md) |
 | Real parts: two SN65HVD230 CAN transceivers | 22 of 22 at both speeds, frames up to 1 Mbit/s | [CAN report](vaaman/parts/reports/2026-12-21-60mhz-can/can_report.md) |
 | 13 more demos written on 22 Dec | 13 of 13 on the board at 60 MHz | [capture report](vaaman/capture/reports/2026-12-31-60mhz-more/capture_report.md) |
@@ -63,7 +64,7 @@ with an emulated 24 MS/s analyzer (this runs in CI on every push).
 | **Two firmware versions compared** | [`parts/twin.py`](vaaman/parts/twin.py): two ESP32 boards with [`meter.ino`](vaaman/parts/meter/meter.ino), 7 wires | pass (Verilog) | **not run yet**. The sketch compiles in CI |
 | **A wire nobody described** | [`parts/unknown_wire.py`](vaaman/parts/unknown_wire.py): two ESP32 boards with [`wire_device.ino`](vaaman/parts/wire_device/wire_device.ino), 8 wires. The chip finds the line code and the commands of a made-up device, speaks them and finds its bug | pass (Verilog, with the C++ of the sketch) | **not run yet**. The sketch compiles in CI |
 | **10BASE-T, sending into a real network port** | [`parts/eth_send.py`](vaaman/parts/eth_send.py): an RJ45 jack with a transformer, 2 resistors, 1 capacitor | pass | pass: the link comes up, 200 of 200 frames right, 20 of 20 with a wrong checksum refused ([report](vaaman/parts/reports/2026-12-23-60mhz-ethernet/eth_send_report.md)) |
-| **10BASE-T, receiving from a real network port** | [`parts/eth_recv.py`](vaaman/parts/eth_recv.py): the same jack and a MAX3485 module, 1 resistor | pass | 12,000 of 12,000 frames right; while also sending 11,949 of 12,000, then 25,000 of 25,000. The 51 bad ones came in one second and were all noticed; probably a touched wire ([report](vaaman/parts/reports/2026-12-23-60mhz-ethernet/eth_recv_report.md)). On 29 and 31 Dec 2 to 5 of 12,000, all noticed, most likely failed sends of the computer ([report](vaaman/parts/reports/2026-12-31-60mhz-ethernet/eth_recv_report.md)) |
+| **10BASE-T, receiving from a real network port** | [`parts/eth_recv.py`](vaaman/parts/eth_recv.py): the same jack and a MAX3485 module, 1 resistor | pass | 12,000 of 12,000 frames right; while also sending 11,949 of 12,000, then 25,000 of 25,000. The 51 bad ones came in one second and were all noticed; probably a touched wire ([report](vaaman/parts/reports/2026-12-23-60mhz-ethernet/eth_recv_report.md)). On 31 Dec 12,000 of 12,000 each way at once ([report](vaaman/parts/reports/2026-12-31-60mhz-ethernet/eth_recv_report.md)) |
 | **10BASE-T, answering a computer's ping by itself** | [`parts/eth_ping.py`](vaaman/parts/eth_ping.py): wires as above | pass | pass, 31 Dec: ping, ARP, UDP echo ([report](vaaman/parts/reports/2026-12-31-60mhz-ethernet/eth_ping_report.md)) |
 | USB full speed | none yet: a 24 MS/s analyzer cannot resolve it | - | - |
 

@@ -89,6 +89,12 @@ class Linux:
                 return got
             time.sleep(0.5)
 
+    def full_duplex(self):
+        """The port goes down and up for it. Changed while the link is up, the Vaaman's port (stmmac) says full but its
+        MAC stays at half: it then takes a frame from the chip for a collision and cuts its own short (31 Dec 2026)."""
+        self.sh(f"sudo ethtool -s {self.iface} speed 10 duplex full autoneg off; "
+                f"sudo ip link set {self.iface} down; sudo ip link set {self.iface} up")
+
     def crc_errors(self):
         out = self.sh(f"sudo ethtool -S {self.iface}")
         return sum(int(x.split(":")[1]) for x in out.splitlines() if "rx_crc_error" in x)
