@@ -39,3 +39,5 @@ fpga/vaaman/efinity/outflow/
 fpga/vaaman/efinity/work_*/
 hunt/build/
 blind/build/
+# original bench photos: they carry GPS metadata; cropped copies are in docs/images/bench/
+/bench-images/

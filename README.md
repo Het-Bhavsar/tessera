@@ -104,8 +104,8 @@ to the chip. The eight marked "random" were **picked by a public random number**
 | Protocol | What it is used for | What we tested | Tested in |
 |---|---|---|---|
 | UART | serial ports, debug consoles | send at 3 Mbaud, 1 Mbaud and 115,200 baud; receive | simulation, gate level; also on the FPGA: with a CP2102 USB-serial adapter, both ways up to 921,600 baud ([15 of 15 checks](fpga/vaaman/parts/reports/2026-12-31-60mhz-uart/uart_report.md)), and 3 Mbaud on a logic analyzer |
-| SPI host | flash memory, sensors, displays | all 4 modes at 3.75 MHz, sending and receiving at once | simulation, gate level; also on the FPGA: sending in all 4 modes, read back from a logic-analyzer capture |
-| SPI device ⭐ | the chip acting as the sensor | all 4 modes, answering an outside host | simulation, gate level |
+| SPI host | flash memory, sensors, displays | all 4 modes at 3.75 MHz, sending and receiving at once | simulation, gate level; also on the FPGA: sending in all 4 modes at 3.75 MHz, read back from a logic-analyzer capture, and both ways with our own SPI device [through jumpers](fpga/vaaman/parts/reports/2027-01-01-60mhz-spi/spi_report.md) at up to 2.5 MHz |
+| SPI device ⭐ | the chip acting as the sensor | all 4 modes, answering an outside host | simulation, gate level; also on the FPGA: all 4 modes, answering our own SPI host [through jumpers](fpga/vaaman/parts/reports/2027-01-01-60mhz-spi/spi_report.md) at up to 2.5 MHz |
 | I2C | sensors, EEPROMs | writing to a device at 100 and 400 kHz | simulation, gate level; also on the FPGA: with a Pico 2's own I2C block at 100 and 400 kHz, [200 of 200 write-and-read-back rounds](fpga/vaaman/parts/reports/2026-12-22-60mhz-i2c/i2c_report.md) at each speed |
 | I2C, full transactions ⭐ | reading sensor registers | reads with repeated start, no reply from a device, a device that holds the clock low to slow things down | simulation, gate level |
 | JTAG ⭐ | chip testing and debugging | read a chip ID, read/write a register, bypass | simulation, gate level |
@@ -231,9 +231,10 @@ it, the Pico 2 that links the chip to the PC. Right: the logic analyzer.*
 | I2C with a Pico 2, as controller and as memory | [200 of 200 rounds](fpga/vaaman/parts/reports/2026-12-22-60mhz-i2c/i2c_report.md) each way, at 100 and 400 kHz |
 | Bug hunt in a separate device (a Pico 2 playing a faulty memory) | [4 of 4 planted faults found](fpga/vaaman/parts/reports/2026-12-22-60mhz-i2c/hunt_pico_report.md), no false alarm |
 | Receiving through one jumper, from our own sender: DMX512, infrared, MIDI, unknown bit rates, ten line codes | [17 of 17 checks](fpga/vaaman/parts/reports/2026-12-31-60mhz-loopback/loopback_report.md) |
+| SPI both ways through jumpers, all 4 modes, host and device both ours | [9 of 9 checks](fpga/vaaman/parts/reports/2027-01-01-60mhz-spi/spi_report.md) |
 
-The logic-analyzer demos of 21 December and the CAN test ran on an earlier build of the design; seven of those 13 demos have been
-[repeated on the current one](fpga/vaaman/capture/reports/2026-12-31-60mhz-rerun/capture_report.md).
+The first 13 demos ran on an earlier build of the design and all passed again on the current one ([seven](fpga/vaaman/capture/reports/2026-12-31-60mhz-rerun/capture_report.md),
+[six](fpga/vaaman/capture/reports/2027-01-01-60mhz-rerun/capture_report.md)). The CAN test has only run on the earlier build.
 
 **Not run on the board yet:** the four-lane host link, the USB mouse on a real computer, comparing a good unit with a bad one,
 the unknown wire, and the eight random protocols. One long stress run ended after 16 minutes with the chip
