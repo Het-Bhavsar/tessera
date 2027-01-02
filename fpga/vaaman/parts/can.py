@@ -175,6 +175,9 @@ def on_the_wire(la, rate, log):
     trans, stop = la.finish()
     raw = differences(trans["canl"], stop, rate, log)
     n, wrong = differences(settled(trans["canl"], stop), stop, rate, log)
+    if not n and getattr(la, "short", 0):
+        raise RuntimeError(f"the analyzer did not deliver the capture: it stopped after {la.short * 1e3:.0f} ms, "
+                           "before the first whole frame")
     return n and not wrong, f"{n} frames decoded, {wrong} different from what was sent " \
         f"(pulses up to 100 ns ignored; without that {raw[1]} of {raw[0]} differ)"
 
@@ -185,6 +188,11 @@ def main():
     ap.add_argument("--model", action="store_true")
     ap.add_argument("--mhz", type=float, default=60.0, help="chip clock the FPGA was built for")
     ap.add_argument("--la", help="sigrok driver, e.g. fx2lafw: also decode CANL from the analyzer")
+    ap.add_argument("--la-rate", type=int, default=24_000_000, help="analyzer samples per second; not below 10 MS/s, where one sample is longer "
+                    "than the 100 ns pulses that are ignored at the edges")
+    ap.add_argument("--no-trigger", action="store_true",
+                    help="record from the start: waiting for the trigger can lose the capture (BENCH.md)")
+    ap.add_argument("--retries", type=int, default=0, help="repeat a check whose capture never arrived")
     ap.add_argument("--rates", type=int, nargs="+", default=[125_000, 250_000, 500_000, 1_000_000])
     ap.add_argument("--arb-max", type=int, default=250_000, help="highest bit rate of arbitration with ACK")
     ap.add_argument("--frames", type=int, default=200, help="random frames per check")
@@ -205,7 +213,7 @@ def main():
         la, chan = ModelLA(dev, clock_hz=clock_hz), A[1]
     else:
         dev = Tessera.serial(a.port, clock_hz=clock_hz, spi_hz=clock_hz // 8)
-        la, chan = SigrokLA(a.la) if a.la else None, CANL
+        la, chan = SigrokLA(a.la, a.la_rate, settle=0.12 if a.no_trigger else 0.25) if a.la else None, CANL
     dev.info()                                  # stops here if the FPGA is not loaded
     rng = random.Random(1)
     for rate in a.rates:
@@ -225,21 +233,27 @@ def main():
             tests.append(("arbitration without ACK", arbitration_no_ack, (bit, pairs)))
         for name, test, args in tests:
             label = f"{rate // 1000} kbit/s, {name}"
-            log = []
-            try:
-                clear(dev, 0, 1, 2)
-                dev.wait(20 * bit)
-                wire = la and test is not arbitration_no_ack
-                if wire:
-                    la.arm({"canl": chan}, 0.25, f"{a.vcd}_{rate // 1000}k_{name.replace(' ', '_')}.vcd",
-                           trigger=(chan, "f"))
-                check(label, *test(dev, *args, log))
-                if wire:
-                    check(f"{label}: CANL on the analyzer", *on_the_wire(la, rate, log))
-            except Exception as e:              # report it and go on with the next check
-                if getattr(la, "proc", None) and la.proc.poll() is None:
-                    la.proc.kill()              # a stuck capture would keep the analyzer busy
-                check(label, False, f"{type(e).__name__}: {e}")
+            for attempt in range(1, a.retries + 2):
+                log, rows = [], []
+                try:
+                    clear(dev, 0, 1, 2)
+                    dev.wait(20 * bit)
+                    wire = la and test is not arbitration_no_ack
+                    if wire:
+                        la.arm({"canl": chan}, 0.25, f"{a.vcd}_{rate // 1000}k_{name.replace(' ', '_')}.vcd",
+                               trigger=None if a.no_trigger else (chan, "f"))
+                    rows.append((label, *test(dev, *args, log)))
+                    if wire:
+                        rows.append((f"{label}: CANL on the analyzer", *on_the_wire(la, rate, log)))
+                except Exception as e:          # report it and go on with the next check
+                    if getattr(la, "proc", None) and la.proc.poll() is None:
+                        la.proc.kill()          # a stuck capture would keep the analyzer busy
+                    rows.append((label, False, f"{type(e).__name__}: {e}"))
+                # only a capture that never arrived is repeated, and only if the frames themselves were right
+                if not (rows[0][1] and "did not deliver the capture" in rows[-1][2]):
+                    break
+            for row in rows:
+                check(*row[:2], row[2] + (f" [{attempt} capture attempts]" if attempt > 1 and row is rows[-1] else ""))
     smoke.report(a.report, "CAN over two SN65HVD230 transceivers" + (" (chip model)" if a.model else ""))
     sys.exit(0 if all(ok for _, ok, _ in smoke.results) else 1)
 

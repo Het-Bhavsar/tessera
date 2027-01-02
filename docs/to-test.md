@@ -1,7 +1,7 @@
 # What is tested, and what is left
 
 The working checklist. A box is ticked only when a report or a CI run shows it; the evidence itself is in
-[verification.md](verification.md). State on **1 Jan 2027**.
+[verification.md](verification.md). State on **2 Jan 2027**.
 
 - `[x]` passed, with evidence
 - `[ ]` not run, or not passed. **PARTLY** = some of it passed; the line says what is missing
@@ -16,11 +16,10 @@ In this order. Details and wiring are in the sections named.
 
 | # | Test | Why it matters | Needs | Section |
 |---|---|---|---|---|
-| 1 | CAN on the ISA v1 build, `parts/can.py` | the last of the 21 Dec re-runs | two SN65HVD230; Ethernet TD− off pin 36 | [4](#4-re-runs-on-the-current-bitstream) |
-| 2 | A wire nobody described | strongest reprogrammability evidence, on real devices | 2 × ESP32, 8 wires | [6](#6-real-devices-on-the-far-end) |
-| 3 | USB mouse on a real computer | the clearest demo for the video | cut USB cable, 4 resistors, a hub | [6](#6-real-devices-on-the-far-end) |
-| 4 | Good unit against bad unit | second reprogrammability demo; same ESP32 boards | 2 × ESP32, 7 wires | [6](#6-real-devices-on-the-far-end) |
-| 5 | GDS, precheck and gate level on the commit that is submitted | required for submission | the `gds` workflow is **disabled** on GitHub | [2](#2-simulation-formal-and-layout) |
+| 1 | A wire nobody described | strongest reprogrammability evidence, on real devices | 2 × ESP32, 8 wires | [6](#6-real-devices-on-the-far-end) |
+| 2 | USB mouse on a real computer | the clearest demo for the video | cut USB cable, 4 resistors, a hub | [6](#6-real-devices-on-the-far-end) |
+| 3 | Good unit against bad unit | second reprogrammability demo; same ESP32 boards | 2 × ESP32, 7 wires | [6](#6-real-devices-on-the-far-end) |
+| 4 | GDS, precheck and gate level on the commit that is submitted | required for submission | the `gds` workflow is **disabled** on GitHub | [2](#2-simulation-formal-and-layout) |
 
 ## 2. Simulation, formal and layout
 
@@ -74,7 +73,7 @@ and register arithmetic since. Nothing suggests they would fail; they have just 
 - [x] `three_at_once` (1 Jan)
 - [x] `live_reprogram` (31 Dec, `--no-trigger`)
 - [x] `parts/uart.py` with the CP2102: 15 of 15, with the analyzer at 8 MS/s (31 Dec)
-- [ ] `parts/can.py` with two SN65HVD230: 22 checks. **Ethernet TD− must come off pin 36 first**
+- [x] `parts/can.py` with two SN65HVD230: 22 of 22 ([2 Jan](../fpga/vaaman/parts/reports/2027-01-02-60mhz-can/can_report.md)). With this every board test of 21 Dec has been repeated on the current build
 - [x] `stress.py` FIFO checks: 12 of 12 (31 Dec)
 
 Reports: [captures](../fpga/vaaman/capture/reports/2026-12-31-60mhz-rerun/capture_report.md), [UART](../fpga/vaaman/parts/reports/2026-12-31-60mhz-uart/uart_report.md).
@@ -181,7 +180,7 @@ The captures mostly check what the chip *sends*. A script has to be written for 
 - [x] Wrong checksum refused: Ethernet on the board
 - [x] CAN frame nobody acknowledges: seen as such, on the board
 - [x] Damaged USB packets, clock error and packet gaps, `model` and `RTL`
-- [ ] CAN arbitration with ACK above 250 kbit/s. Failed on the weak pull-up; retry with 4.7 kΩ
+- [ ] CAN arbitration with ACK above 250 kbit/s. Failed again on 2 Jan on the weak pull-up (0 of 200 at 500 kbit/s and 1 Mbit/s); needs 4.7 kΩ from pins 34 and 33 to 3.3 V
 - [ ] Noise on a line being identified, beyond edge jitter
 - [ ] Behaviour after a power cycle in the middle of a transfer
 

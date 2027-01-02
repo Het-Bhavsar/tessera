@@ -21,7 +21,7 @@ it looks like a hardware fault. See [../BENCH.md](../BENCH.md) before concluding
 | Test | Parts | Preconditions beyond the above | Status |
 |---|---|---|---|
 | `uart.py` | CP2102 USB-serial adapter | adapter on its own port. RXD pin 18, TXD pin 29, GND pin 27. **The pin 5 → 29 jumper must come off** (it shares pin 29) | 15/15 at 48 and 60 MHz; ISA v1 build 15/15 on 31 Dec |
-| `can.py` | two SN65HVD230 transceivers | CANH/CANL pair between the modules. **Conflicts with the Ethernet wiring on pin 36** | 22/22 at 48 and 60 MHz; arbitration with ACK fails above 250 kbit/s on the weak pull-up |
+| `can.py` | two SN65HVD230 transceivers | CANH/CANL pair between the modules. **Conflicts with the Ethernet wiring on pin 36** | 22/22 at 48 and 60 MHz, and on 2 Jan on the ISA v1 build (`--la-rate 12000000 --no-trigger --retries 12`); arbitration with ACK fails above 250 kbit/s on the weak pull-up |
 | `i2c.py` | 24C02 EEPROM, or the Pico's own I2C block | **4.7 kΩ pull-ups to 3.3 V** on pin 31 (SDA) and pin 35 (SCL). Bridge 3.2 or later | pass 22 Dec; needs the 7-clock wait after every SCL rise (firmware) |
 | `spi.py` | none | four jumpers: pins 5-11, 6-12, 24-14, 13-25. Both ends are our own engines | 9/9 on 1 Jan: modes 0 to 3, both ways |
 | `jumpers.py` | none | the four jumpers of `spi.py` and 4.7 kΩ on `uio[0]`. Both ends are our own engines | 11/11 on 1 Jan: SPI flash, USB, LIN, Modbus, DALI, DHT22 |

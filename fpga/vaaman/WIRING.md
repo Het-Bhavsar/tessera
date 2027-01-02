@@ -8,7 +8,7 @@ not say which resistor goes where, so this table is the record and the photograp
 Keep it honest: when a wire moves, change this file in the same commit. A wrong entry here is worse
 than no entry, because the next session will trust it.
 
-## State on 1 Jan 2027
+## State on 2 Jan 2027
 
 Bitstream `tessera_vaaman_60mhz_isa1_efdfd15_seed0.hex` (ISA v1, VERSION 6), 60 MHz, on the Vaaman.
 Host: the Windows PC ("homemate"), Pico 2 on COM7, Saleae Logic on USB. 48 MHz fallback bitstream at
@@ -24,7 +24,10 @@ Host: the Windows PC ("homemate"), Pico 2 on COM7, Saleae Logic on USB. 48 MHz f
 | 30 | `uo[0]` | Pico 2 GP6 | MISO lane 0 |
 | 23 | `rst_n_pin` | Pico 2 GP20 | driven high by `tessera-bridge` 3.3 |
 | 32 | `uio[4]` | HanRun HR911105A jack P3 | 47 Ω then 100 nF in series — Ethernet TD+ |
-| 36 | `uio[5]` | jack P6 | 47 Ω — Ethernet TD− |
+| 36 | `uio[5]` | CAN board A, CAN RX | **since 2 Jan 2027.** The Ethernet TD− wire (47 Ω to jack P6) is off; put it back for the Ethernet tests |
+| 34 | `uio[7]` | CAN board A, CAN TX | SN65HVD230; 3.3 V on 40, GND on 38 |
+| 35 | `uio[1]` | CAN board B, CAN RX | SN65HVD230; 3.3 V on 39, GND on 37 |
+| 33 | `uio[2]` | CAN board B, CAN TX | CANH to CANH and CANL to CANL between the boards |
 | 9 | `ui[4]` | MAX3485 RO | Ethernet receive. Jack P1–A, P2–B, 100 Ω across A/B; VCC 3.3 V, DE and RE to GND, DI open |
 | 18 | `uo[7]` | CP2102 RXD | USB-serial adapter on COM6 |
 | 29 | `ui[3]` | CP2102 TXD | **this is why the pin 5 jumper cannot go here** |
@@ -64,14 +67,14 @@ frame fails its checksum while all the damaged frames share a bit-identical 8-by
 
 ### Free right now
 
-`uo[5]` (15), `uo[6]` (16), `uio[1]` (35), `uio[2]` (33), `uio[6]` (17), `uio[7]` (34).
+`uo[5]` (15), `uo[6]` (16), `uio[6]` (17).
 
 `ui[3]` (29) and `uo[7]` (18) are **not** free: the CP2102 is on them. `ui[5]` (11) now carries the
 jumper and `uio[0]` (31) the MDIO pull-up and its clip.
 
 **Analyzer channel numbering:** the ribbon is labelled 1-8, sigrok names the same wires D0-D7, so
 wire N is D(N-1). Getting this wrong is what made `mdio_write` look like a chip fault on 31 Dec. Pins 15 and 16
-carry no wire but do carry analyzer clips (`capture/wiring.json`); 5, 12, 24 and 31 carry both.
+carry no wire but do carry analyzer clips (`capture/wiring.json`); 5, 12 and 31 carry both.
 
 `uo[7:4]` also drive the board's user LEDs, so they show activity. Ground: pins 21, 22, 27, 37, 38.
 3.3 V: pins 39, 40.
@@ -82,7 +85,7 @@ Two tests want the same pin; their wires cannot both be fitted.
 
 | Pin | Wanted by | Note |
 |---|---|---|
-| 36 `uio[5]` | **Ethernet TD−** and **CAN module A** | the live conflict today: Ethernet is fitted, so `can.py` cannot run without unwiring it |
+| 36 `uio[5]` | **Ethernet TD−** and **CAN module A** | CAN is fitted since 2 Jan, so the Ethernet tests cannot run until TD− is back |
 | 34 `uio[7]` | CAN module A, `unknown_wire.py` reset | both only matter when CAN is fitted |
 | 35 `uio[1]` | CAN module B, I2C SCL, USB mouse D+, `twin.py` reset | one at a time |
 | 31 `uio[0]` | I2C SDA, MDIO, USB mouse D−, `twin.py` trigger | one at a time |
@@ -112,7 +115,7 @@ channel that followed it recorded — after six of the eight entries turned out 
 |---|---|---|---|---|---|---|
 | D0 | 1 | `uo[1]` (5) | | D4 | 5 | `uo[6]` (16) |
 | D1 | 2 | `uo[2]`, clipped on pin 12, the far end of its jumper | | D5 | 6 | `uio[0]` (31) |
-| D2 | 3 | **off since 1 Jan**; belongs on `uo[4]` (13 or 25) for `usb_low_speed` and `live_reprogram` | | D6 | 7 | `uo[3]` (24), since 1 Jan |
+| D2 | 3 | **off since 1 Jan**; belongs on `uo[4]` (13 or 25) for `usb_low_speed` and `live_reprogram` | | D6 | 7 | **CANL** of the CAN boards since 2 Jan; on `uo[3]` (24) on 1 Jan |
 | D3 | 4 | `uo[5]` (15) | | D7 | 8 | free |
 
 The clips were most likely moved during the Ethernet rework of 29–30 Dec; only the map is
@@ -120,7 +123,7 @@ established, not the cause. What this file claimed before was D0 `uo[1]`, D1 `uo
 D3 `uo[4]`, D4 `uo[5]`, D5 `uio[0]`, D6 `uio[1]`, D7 `uo[6]` — wrong from D2 on, which is why the
 line-code demos, every one of which triggers on `uo[3]`, captured nothing.
 
-**`uo[4]` and `uio[1]` have no clip today**, so they have no entry in `wiring.json` and `run.py` skips the demos
+**`uo[3]`, `uo[4]` and `uio[1]` have no clip today**, so they have no entry in `wiring.json` and `run.py` skips the demos
 that need them. Wires 3 (D2) and 8 (D7) are free for them.
 
 Analyzer ground to board ground. `demos_more.py` needs this map, plus 4.7 kΩ on `uio[0]` **and a

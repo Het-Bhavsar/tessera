@@ -19,7 +19,7 @@ SRAM blocks. Processors, line coder, CRC unit, clock counter and host link are t
 | Stress run | 30 minutes at 48 MHz: 1,332,577 words, 0 errors. 30 minutes at 60 MHz on the ISA v1 build: 1,738,292 words, 0 errors | [48 MHz](vaaman/bringup/reports/2026-12-21-48mhz-stress.md), [60 MHz](vaaman/bringup/reports/2026-12-31-60mhz-stress.md) |
 | All three engines at full load | 30 minutes at 60 MHz: 18 billion bits per engine through coder, pad and decoder, with links, CRC and memory busy, 0 errors | [full-load report](vaaman/bringup/reports/2027-01-01-60mhz-fullload.md) |
 | A real part: CP2102 USB-serial adapter | 15 of 15 at both speeds, up to 921,600 baud | [UART report](vaaman/parts/reports/2026-12-21-60mhz-uart/uart_report.md) |
-| Real parts: two SN65HVD230 CAN transceivers | 22 of 22 at both speeds, frames up to 1 Mbit/s | [CAN report](vaaman/parts/reports/2026-12-21-60mhz-can/can_report.md) |
+| Real parts: two SN65HVD230 CAN transceivers | 22 of 22 at both speeds, frames up to 1 Mbit/s | [21 Dec](vaaman/parts/reports/2026-12-21-60mhz-can/can_report.md), current build [2 Jan](vaaman/parts/reports/2027-01-02-60mhz-can/can_report.md) |
 | 13 more demos written on 22 Dec | 13 of 13 on the board at 60 MHz | [capture report](vaaman/capture/reports/2026-12-31-60mhz-more/capture_report.md) |
 | A real computer pings the chip | 1,400 of 1,400 pings answered, also ARP and UDP echo; no host involved | [ping report](vaaman/parts/reports/2026-12-31-60mhz-ethernet/eth_ping_report.md) |
 

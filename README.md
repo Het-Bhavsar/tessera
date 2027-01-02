@@ -111,7 +111,7 @@ to the chip. The eight marked "random" were **picked by a public random number**
 | JTAG ⭐ | chip testing and debugging | read a chip ID, read/write a register, bypass | simulation, gate level |
 | SWD ⭐ | debugging ARM microcontrollers | connect, read the debug ID, read/write a register, error reply | simulation, gate level |
 | PS/2 ⭐ | keyboards and mice | acting as a keyboard, and as a computer that sends commands to a keyboard | simulation, gate level |
-| CAN ⭐ | cars and industrial machines | 500 kbit/s frames with checksum and acknowledge; two senders at once, the higher-priority one wins | simulation, gate level; also on the FPGA: through two real CAN transceivers, up to 1 Mbit/s, both nodes being our own engines ([22 of 22 checks](fpga/vaaman/parts/reports/2026-12-21-60mhz-can/can_report.md)) |
+| CAN ⭐ | cars and industrial machines | 500 kbit/s frames with checksum and acknowledge; two senders at once, the higher-priority one wins | simulation, gate level; also on the FPGA: through two real CAN transceivers, up to 1 Mbit/s, both nodes being our own engines ([22 of 22 checks](fpga/vaaman/parts/reports/2027-01-02-60mhz-can/can_report.md)) |
 | USB ⭐ | USB devices (signal level, no USB transceiver on chip) | low and full speed packets, sending and receiving whole packets (up to 64 data bytes) | simulation, gate level; also on the FPGA: low-speed packets out, read back from a logic-analyzer capture |
 | 10BASE-T Ethernet ⭐ | wired networking (needs an external transformer) | sending frames with checksum and link pulses; receiving frames and checking the checksum; whole frames up to 1,518 bytes over the 4-lane link (first 64 bytes on one lane) | simulation, gate level; also on the FPGA, both ways with a real network port, 12,000 of 12,000 frames each way at once (received frames: first 64 bytes, length and checksum of each frame) |
 | WS2812 ⭐ | addressable RGB LED strips | 4 LEDs, every pulse width inside the datasheet limits | simulation, gate level; also on the FPGA: read back from a logic-analyzer capture |
@@ -227,14 +227,14 @@ it, the Pico 2 that links the chip to the PC. Right: the logic analyzer.*
 | One engine reprogrammed 54,324 times in 30 minutes, all three passing data | [0 errors](fpga/vaaman/bringup/reports/2026-12-31-60mhz-stress.md) in 1,738,292 words |
 | 27 protocol demos recorded with a [logic analyzer](fpga/vaaman/capture/README.md) and decoded | 27 of 27: [13](fpga/vaaman/capture/reports/2026-12-21-60mhz/capture_report.md), [I2C](fpga/vaaman/parts/reports/2026-12-22-60mhz-i2c/capture_report.md) and [13 more](fpga/vaaman/capture/reports/2026-12-31-60mhz-more/capture_report.md). In one of them an engine is reprogrammed four times while the other two keep transmitting |
 | UART with a CP2102 USB-serial adapter | [15 of 15 checks](fpga/vaaman/parts/reports/2026-12-31-60mhz-uart/uart_report.md), up to 921,600 baud |
-| CAN through two SN65HVD230 transceivers | [22 of 22 checks](fpga/vaaman/parts/reports/2026-12-21-60mhz-can/can_report.md), up to 1 Mbit/s |
+| CAN through two SN65HVD230 transceivers | [22 of 22 checks](fpga/vaaman/parts/reports/2027-01-02-60mhz-can/can_report.md), up to 1 Mbit/s |
 | I2C with a Pico 2, as controller and as memory | [200 of 200 rounds](fpga/vaaman/parts/reports/2026-12-22-60mhz-i2c/i2c_report.md) each way, at 100 and 400 kHz |
 | Bug hunt in a separate device (a Pico 2 playing a faulty memory) | [4 of 4 planted faults found](fpga/vaaman/parts/reports/2026-12-22-60mhz-i2c/hunt_pico_report.md), no false alarm |
 | Receiving through one jumper, from our own sender: DMX512, infrared, MIDI, unknown bit rates, ten line codes | [17 of 17 checks](fpga/vaaman/parts/reports/2026-12-31-60mhz-loopback/loopback_report.md) |
 | SPI both ways through jumpers, all 4 modes, host and device both ours | [9 of 9 checks](fpga/vaaman/parts/reports/2027-01-01-60mhz-spi/spi_report.md) |
 
 The first 13 demos ran on an earlier build of the design and all passed again on the current one ([seven](fpga/vaaman/capture/reports/2026-12-31-60mhz-rerun/capture_report.md),
-[six](fpga/vaaman/capture/reports/2027-01-01-60mhz-rerun/capture_report.md)). The CAN test has only run on the earlier build.
+[six](fpga/vaaman/capture/reports/2027-01-01-60mhz-rerun/capture_report.md)). The CAN test passed again on it too, on 2 Jan.
 
 **Not run on the board yet:** the four-lane host link, the USB mouse on a real computer, comparing a good unit with a bad one,
 the unknown wire, and the eight random protocols. One long stress run ended after 16 minutes with the chip
